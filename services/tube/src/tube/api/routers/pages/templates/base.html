@@ -26,6 +26,10 @@
   .bullish { color: var(--main); } .bearish, .warn { color: var(--bad); border-color: currentColor; }
   summary { cursor: pointer; color: var(--dim); font-size: 12px; }
   ul { margin: 6px 0; padding-left: 18px; }
+  form { display: flex; gap: 8px; margin: 12px 0; }
+  input, button { font: inherit; color: var(--bright); background: var(--bg); border: 1px solid var(--line); border-radius: 3px; padding: 6px 10px; }
+  input { flex: 1; min-width: 0; }
+  button { cursor: pointer; } button:hover, input:focus { border-color: var(--main); outline: none; } button:disabled { color: var(--dim); cursor: wait; }
   blockquote { margin: 4px 0; }
 </style>
 </head>

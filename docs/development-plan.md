@@ -63,7 +63,6 @@ Left to do:
 - **Try it on real answers.** Read 20 or more videos, compare the results with the videos,
   and correct the instructions.
 - **Videos without captions:** `faster-whisper` can transcribe them.
-- **A settings page** where a channel link can be pasted. For now channels are a setting.
 - **Other LLMs:** OpenAI or a local Ollama, behind the interface Claude already uses.
 
 ### Picks

@@ -6,6 +6,16 @@ Follows YouTube channels and writes down, for each new video, which companies th
 talked about and what they said. The result is JSON in Postgres, shown on the Insights page
 of [Glance](../../deploy/compose/glance/README.md).
 
+## Follow a channel
+
+On the Insights page, click "channels" at the top, paste a link such as
+`https://www.youtube.com/@zawodinwestor` and click Add. The list is saved in the database.
+
+- A new channel's newest videos, up to 15, are read right away, and each reading
+  [costs money](#cost).
+- Removing a channel keeps its videos and results, but nothing more is read from it. A
+  video being read at that moment is still finished.
+
 ## How it works
 
 Every 30 minutes, for each followed channel:
@@ -67,7 +77,7 @@ reads every video in the feed, up to 15 per channel.
 
 ## Tables
 
-- `creators`: followed channels
+- `creators`: YouTube channels, with `is_followed` false for removed ones
 - `videos`: videos and their transcripts
 - `extractions`: every reading of a video, with its version and the whole JSON in `result`
 - `mentions`: one row per company in each reading, for searching by company
@@ -79,6 +89,9 @@ They are described in [models/](src/tube/db/models/) and created by
 
 - `GET /`: the page shown in Glance
 - `GET /companies/{company_key}`: everything said about one company, as a page
+- `GET /channels`: the page to add and remove channels
+- `GET /api/channels`, `POST /api/channels`, `DELETE /api/channels/{channel_id}`: the same,
+  as JSON
 - `GET /api/videos`: the newest videos with their results
 - `GET /api/companies/{company_key}/mentions`: the same as the company page, as JSON
 - `POST /api/videos/{video_id}/extractions`: reads a video again

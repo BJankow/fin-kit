@@ -1,3 +1,5 @@
+from .channel_service import ChannelService
 from .channel_watcher import ChannelWatcher
+from .exceptions import ChannelNotFollowedError
 
-__all__ = ["ChannelWatcher"]
+__all__ = ["ChannelNotFollowedError", "ChannelService", "ChannelWatcher"]

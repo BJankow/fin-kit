@@ -15,8 +15,8 @@ it on save; refresh the browser to see the change.
 - **A stock, currency or index:** add its Yahoo Finance symbol to a `markets` list.
   Warsaw stocks end in `.WA`, German ones in `.DE`, London ones in `.L`.
 - **News:** add an RSS address to a `feeds` list.
-- **YouTube channels:** these belong to [Tube](../tube/README.md), whose page is shown
-  inside Insights.
+- **YouTube channels:** click "channels" at the top of Insights. They belong to
+  [Tube](../tube/README.md), whose page is shown inside Insights.
 
 ## Good to know
 

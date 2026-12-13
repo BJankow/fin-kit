@@ -41,7 +41,8 @@ deploy/compose/tube/build.sh
 docker compose -f deploy/compose/compose.yml up -d
 ```
 
-Then open <http://localhost:8090>.
+Then open <http://localhost:8090>. To follow YouTube channels, add them on its
+[Insights page](../../services/tube/README.md#follow-a-channel).
 
 ## Check
 

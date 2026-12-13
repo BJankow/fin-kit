@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from tube.db import Settings
 from tube.db.models import Base
 from tube.enums import Action, Answer, Conviction, ExtractionStatus, HoldingPeriod, Stance
+from tube.repositories.creators import CreatorRecord, CreatorRepository
 from tube.repositories.extractions import ExtractionRepository, Producer
 from tube.repositories.videos import NewVideo, VideoRepository
 from tube.schemas import Company, Insight, Quote, TranscriptLine
@@ -68,6 +69,7 @@ def test_videos_are_found_once_and_wait_until_read() -> None:
             NewVideo(id=video_id, title=video_id, published_at=datetime(2026, 12, day, tzinfo=UTC))
             for video_id, day in (("old", 1), ("new", 2))
         ]
+        await CreatorRepository(sessionmaker).follow(CreatorRecord(id="UC1", name="Creator"))
         assert await videos.add_new("UC1", "Creator", new_videos) == 2
         assert await videos.add_new("UC1", "Renamed", new_videos) == 0
         assert [video.id for video in await videos.list_without_transcript(timedelta(days=7))] == ["new", "old"]
@@ -92,6 +94,7 @@ def test_videos_are_found_once_and_wait_until_read() -> None:
 def test_rerun_replaces_what_is_shown_but_keeps_the_old_result() -> None:
     async def check(sessionmaker: async_sessionmaker[AsyncSession]) -> None:
         videos, extractions = VideoRepository(sessionmaker), ExtractionRepository(sessionmaker)
+        await CreatorRepository(sessionmaker).follow(CreatorRecord(id="UC1", name="Creator"))
         await videos.add_new(
             "UC1", "Creator", [NewVideo(id="v", title="Title", published_at=datetime(2026, 12, 1, tzinfo=UTC))]
         )
@@ -105,5 +108,35 @@ def test_rerun_replaces_what_is_shown_but_keeps_the_old_result() -> None:
         async with sessionmaker() as session:
             stored = await session.execute(text("SELECT fingerprint, rejected_quotes FROM extractions ORDER BY id"))
             assert [tuple(row) for row in stored] == [("v1", ["invented"]), ("v2", []), ("v3", [])]
+
+    run_in_own_database(check)
+
+
+def test_removed_channel_keeps_its_videos_but_nothing_more_is_read() -> None:
+    async def check(sessionmaker: async_sessionmaker[AsyncSession]) -> None:
+        creators, videos = CreatorRepository(sessionmaker), VideoRepository(sessionmaker)
+        creator_record = CreatorRecord(id="UC1", name="Creator")
+        await creators.follow(creator_record)
+        published_at = datetime(2026, 12, 1, tzinfo=UTC)
+        new_videos = [NewVideo(id=video_id, title="Title", published_at=published_at) for video_id in ("read", "found")]
+        await videos.add_new("UC1", "Creator", new_videos)
+        await videos.save_transcript("read", [TranscriptLine(start_s=1, text="words")])
+
+        async def waiting() -> list[int]:
+            return [
+                len(await creators.list_followed()),
+                len(await videos.list_without_transcript(timedelta(days=7))),
+                len(await videos.list_never_read("v1", 2)),
+                await videos.is_followed("read"),
+            ]
+
+        assert await waiting() == [1, 1, 1, True]
+        assert await creators.unfollow("UC1")
+        assert not await creators.unfollow("UC1")
+        assert await waiting() == [0, 0, 0, False]
+        assert len(await videos.list_recent(10)) == 2
+
+        await creators.follow(creator_record)
+        assert await waiting() == [1, 1, 1, True]
 
     run_in_own_database(check)

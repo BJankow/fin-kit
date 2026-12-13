@@ -6,11 +6,14 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from tube.api.routers import companies, pages, videos
+from tube.api.routers import channels, companies, pages, videos
 from tube.clients.llm import InsightDraft
+from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
 from tube.enums import ExtractionStatus
+from tube.repositories.creators import CreatorRecord
 from tube.repositories.extractions import ExtractionRecord, MentionRecord, Producer
 from tube.repositories.videos import VideoRecord
+from tube.services.channels import ChannelNotFollowedError, ChannelService
 from tube.services.extractions import InsightChecker
 from tube.services.videos import TranscriptMissingError, VideoInsight, VideoNotFoundError, VideoService
 
@@ -44,6 +47,26 @@ class FakeVideoService:
         ]
 
 
+class FakeChannelService:
+    def __init__(self, raises: Exception | None = None) -> None:
+        self.raises = raises
+        self.followed = [CreatorRecord(id="UC1", name="Creator <b>")]
+
+    async def list_followed(self) -> list[CreatorRecord]:
+        return self.followed
+
+    async def follow(self, channel_link: str) -> CreatorRecord:
+        if self.raises:
+            raise self.raises
+        self.followed.append(CreatorRecord(id="UC2", name=channel_link))
+        return self.followed[-1]
+
+    async def unfollow(self, channel_id: str) -> None:
+        if self.raises:
+            raise self.raises
+        self.followed = [creator_record for creator_record in self.followed if creator_record.id != channel_id]
+
+
 @pytest.fixture
 def video_insight(
     insight_draft: InsightDraft, build_video_record: Callable[..., VideoRecord], producer: Producer
@@ -70,12 +93,16 @@ def video_insight(
     )
 
 
-def build_client(fake_video_service: FakeVideoService) -> TestClient:
+def build_client(
+    fake_video_service: FakeVideoService, fake_channel_service: FakeChannelService | None = None
+) -> TestClient:
     video_service = cast(VideoService, fake_video_service)
+    channel_service = cast(ChannelService, fake_channel_service or FakeChannelService())
     app = FastAPI()
     app.include_router(videos.build_router(video_service), prefix="/api")
+    app.include_router(channels.build_router(channel_service), prefix="/api")
     app.include_router(companies.build_router(video_service), prefix="/api")
-    app.include_router(pages.build_router(video_service))
+    app.include_router(pages.build_router(video_service, channel_service))
     return TestClient(app)
 
 
@@ -105,3 +132,29 @@ def test_reread_needs_the_header(video_insight: VideoInsight) -> None:
 def test_reread_errors(error: Exception, status: int) -> None:
     client = build_client(FakeVideoService([], raises=error))
     assert client.post("/api/videos/video1/extractions", headers={"X-Tube-Action": "reread"}).status_code == status
+
+
+def test_channels_are_added_and_removed() -> None:
+    client = build_client(FakeVideoService([]))
+    link = {"link": "@new"}
+    assert client.post("/api/channels", json=link).status_code == 422
+    assert client.post("/api/channels", json=link, headers={"X-Tube-Action": "follow"}).status_code == 201
+    assert client.delete("/api/channels/UC1").status_code == 204
+    assert client.get("/api/channels").json() == [{"id": "UC2", "name": "@new"}]
+    assert 'data-unfollow="UC2"' in client.get("/channels").text
+
+
+def test_channel_name_is_escaped_on_its_page() -> None:
+    assert "Creator &lt;b&gt;" in build_client(FakeVideoService([])).get("/channels").text
+
+
+@pytest.mark.parametrize(("error", "status"), [(ChannelNotFoundError(), 404), (YoutubeUnavailableError(), 502)])
+def test_follow_errors(error: Exception, status: int) -> None:
+    client = build_client(FakeVideoService([]), FakeChannelService(raises=error))
+    response = client.post("/api/channels", json={"link": "x"}, headers={"X-Tube-Action": "follow"})
+    assert response.status_code == status
+
+
+def test_unfollow_unknown_channel() -> None:
+    client = build_client(FakeVideoService([]), FakeChannelService(raises=ChannelNotFollowedError()))
+    assert client.delete("/api/channels/UC9").status_code == 404

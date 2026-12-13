@@ -1,5 +1,7 @@
 import asyncio
+import re
 from datetime import datetime
+from urllib.parse import quote, unquote
 
 import feedparser
 import httpx
@@ -8,7 +10,7 @@ from youtube_transcript_api import YouTubeTranscriptApi, YouTubeTranscriptApiExc
 
 from tube.schemas import TranscriptLine
 
-from .exceptions import YoutubeUnavailableError
+from .exceptions import ChannelNotFoundError, YoutubeUnavailableError
 from .schemas import ChannelFeed, FeedVideo
 
 
@@ -17,6 +19,14 @@ class YoutubeClient:
 
     _feed_url = "https://www.youtube.com/feeds/videos.xml"
     _languages = ("pl", "en")
+    _channel_link = re.compile(
+        r"(?:(?:https?://)?(?:www\.|m\.)?youtube\.com/)?"
+        r"(?P<path>@[^/?#\s]+|(?:c|user)/[^/?#\s]+|(?:channel/)?(?P<id>UC[\w-]{22}))"
+        r"(?:[/?#]\S*)?"
+    )
+    # in the EU YouTube asks about cookies instead of showing the page; yt-dlp sends the same
+    _consent_cookie = "SOCS=CAI"
+    _canonical_link = re.compile(r'<link rel="canonical" href="https://www\.youtube\.com/channel/(UC[\w-]{22})"')
 
     def __init__(self, http_client: httpx.AsyncClient, transcript_api: YouTubeTranscriptApi) -> None:
         """Create the client.
@@ -27,15 +37,47 @@ class YoutubeClient:
         self._http_client = http_client
         self._transcript_api = transcript_api
 
+    async def find_channel_id(self, channel_link: str) -> str:
+        """Find the ID behind a channel's link.
+
+        :param channel_link: link to the channel or any of its tabs, its @name, or its ID.
+        :returns: YouTube channel ID.
+        :raises ChannelNotFoundError: when it is not a link to a channel, or there is no such channel.
+        :raises YoutubeUnavailableError: when YouTube cannot be asked.
+        """
+        match = self._channel_link.fullmatch(channel_link.strip())
+        if match is None:
+            raise ChannelNotFoundError(channel_link)
+        if match["id"]:
+            return match["id"]
+        # only the path comes from the user, so nothing but YouTube can be requested;
+        # browsers copy names such as @zawód already encoded, hence unquote first
+        url = f"https://www.youtube.com/{quote(unquote(match['path']), safe='@/')}"
+        try:
+            response = await self._http_client.get(url, headers={"Cookie": self._consent_cookie}, follow_redirects=True)
+            if response.status_code == httpx.codes.NOT_FOUND:
+                raise ChannelNotFoundError(channel_link)
+            response.raise_for_status()
+        except httpx.HTTPError as error:
+            raise YoutubeUnavailableError(f"page of {channel_link}: {error!r}") from error
+        canonical_link = self._canonical_link.search(response.text)
+        if canonical_link is None:
+            # the cookie question after all, or an "are you a robot" page
+            raise YoutubeUnavailableError(f"page of {channel_link}: no channel ID in it")
+        return canonical_link[1]
+
     async def fetch_feed(self, channel_id: str) -> ChannelFeed:
         """Fetch a channel's newest videos.
 
         :param channel_id: YouTube channel ID.
         :returns: the channel and its videos, without Shorts.
+        :raises ChannelNotFoundError: when YouTube has no feed for this ID.
         :raises YoutubeUnavailableError: when the feed cannot be downloaded.
         """
         try:
             response = await self._http_client.get(self._feed_url, params={"channel_id": channel_id})
+            if response.status_code == httpx.codes.NOT_FOUND:
+                raise ChannelNotFoundError(channel_id)
             response.raise_for_status()
         except httpx.HTTPError as error:
             raise YoutubeUnavailableError(f"feed of {channel_id}: {error!r}") from error

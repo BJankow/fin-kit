@@ -1,9 +1,11 @@
 import asyncio
+from contextlib import suppress
 from datetime import timedelta
 
 from tube.clients.llm import LlmUnavailableError
-from tube.clients.youtube import YoutubeClient, YoutubeUnavailableError
+from tube.clients.youtube import ChannelNotFoundError, YoutubeClient, YoutubeUnavailableError
 from tube.logger import Logger
+from tube.repositories.creators import CreatorRepository
 from tube.repositories.videos import NewVideo, VideoRepository
 from tube.services.extractions import ExtractionService
 
@@ -18,42 +20,50 @@ class ChannelWatcher:
     def __init__(
         self,
         youtube_client: YoutubeClient,
+        creator_repository: CreatorRepository,
         video_repository: VideoRepository,
         extraction_service: ExtractionService,
-        channel_ids: list[str],
         poll_interval: timedelta,
         caption_pause: timedelta = timedelta(seconds=5),
     ) -> None:
         """Create the watcher.
 
         :param youtube_client: reads the feeds and captions.
+        :param creator_repository: holds the list of followed channels.
         :param video_repository: holds the videos.
         :param extraction_service: has them read.
-        :param channel_ids: YouTube channels to follow.
         :param poll_interval: time between two checks.
         :param caption_pause: time between two caption downloads, so YouTube does not block us.
         """
         self._youtube_client = youtube_client
+        self._creator_repository = creator_repository
         self._video_repository = video_repository
         self._extraction_service = extraction_service
-        self._channel_ids = channel_ids
         self._poll_interval = poll_interval
         self._caption_pause = caption_pause
+        self._check_asked_for = asyncio.Event()
+
+    def check_soon(self) -> None:
+        """Ask for a check now, or right after the running one, instead of at the next interval."""
+        self._check_asked_for.set()
 
     async def run(self) -> None:
         """Check for new videos until cancelled."""
         while True:
+            # before the check: one asked for during it must still follow
+            self._check_asked_for.clear()
             try:
                 await self.check_once()
             except Exception:
                 # an unexpected error must not end the loop: the next check may work
                 logger.exception("Check failed")
-            await asyncio.sleep(self._poll_interval.total_seconds())
+            with suppress(TimeoutError):
+                await asyncio.wait_for(self._check_asked_for.wait(), self._poll_interval.total_seconds())
 
     async def check_once(self) -> None:
-        """Check every channel once and read what is new."""
-        for channel_id in self._channel_ids:
-            await self._find_videos(channel_id)
+        """Check every followed channel once and read what is new."""
+        for creator_record in await self._creator_repository.list_followed():
+            await self._find_videos(creator_record.id)
         await self._download_transcripts()
         try:
             await self._extraction_service.read_new()
@@ -63,8 +73,8 @@ class ChannelWatcher:
     async def _find_videos(self, channel_id: str) -> None:
         try:
             channel_feed = await self._youtube_client.fetch_feed(channel_id)
-        except YoutubeUnavailableError as error:
-            logger.warning("Could not check a channel: %s", error)
+        except (ChannelNotFoundError, YoutubeUnavailableError) as error:
+            logger.warning("Could not check channel %s: %r", channel_id, error)
             return
         added = await self._video_repository.add_new(
             channel_id,

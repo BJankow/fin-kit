@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Channels{% endblock %}
+{% block content %}
+<p><a href="/">&larr; all videos</a></p>
+<h1>Channels</h1>
+<article>
+  <form id="follow">
+    <input name="link" placeholder="https://www.youtube.com/@name" aria-label="Link to a YouTube channel" maxlength="500" required>
+    <button>Add</button>
+  </form>
+  <p class="warn" id="error" role="alert" hidden></p>
+  <p class="dim">Its newest videos, up to 15, are read right away, and each reading costs money.</p>
+  {% if channels %}
+  <table>
+    <tbody>
+    {% for channel in channels %}
+    <tr>
+      <td class="name"><a href="https://www.youtube.com/channel/{{ channel.id }}" target="_blank" rel="noopener">{{ channel.name }}</a></td>
+      <td style="text-align: right"><button data-unfollow="{{ channel.id }}" data-name="{{ channel.name }}">Remove</button></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="dim">Removing a channel keeps its videos and what was read from them.</p>
+  {% else %}<p>No channels yet.</p>{% endif %}
+</article>
+<script>
+  const error = document.getElementById("error");
+
+  async function send(button, url, options) {
+    button.disabled = true;
+    error.hidden = true;
+    try {
+      const response = await fetch(url, options);
+      if (response.ok) return location.reload();
+      const { detail } = await response.json();
+      error.textContent = typeof detail === "string" ? detail : "This does not look like a link to a channel.";
+    } catch {
+      error.textContent = "Tube did not answer. Is it still running?";
+    }
+    error.hidden = false;
+    button.disabled = false;
+  }
+
+  document.getElementById("follow").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = event.target;
+    send(form.querySelector("button"), "/api/channels", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Tube-Action": "follow" },
+      body: JSON.stringify({ link: form.link.value }),
+    });
+  });
+
+  for (const button of document.querySelectorAll("[data-unfollow]")) {
+    button.addEventListener("click", () => {
+      if (confirm(`Stop following ${button.dataset.name}?`)) {
+        send(button, `/api/channels/${button.dataset.unfollow}`, { method: "DELETE" });
+      }
+    });
+  }
+</script>
+{% endblock %}

@@ -40,7 +40,7 @@ class ExtractionService:
         self._lock = asyncio.Lock()
 
     async def read_new(self) -> None:
-        """Read every video that has a transcript and was never read. Outdated results are left alone.
+        """Read every video of a followed channel that has a transcript and was never read. Outdated results are left alone.
 
         :raises LlmUnavailableError: when the LLM could not be asked; the rest waits for the next time.
         """
@@ -48,6 +48,9 @@ class ExtractionService:
             for video_record in await self._video_repository.list_never_read(
                 self._producer.fingerprint, self._max_failures
             ):
+                # asked again before each one: reading the whole list takes long, and removing a channel must stop paying
+                if not await self._video_repository.is_followed(video_record.id):
+                    continue
                 try:
                     await self._read(video_record)
                 except ExtractionFailedError as error:

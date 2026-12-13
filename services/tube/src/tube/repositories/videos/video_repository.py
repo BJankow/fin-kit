@@ -12,7 +12,7 @@ from .schemas import NewVideo, VideoRecord
 
 
 class VideoRepository:
-    """Stores channels, videos and transcripts."""
+    """Stores videos and transcripts."""
 
     def __init__(self, async_sessionmaker: async_sessionmaker[AsyncSession]) -> None:
         """Create the repository.
@@ -22,19 +22,15 @@ class VideoRepository:
         self._async_sessionmaker = async_sessionmaker
 
     async def add_new(self, creator_id: str, creator_name: str, new_videos: list[NewVideo]) -> int:
-        """Store a channel and those of its videos that are not stored yet.
+        """Store those of a channel's videos that are not stored yet, and its current name.
 
-        :param creator_id: YouTube channel ID.
+        :param creator_id: YouTube channel ID; the channel must be stored.
         :param creator_name: current name of the channel.
         :param new_videos: videos from the feed.
         :returns: how many videos were new.
         """
         async with self._async_sessionmaker.begin() as session:
-            await session.execute(
-                insert(CreatorRow)
-                .values(id=creator_id, name=creator_name)
-                .on_conflict_do_update(index_elements=[CreatorRow.id], set_={"name": creator_name})
-            )
+            await session.execute(update(CreatorRow).where(CreatorRow.id == creator_id).values(name=creator_name))
             if not new_videos:
                 return 0
             added = await session.scalars(
@@ -46,14 +42,18 @@ class VideoRepository:
             return len(added.all())
 
     async def list_without_transcript(self, found_within: timedelta) -> list[VideoRecord]:
-        """List videos whose captions are still missing, newest first.
+        """List videos of followed channels whose captions are still missing, newest first.
 
         :param found_within: leaves out videos found longer ago, which will probably never have captions.
         :returns: the videos.
         """
         return await self._list(
             self._select()
-            .where(VideoRow.transcript.is_(None), VideoRow.found_at > datetime.now(UTC) - found_within)
+            .where(
+                CreatorRow.is_followed,
+                VideoRow.transcript.is_(None),
+                VideoRow.found_at > datetime.now(UTC) - found_within,
+            )
             .order_by(VideoRow.published_at.desc())
         )
 
@@ -71,7 +71,7 @@ class VideoRepository:
             )
 
     async def list_never_read(self, fingerprint: str, max_failures: int) -> list[VideoRecord]:
-        """List videos with a transcript that the LLM has not read yet, newest first.
+        """List videos of followed channels that have a transcript the LLM has not read yet, newest first.
 
         :param fingerprint: version whose failures count; a new version gets new attempts.
         :param max_failures: leaves out videos that failed this many times.
@@ -85,6 +85,7 @@ class VideoRepository:
         return await self._list(
             self._select()
             .where(
+                CreatorRow.is_followed,
                 VideoRow.transcript.is_not(None),
                 done.scalar_subquery() == 0,
                 failures.scalar_subquery() < max_failures,
@@ -108,6 +109,20 @@ class VideoRepository:
         """
         videos = await self._list(self._select().where(VideoRow.id == video_id))
         return videos[0] if videos else None
+
+    async def is_followed(self, video_id: str) -> bool:
+        """Say whether a video's channel is followed now.
+
+        :param video_id: YouTube video ID.
+        :returns: False also when the video is not stored.
+        """
+        async with self._async_sessionmaker() as session:
+            is_followed = await session.scalar(
+                select(CreatorRow.is_followed)
+                .join(VideoRow, VideoRow.creator_id == CreatorRow.id)
+                .where(VideoRow.id == video_id)
+            )
+            return bool(is_followed)
 
     @staticmethod
     def _select() -> Select[VideoRow, str]:

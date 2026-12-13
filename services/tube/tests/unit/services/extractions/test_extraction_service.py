@@ -26,9 +26,13 @@ class FakeLlmClient:
 class FakeVideoRepository:
     def __init__(self, video_records: list[VideoRecord]) -> None:
         self.video_records = video_records
+        self.unfollowed: set[str] = set()
 
     async def list_never_read(self, fingerprint: str, max_failures: int) -> list[VideoRecord]:
         return self.video_records
+
+    async def is_followed(self, video_id: str) -> bool:
+        return video_id not in self.unfollowed
 
 
 class FakeExtractionRepository:
@@ -48,11 +52,14 @@ def build_service(
     video_records: list[VideoRecord],
     fake_extraction_repository: FakeExtractionRepository,
     producer: Producer,
+    unfollowed: set[str] | None = None,
 ) -> ExtractionService:
+    fake_video_repository = FakeVideoRepository(video_records)
+    fake_video_repository.unfollowed = unfollowed or set()
     return ExtractionService(
         fake_llm_client,
         InsightChecker(),
-        cast(VideoRepository, FakeVideoRepository(video_records)),
+        cast(VideoRepository, fake_video_repository),
         cast(ExtractionRepository, fake_extraction_repository),
         producer,
     )
@@ -100,3 +107,17 @@ def test_unavailable_llm_is_not_the_videos_fault(
 
     assert len(fake_llm_client.read) == 1
     assert fake_extraction_repository.failed == []
+
+
+def test_channel_removed_during_the_reading_is_not_paid_for(
+    insight_draft: InsightDraft, build_video_record: Callable[..., VideoRecord], producer: Producer
+) -> None:
+    fake_llm_client = FakeLlmClient([insight_draft])
+    fake_extraction_repository = FakeExtractionRepository()
+    video_records = [build_video_record("removed"), build_video_record("followed")]
+
+    asyncio.run(
+        build_service(fake_llm_client, video_records, fake_extraction_repository, producer, {"removed"}).read_new()
+    )
+
+    assert [saved["video_id"] for saved in fake_extraction_repository.done] == ["followed"]

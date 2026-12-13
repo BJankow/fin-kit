@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "macros.html" as macros %}
 {% block content %}
+<p class="dim"><a href="/channels">channels</a></p>
 {% for video in videos %}
 {% set extraction = video.extraction %}
 <article>
@@ -42,6 +43,6 @@
   {% elif video.has_transcript %}<p class="dim">Waiting to be read.</p>
   {% else %}<p class="dim">Waiting for the captions.</p>{% endif %}
 </article>
-{% else %}<p class="dim">No videos yet. The first check runs right after the start.</p>
+{% else %}<p class="dim">No videos yet. <a href="/channels">Add a channel</a>, and its newest videos show up here in a minute or two.</p>
 {% endfor %}
 {% endblock %}

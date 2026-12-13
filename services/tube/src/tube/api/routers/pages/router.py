@@ -4,13 +4,15 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
+from tube.services.channels import ChannelService
 from tube.services.videos import VideoService
 
 
-def build_router(video_service: VideoService) -> APIRouter:
+def build_router(video_service: VideoService, channel_service: ChannelService) -> APIRouter:
     """Build the pages shown in Glance.
 
-    :param video_service: gives them their content.
+    :param video_service: gives them videos and companies.
+    :param channel_service: gives them the followed channels.
     :returns: the router.
     """
     router = APIRouter(include_in_schema=False, default_response_class=HTMLResponse)
@@ -38,5 +40,15 @@ def build_router(video_service: VideoService) -> APIRouter:
         return templates.TemplateResponse(
             request, "company.html", {"company_key": company_key, "mentions": mentions}, 200 if mentions else 404
         )
+
+    @router.get("/channels")
+    async def show_channels(request: Request) -> HTMLResponse:
+        """Show the followed channels, with a form to add one.
+
+        :param request: the request.
+        :returns: the page.
+        """
+        channels = await channel_service.list_followed()
+        return templates.TemplateResponse(request, "channels.html", {"channels": channels})
 
     return router
