@@ -1,0 +1,31 @@
+from pydantic import BaseModel, Field
+
+from tube.enums import Action, Answer, Conviction, HoldingPeriod, Stance
+
+from .quote import Quote
+from .risk import Risk
+
+
+class Company(BaseModel):
+    """What one video says about one company, fund or cryptocurrency."""
+
+    name: str = Field(..., description="Its usual name.")
+    ticker: str | None = Field(..., description="Yahoo Finance symbol. Null when not known.")
+    quotes: list[Quote] = Field(..., description="Quotes the rest rests on; never empty.")
+    key_points: list[str] = Field(..., description="What was said, one fact each.")
+    risks: list[Risk] = Field(..., description="Risks the creator names.")
+    owns_it: Answer = Field(..., description="Whether the creator owns it.")
+    paid_by_company: Answer = Field(..., description="Whether the company pays the creator.")
+    action: Action = Field(..., description="What the creator does with it.")
+    holding_period: HoldingPeriod = Field(..., description="How long the creator means to hold it.")
+    summary: str = Field(..., description="Summary in one or two sentences.")
+    conviction: Conviction = Field(..., description="How strongly the creator speaks.")
+    stance: Stance = Field(..., description="The creator's view.")
+
+    @property
+    def key(self) -> str:
+        """Name the same company has in every video.
+
+        :returns: the ticker, or the lower-case name when there is none.
+        """
+        return self.ticker.upper() if self.ticker else self.name.casefold()

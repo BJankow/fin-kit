@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% import "macros.html" as macros %}
+{% block content %}
+{% for video in videos %}
+{% set extraction = video.extraction %}
+<article>
+  <h2><a href="https://www.youtube.com/watch?v={{ video.id }}" target="_blank" rel="noopener">{{ video.title }}</a></h2>
+  <div class="dim">{{ video.creator_name }}, {{ video.published_at.strftime("%d %b %Y") }}
+    {%- if extraction and extraction.insight %}, worth watching {{ extraction.insight.watch_score }}/10: {{ extraction.insight.watch_score_reason }}{% endif %}</div>
+  {% if extraction and extraction.insight %}
+  <p>{{ extraction.insight.summary }}</p>
+  {% if extraction.insight.companies %}
+  <div class="table"><table>
+    <thead><tr><th>Company</th><th>Opinion</th><th>Summary</th><th>Risks named</th></tr></thead>
+    <tbody>
+    {% for company in extraction.insight.companies %}
+    <tr>
+      <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.name }}</a><div class="dim">{{ company.ticker or "" }}</div></td>
+      <td>{{ macros.opinion(company) }}</td>
+      <td>{{ macros.details(video.id, company) }}</td>
+      <td>{{ macros.risks(video.id, company) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+  {% if extraction.insight.other_topics %}
+  <details><summary>other topics: {{ extraction.insight.other_topics | map(attribute="topic") | join(", ") }}</summary>
+    {% for other_topic in extraction.insight.other_topics %}
+    <p><span class="name">{{ other_topic.topic }}.</span> {{ other_topic.summary }}</p>
+    {{ macros.quote_link(video.id, other_topic.quote) }}
+    {% endfor %}
+  </details>
+  {% endif %}
+  <p class="dim">
+    {% if video.is_outdated %}<span class="tag warn">outdated, rerun?</span>{% endif %}
+    {% if extraction.producer.has_uncommitted_changes %}<span class="tag warn">uncommitted changes</span>{% endif %}
+    {{ extraction.model_returned }}, commit {{ extraction.producer.git_commit[:7] }}, version {{ extraction.producer.fingerprint }},
+    {{ extraction.rejected_quotes | length }} of {{ extraction.quotes_total }} quotes rejected
+  </p>
+  {% elif extraction %}<p class="warn">Reading failed: {{ extraction.error }}</p>
+  {% elif video.has_transcript %}<p class="dim">Waiting to be read.</p>
+  {% else %}<p class="dim">Waiting for the captions.</p>{% endif %}
+</article>
+{% else %}<p class="dim">No videos yet. The first check runs right after the start.</p>
+{% endfor %}
+{% endblock %}

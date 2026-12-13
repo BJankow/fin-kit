@@ -1,0 +1,109 @@
+"""Needs Postgres and the DB_ variables; works in a database of its own and drops it."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from tube.db import Settings
+from tube.db.models import Base
+from tube.enums import Action, Answer, Conviction, ExtractionStatus, HoldingPeriod, Stance
+from tube.repositories.extractions import ExtractionRepository, Producer
+from tube.repositories.videos import NewVideo, VideoRepository
+from tube.schemas import Company, Insight, Quote, TranscriptLine
+
+
+def run_in_own_database(check: Callable[[async_sessionmaker[AsyncSession]], Awaitable[None]]) -> None:
+    async def run() -> None:
+        url = Settings().url
+        name = f"tube_e2e_{uuid4().hex[:8]}"
+        server = create_async_engine(url, isolation_level="AUTOCOMMIT")
+        async with server.connect() as connection:
+            await connection.execute(text(f"CREATE DATABASE {name}"))
+        engine = create_async_engine(url.set(database=name))
+        try:
+            async with engine.begin() as connection:
+                await connection.run_sync(Base.metadata.create_all)
+            await check(async_sessionmaker(engine, expire_on_commit=False))
+        finally:
+            await engine.dispose()
+            async with server.connect() as connection:
+                await connection.execute(text(f"DROP DATABASE {name}"))
+            await server.dispose()
+
+    asyncio.run(run())
+
+
+def build_insight(summary: str, ticker: str | None = "SNT.WA") -> Insight:
+    company = Company(
+        name="Synektik",
+        ticker=ticker,
+        quotes=[Quote(text="trafiło do Synektiku", timestamp_s=953)],
+        key_points=[],
+        risks=[],
+        owns_it=Answer.YES,
+        paid_by_company=Answer.NO,
+        action=Action.BUYING,
+        holding_period=HoldingPeriod.LONG,
+        summary=summary,
+        conviction=Conviction.STRONG,
+        stance=Stance.BULLISH,
+    )
+    return Insight(companies=[company], other_topics=[], summary="s", watch_score_reason="r", watch_score=5)
+
+
+def build_producer(fingerprint: str) -> Producer:
+    return Producer(
+        model_requested="claude", git_commit="abcdef1", has_uncommitted_changes=False, fingerprint=fingerprint
+    )
+
+
+def test_videos_are_found_once_and_wait_until_read() -> None:
+    async def check(sessionmaker: async_sessionmaker[AsyncSession]) -> None:
+        videos, extractions = VideoRepository(sessionmaker), ExtractionRepository(sessionmaker)
+        new_videos = [
+            NewVideo(id=video_id, title=video_id, published_at=datetime(2026, 12, day, tzinfo=UTC))
+            for video_id, day in (("old", 1), ("new", 2))
+        ]
+        assert await videos.add_new("UC1", "Creator", new_videos) == 2
+        assert await videos.add_new("UC1", "Renamed", new_videos) == 0
+        assert [video.id for video in await videos.list_without_transcript(timedelta(days=7))] == ["new", "old"]
+        assert await videos.list_never_read("v1", max_failures=2) == []
+
+        for video_id in ("old", "new"):
+            await videos.save_transcript(video_id, [TranscriptLine(start_s=1, text="words")])
+        assert [video.creator_name for video in await videos.list_never_read("v1", 2)] == ["Renamed", "Renamed"]
+
+        await extractions.save_failed("old", build_producer("v1"), "refusal")
+        assert len(await videos.list_never_read("v1", 2)) == 2
+        await extractions.save_failed("old", build_producer("v1"), "refusal")
+        assert [video.id for video in await videos.list_never_read("v1", 2)] == ["new"]
+        assert len(await videos.list_never_read("v2", 2)) == 2
+
+        await extractions.save_done("new", build_producer("v1"), "claude", build_insight("first"), 1, [])
+        assert [video.id for video in await videos.list_never_read("v2", 2)] == ["old"]
+
+    run_in_own_database(check)
+
+
+def test_rerun_replaces_what_is_shown_but_keeps_the_old_result() -> None:
+    async def check(sessionmaker: async_sessionmaker[AsyncSession]) -> None:
+        videos, extractions = VideoRepository(sessionmaker), ExtractionRepository(sessionmaker)
+        await videos.add_new(
+            "UC1", "Creator", [NewVideo(id="v", title="Title", published_at=datetime(2026, 12, 1, tzinfo=UTC))]
+        )
+        await extractions.save_done("v", build_producer("v1"), "claude", build_insight("first"), 3, ["invented"])
+        await extractions.save_done("v", build_producer("v2"), "claude", build_insight("second"), 1, [])
+        await extractions.save_failed("v", build_producer("v3"), "refusal")
+
+        shown = (await extractions.find_shown(["v", "unknown"]))["v"]
+        assert (shown.status, shown.producer.fingerprint) == (ExtractionStatus.DONE, "v2")
+        assert [mention.company.summary for mention in await extractions.list_mentions("SNT.WA")] == ["second"]
+        async with sessionmaker() as session:
+            stored = await session.execute(text("SELECT fingerprint, rejected_quotes FROM extractions ORDER BY id"))
+            assert [tuple(row) for row in stored] == [("v1", ["invented"]), ("v2", []), ("v3", [])]
+
+    run_in_own_database(check)

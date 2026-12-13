@@ -1,0 +1,102 @@
+import asyncio
+from collections.abc import Callable
+from typing import Any, cast
+
+import pytest
+
+from tube.clients.llm import ExtractionFailedError, InsightDraft, LlmReply, LlmUnavailableError, VideoText
+from tube.repositories.extractions import ExtractionRepository, Producer
+from tube.repositories.videos import VideoRecord, VideoRepository
+from tube.services.extractions import ExtractionService, InsightChecker
+
+
+class FakeLlmClient:
+    def __init__(self, answers: list[InsightDraft | Exception]) -> None:
+        self.answers = answers
+        self.read: list[VideoText] = []
+
+    async def read_video(self, video_text: VideoText) -> LlmReply:
+        self.read.append(video_text)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return LlmReply(insight_draft=answer, model_returned="claude-real")
+
+
+class FakeVideoRepository:
+    def __init__(self, video_records: list[VideoRecord]) -> None:
+        self.video_records = video_records
+
+    async def list_never_read(self, fingerprint: str, max_failures: int) -> list[VideoRecord]:
+        return self.video_records
+
+
+class FakeExtractionRepository:
+    def __init__(self) -> None:
+        self.done: list[dict[str, Any]] = []
+        self.failed: list[tuple[str, str]] = []
+
+    async def save_done(self, **values: Any) -> None:  # noqa: ANN401
+        self.done.append(values)
+
+    async def save_failed(self, video_id: str, producer: Producer, error: str) -> None:
+        self.failed.append((video_id, error))
+
+
+def build_service(
+    fake_llm_client: FakeLlmClient,
+    video_records: list[VideoRecord],
+    fake_extraction_repository: FakeExtractionRepository,
+    producer: Producer,
+) -> ExtractionService:
+    return ExtractionService(
+        fake_llm_client,
+        InsightChecker(),
+        cast(VideoRepository, FakeVideoRepository(video_records)),
+        cast(ExtractionRepository, fake_extraction_repository),
+        producer,
+    )
+
+
+def test_result_is_saved_with_the_version_that_made_it(
+    insight_draft: InsightDraft, build_video_record: Callable[..., VideoRecord], producer: Producer
+) -> None:
+    fake_llm_client = FakeLlmClient([insight_draft])
+    fake_extraction_repository = FakeExtractionRepository()
+
+    asyncio.run(build_service(fake_llm_client, [build_video_record()], fake_extraction_repository, producer).read_new())
+
+    saved = fake_extraction_repository.done[0]
+    assert saved["producer"] == producer
+    assert saved["model_returned"] == "claude-real"
+    assert len(saved["rejected_quotes"]) == 5
+    assert "Synektiku odległym" in fake_llm_client.read[0].transcript
+
+
+def test_one_failed_video_does_not_stop_the_next(
+    insight_draft: InsightDraft, build_video_record: Callable[..., VideoRecord], producer: Producer
+) -> None:
+    fake_extraction_repository = FakeExtractionRepository()
+    video_records = [build_video_record("bad"), build_video_record("good")]
+    fake_llm_client = FakeLlmClient([ExtractionFailedError("refusal"), insight_draft])
+
+    asyncio.run(build_service(fake_llm_client, video_records, fake_extraction_repository, producer).read_new())
+
+    assert fake_extraction_repository.failed == [("bad", "refusal")]
+    assert [saved["video_id"] for saved in fake_extraction_repository.done] == ["good"]
+
+
+def test_unavailable_llm_is_not_the_videos_fault(
+    build_video_record: Callable[..., VideoRecord], producer: Producer
+) -> None:
+    fake_extraction_repository = FakeExtractionRepository()
+    fake_llm_client = FakeLlmClient([LlmUnavailableError("wrong key")])
+    service = build_service(
+        fake_llm_client, [build_video_record(), build_video_record("video2")], fake_extraction_repository, producer
+    )
+
+    with pytest.raises(LlmUnavailableError):
+        asyncio.run(service.read_new())
+
+    assert len(fake_llm_client.read) == 1
+    assert fake_extraction_repository.failed == []

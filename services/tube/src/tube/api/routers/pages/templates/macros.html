@@ -1,0 +1,30 @@
+{% set actions = {"buying": "buying", "holding": "holds", "selling": "selling", "watching": "watching", "none": "no position", "unclear": "not said"} %}
+
+{% macro quote_link(video_id, quote) %}
+<blockquote>&ldquo;{{ quote.text }}&rdquo;
+  <a href="https://www.youtube.com/watch?v={{ video_id }}&amp;t={{ quote.timestamp_s }}s" target="_blank" rel="noopener">{{ "%d:%02d" | format(quote.timestamp_s // 60, quote.timestamp_s % 60) }}</a>
+</blockquote>
+{% endmacro %}
+
+{% macro opinion(company) %}
+<span class="tag {{ company.stance }}">{{ company.stance }}</span>
+<div class="dim">{{ actions[company.action] }}{% if company.conviction == "strong" %}, speaks strongly{% elif company.conviction == "passing" %}, brief mention{% endif %}</div>
+{% if company.holding_period != "not_stated" %}<div class="dim">{{ company.holding_period }} term</div>{% endif %}
+{% if company.paid_by_company == "yes" %}<span class="tag warn">pays the creator</span>
+{% elif company.paid_by_company == "unclear" %}<span class="tag">may pay the creator</span>{% endif %}
+{% if company.owns_it == "yes" %}<span class="tag">owns it</span>{% endif %}
+{% endmacro %}
+
+{% macro details(video_id, company) %}
+{{ company.summary }}
+<details><summary>key points and quotes</summary>
+  <ul>{% for key_point in company.key_points %}<li>{{ key_point }}</li>{% endfor %}</ul>
+  {% for quote in company.quotes %}{{ quote_link(video_id, quote) }}{% endfor %}
+</details>
+{% endmacro %}
+
+{% macro risks(video_id, company) %}
+{% for risk in company.risks %}
+<details><summary>{{ risk.text }}</summary>{{ quote_link(video_id, risk.quote) }}</details>
+{% else %}<span class="dim">none named</span>{% endfor %}
+{% endmacro %}

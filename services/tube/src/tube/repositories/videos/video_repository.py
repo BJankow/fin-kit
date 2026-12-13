@@ -1,0 +1,131 @@
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import Row, Select, func, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from tube.db.models import CreatorRow, ExtractionRow, VideoRow
+from tube.enums import ExtractionStatus
+from tube.schemas import TranscriptLine
+
+from .schemas import NewVideo, VideoRecord
+
+
+class VideoRepository:
+    """Stores channels, videos and transcripts."""
+
+    def __init__(self, async_sessionmaker: async_sessionmaker[AsyncSession]) -> None:
+        """Create the repository.
+
+        :param async_sessionmaker: opens a session for each call.
+        """
+        self._async_sessionmaker = async_sessionmaker
+
+    async def add_new(self, creator_id: str, creator_name: str, new_videos: list[NewVideo]) -> int:
+        """Store a channel and those of its videos that are not stored yet.
+
+        :param creator_id: YouTube channel ID.
+        :param creator_name: current name of the channel.
+        :param new_videos: videos from the feed.
+        :returns: how many videos were new.
+        """
+        async with self._async_sessionmaker.begin() as session:
+            await session.execute(
+                insert(CreatorRow)
+                .values(id=creator_id, name=creator_name)
+                .on_conflict_do_update(index_elements=[CreatorRow.id], set_={"name": creator_name})
+            )
+            if not new_videos:
+                return 0
+            added = await session.scalars(
+                insert(VideoRow)
+                .values([{"creator_id": creator_id, **new_video.model_dump()} for new_video in new_videos])
+                .on_conflict_do_nothing()
+                .returning(VideoRow.id)
+            )
+            return len(added.all())
+
+    async def list_without_transcript(self, found_within: timedelta) -> list[VideoRecord]:
+        """List videos whose captions are still missing, newest first.
+
+        :param found_within: leaves out videos found longer ago, which will probably never have captions.
+        :returns: the videos.
+        """
+        return await self._list(
+            self._select()
+            .where(VideoRow.transcript.is_(None), VideoRow.found_at > datetime.now(UTC) - found_within)
+            .order_by(VideoRow.published_at.desc())
+        )
+
+    async def save_transcript(self, video_id: str, transcript: list[TranscriptLine]) -> None:
+        """Store a video's captions.
+
+        :param video_id: YouTube video ID.
+        :param transcript: caption lines in order.
+        """
+        async with self._async_sessionmaker.begin() as session:
+            await session.execute(
+                update(VideoRow)
+                .where(VideoRow.id == video_id)
+                .values(transcript=[line.model_dump() for line in transcript])
+            )
+
+    async def list_never_read(self, fingerprint: str, max_failures: int) -> list[VideoRecord]:
+        """List videos with a transcript that the LLM has not read yet, newest first.
+
+        :param fingerprint: version whose failures count; a new version gets new attempts.
+        :param max_failures: leaves out videos that failed this many times.
+        :returns: the videos.
+        """
+        of_video = select(func.count()).where(ExtractionRow.video_id == VideoRow.id)
+        done = of_video.where(ExtractionRow.status == ExtractionStatus.DONE)
+        failures = of_video.where(
+            ExtractionRow.status == ExtractionStatus.FAILED, ExtractionRow.fingerprint == fingerprint
+        )
+        return await self._list(
+            self._select()
+            .where(
+                VideoRow.transcript.is_not(None),
+                done.scalar_subquery() == 0,
+                failures.scalar_subquery() < max_failures,
+            )
+            .order_by(VideoRow.published_at.desc())
+        )
+
+    async def list_recent(self, limit: int) -> list[VideoRecord]:
+        """List the newest videos.
+
+        :param limit: how many at most.
+        :returns: the videos, newest first.
+        """
+        return await self._list(self._select().order_by(VideoRow.published_at.desc()).limit(limit))
+
+    async def find(self, video_id: str) -> VideoRecord | None:
+        """Find one video.
+
+        :param video_id: YouTube video ID.
+        :returns: the video, or None when it is not stored.
+        """
+        videos = await self._list(self._select().where(VideoRow.id == video_id))
+        return videos[0] if videos else None
+
+    @staticmethod
+    def _select() -> Select[VideoRow, str]:
+        return select(VideoRow, CreatorRow.name).join(CreatorRow, CreatorRow.id == VideoRow.creator_id)
+
+    async def _list(self, statement: Select[VideoRow, str]) -> list[VideoRecord]:
+        async with self._async_sessionmaker() as session:
+            return [self._to_record(row) for row in await session.execute(statement)]
+
+    @staticmethod
+    def _to_record(row: Row[VideoRow, str]) -> VideoRecord:
+        video_row, creator_name = row
+        return VideoRecord(
+            id=video_row.id,
+            title=video_row.title,
+            creator_name=creator_name,
+            published_at=video_row.published_at,
+            transcript=None
+            if video_row.transcript is None
+            else [TranscriptLine.model_validate(line) for line in video_row.transcript],
+        )

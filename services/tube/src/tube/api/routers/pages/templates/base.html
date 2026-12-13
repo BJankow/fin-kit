@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Insights{% endblock %}</title>
+<style>
+  /* colours of Glance's default theme, so the page looks like part of it */
+  :root { --bg: hsl(240 8% 9%); --card: hsl(240 8% 11%); --line: hsl(240 8% 17%); --text: hsl(240 8% 72%);
+          --dim: hsl(240 8% 52%); --bright: hsl(240 8% 88%); --main: hsl(43 50% 70%); --bad: hsl(0 70% 70%); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 "JetBrains Mono", ui-monospace, monospace; }
+  a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  a:hover { color: var(--main); }
+  article { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 16px; margin-bottom: 16px; }
+  h1, h2 { color: var(--bright); font-size: 16px; margin: 0; font-weight: 500; }
+  h1 { margin-bottom: 16px; }
+  p { margin: 8px 0; }
+  .dim { color: var(--dim); font-size: 12px; }
+  .table { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; min-width: 640px; }
+  th { text-align: left; color: var(--dim); font-weight: 400; font-size: 12px; }
+  th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .name { color: var(--bright); white-space: nowrap; }
+  .tag { display: inline-block; border: 1px solid var(--line); border-radius: 3px; padding: 0 6px; font-size: 12px; white-space: nowrap; }
+  .bullish { color: var(--main); } .bearish, .warn { color: var(--bad); border-color: currentColor; }
+  summary { cursor: pointer; color: var(--dim); font-size: 12px; }
+  ul { margin: 6px 0; padding-left: 18px; }
+  blockquote { margin: 4px 0; }
+</style>
+</head>
+<body>
+{% block content %}{% endblock %}
+</body>
+</html>

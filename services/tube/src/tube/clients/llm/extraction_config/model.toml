@@ -1,0 +1,8 @@
+# The exact model name, never an alias such as "latest": git must say which model produced a result.
+model = "claude-opus-5-5"
+# Set although it has a default: the default differs between models.
+effort = "high"
+# Includes the model's thinking, so it is far above the size of the JSON.
+max_tokens = 64000
+# Quotes always stay in the language of the video.
+summary_language = "English"

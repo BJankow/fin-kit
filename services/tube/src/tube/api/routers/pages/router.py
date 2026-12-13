@@ -1,0 +1,42 @@
+from pathlib import Path
+
+from fastapi import APIRouter, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+
+from tube.services.videos import VideoService
+
+
+def build_router(video_service: VideoService) -> APIRouter:
+    """Build the pages shown in Glance.
+
+    :param video_service: gives them their content.
+    :returns: the router.
+    """
+    router = APIRouter(include_in_schema=False, default_response_class=HTMLResponse)
+    templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+
+    @router.get("/")
+    async def show_insights(request: Request) -> HTMLResponse:
+        """Show the newest videos with their companies.
+
+        :param request: the request.
+        :returns: the page.
+        """
+        videos = await video_service.list_recent(limit=30)
+        return templates.TemplateResponse(request, "insights.html", {"videos": videos})
+
+    @router.get("/companies/{company_key}")
+    async def show_company(request: Request, company_key: str) -> HTMLResponse:
+        """Show everything said about one company.
+
+        :param request: the request.
+        :param company_key: ticker, or the name when it has none.
+        :returns: the page.
+        """
+        mentions = await video_service.list_mentions(company_key)
+        return templates.TemplateResponse(
+            request, "company.html", {"company_key": company_key, "mentions": mentions}, 200 if mentions else 404
+        )
+
+    return router

@@ -1,0 +1,10 @@
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!services/tube/
+!packages/
+services/tube/data/
+services/tube/tests/
+**/.env
+**/__pycache__/

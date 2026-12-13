@@ -1,1 +1,6 @@
+# secrets and local overrides
 **/.env
+
+# python
+__pycache__/
+*.py[cod]

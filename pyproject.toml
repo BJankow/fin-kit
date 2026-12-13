@@ -1,0 +1,68 @@
+[project]
+name = "fin-kit"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "tube",
+]
+
+[tool.uv.workspace]
+members = [
+    "services/tube",
+]
+
+[tool.uv.sources]
+tube = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "detect-secrets>=1.5.0",
+    "import-linter>=2.17",
+    "pre-commit>=4.7.0",
+    "pre-commit-hooks>=6.0.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+    "ty>=1.4.0",
+]
+
+[tool.ruff]
+unsafe-fixes = true
+line-length = 120
+# members' packages are first-party to the import sorter; target version comes from requires-python
+src = ["services/*/src", "packages/*/src"]
+
+[tool.ruff.lint]
+# the defaults check only syntax and unused names; these enforce the python rule, S adds security
+select = ["E", "W", "F", "I", "N", "UP", "B", "SIM", "ANN", "D", "RUF", "S"]
+ignore = [
+    "D100", "D104",  # docstrings cover classes and functions, not modules
+    "E501",          # ruff format owns line length
+    "D301",          # its fix turns a route's \f into a literal backslash, so FastAPI stops cutting there
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["D", "S101"]  # a test's name is its description; pytest asserts with assert
+"**/migrations/**" = ["D"]  # written by alembic
+
+[tool.pytest.ini_options]
+addopts = ["--import-mode=importlib"]
+testpaths = ["services/*/tests/unit", "packages/*/tests/unit"]
+
+[tool.importlinter]
+root_packages = ["tube"]
+
+[[tool.importlinter.contracts]]
+name = "tube layers"
+type = "layers"
+containers = ["tube"]
+layers = [
+    "main",
+    "build_app",
+    "api | (consumers)",
+    "services",
+    "(repositories) | (clients)",
+    "(db)",
+]
