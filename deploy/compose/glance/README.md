@@ -22,8 +22,8 @@ it on save; refresh the browser to see the change.
 
 - Insights says "Tube is not running" when Tube does not answer. The rest of the panel
   works without it. The text is in [config/glance.yml](config/glance.yml).
-- Insights opens Tube by its port, so changing `TUBE_PORT` means changing
-  [config/glance.yml](config/glance.yml) too.
+- Insights opens Tube by its name, `tube.fin-kit.localhost`, so it needs
+  [Caddy](../caddy/README.md) running.
 - A dot next to a widget's title means its last update failed. The reason is in the
   log:
 

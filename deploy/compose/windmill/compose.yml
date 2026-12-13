@@ -21,7 +21,7 @@ services:
       # server and worker in one container: the official seven are for many users
       MODE: standalone
       DATABASE_URL_FILE: /run/secrets/database_url
-      BASE_URL: http://localhost:${WINDMILL_PORT}
+      BASE_URL: http://agents.fin-kit.localhost  # from Caddy's Caddyfile
       ALLOW_PRIVATE_AI_BASE_URLS: ${WINDMILL_LOCAL_LLM}
       DISABLE_STATS: "true"
     volumes:

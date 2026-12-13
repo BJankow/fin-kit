@@ -19,6 +19,8 @@ What gets built, and in what order: [Development plan](docs/development-plan.md)
 
 ## Modules
 
+- [Caddy](deploy/compose/caddy/README.md) - opens the apps by name, such as
+  `fin-kit.localhost`, instead of by port
 - [Glance](deploy/compose/glance/README.md) - the panel: exchange rates, prices, news
   and Tube's page
 - [Tube](services/tube/README.md) - reads new YouTube videos: companies, opinions, risks

@@ -1,0 +1,18 @@
+services:
+  caddy:
+    image: caddy:2.11.9
+    restart: unless-stopped
+    volumes:
+      # the directory, not the file: an editor that replaces the file would break the mount
+      - ./config:/etc/caddy:ro
+    ports:
+      # this machine only; both, because *.localhost may mean either of them.
+      # Not a setting: any port other than 80 would have to be typed in every address
+      - "127.0.0.1:80:80"
+      - "[::1]:80:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

@@ -56,9 +56,9 @@ deploy/compose/tube/build.sh
 docker compose -f deploy/compose/compose.yml up -d
 ```
 
-Then open <http://localhost:8090>. To follow YouTube channels, add them on its
+Then open <http://fin-kit.localhost>. To follow YouTube channels, add them on its
 [Insights page](../../services/tube/README.md#follow-a-channel). Agents and their schedules are in
-[Windmill](windmill/README.md), on <http://localhost:8092>.
+[Windmill](windmill/README.md), on <http://agents.fin-kit.localhost>.
 
 ## Check
 
