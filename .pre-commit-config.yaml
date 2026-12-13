@@ -1,0 +1,78 @@
+repos:
+  - repo: local
+    hooks:
+      # any file: console scripts of pre-commit-hooks, installed by uv
+      - id: trailing-whitespace
+        name: trailing whitespace
+        entry: uv run trailing-whitespace-fixer
+        language: system
+        types: [text]
+      - id: end-of-file
+        name: end of file
+        entry: uv run end-of-file-fixer
+        language: system
+        types: [text]
+      - id: check-yaml
+        name: check yaml
+        entry: uv run check-yaml
+        language: system
+        types: [yaml]
+      - id: check-toml
+        name: check toml
+        entry: uv run check-toml
+        language: system
+        types: [toml]
+      - id: check-added-large-files
+        name: large files
+        entry: uv run check-added-large-files
+        language: system
+      # keep both key checks: tested, each catches keys the other misses -
+      # only detect-private-key knows encrypted PKCS#8 and OpenVPN static keys,
+      # only detect-secrets finds a key wrapped in base64 (a Kubernetes Secret)
+      - id: detect-private-key
+        name: private key
+        entry: uv run detect-private-key
+        language: system
+        types: [text]
+      - id: detect-secrets
+        name: secrets
+        entry: uv run detect-secrets-hook --baseline .secrets.baseline
+        language: system
+        types: [text]
+      # neither tool above knows PuTTY's v3 key format
+      - id: putty-key-v3
+        name: putty v3 key
+        entry: PuTTY-User-Key-File-3
+        language: pygrep
+        types: [text]
+        exclude: ^\.pre-commit-config\.yaml$  # holds the pattern itself
+
+      # python
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types: [python]
+      - id: ty
+        name: ty check
+        entry: uv run ty check
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: lint-imports
+        name: import-linter
+        entry: uv run lint-imports
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: pytest-unit
+        name: pytest unit
+        entry: uv run pytest -q
+        language: system
+        types: [python]
+        pass_filenames: false
