@@ -1,0 +1,5 @@
+name: fin-kit
+
+include:
+  - path: glance/compose.yml
+    env_file: [glance/.env.example]

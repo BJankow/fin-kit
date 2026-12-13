@@ -2,8 +2,8 @@
 
 Back to [README](../README.md).
 
-What gets built, in what order, and why. Nothing here is written yet. Sources marked
-"tested" were called on 2026-12-13.
+What gets built, in what order, and why. Step 1 is running, the rest is not written
+yet. Sources marked "tested" were called on 2026-12-13.
 
 ## Principles
 
@@ -19,63 +19,34 @@ What gets built, in what order, and why. Nothing here is written yet. Sources ma
 
 ## Order
 
-1. **Watchlist:** exchange rate, prices, broker filter
-2. **Tube:** YouTube channels and weekly picks
-3. **Creator scores:** how past calls turned out
-4. **Ask:** chat over saved transcripts
-5. **Forum:** Reddit first
-6. **Gem:** monthly momentum signal
+1. **Glance:** exchange rate, prices and news on one page
+2. **Tube:** YouTube summaries, weekly picks and "this week in short"
+3. **Brokers:** which broker sells a given stock
+4. **Creator scores:** how past calls turned out
+5. **Ask:** chat over saved transcripts
+6. **Forum:** Reddit first
+7. **Gem:** monthly momentum signal
 
-Watchlist goes first because it needs no LLM, and because Tube needs its list of
-instruments to recognise which stock a video talks about.
+Wealthfolio, a ready-made tracker of one's own investments, can be added at any point,
+because it needs nothing from the other parts.
 
-## Step 1: Watchlist
+## Step 1: Glance
 
-The first version is one page: the current USD/PLN rate and a table of instruments
-with price, price in PLN, daily change and the brokers that sell them. The table has
-search and a broker filter.
+The panel is the ready-made [Glance](../deploy/compose/glance/README.md), not our own
+page: it already shows prices, news and new videos. What it cannot do, we build as
+small services and show inside it through an iframe (a page inside a page). Glance's
+own extension feature would fit too, but is still marked as work in progress.
 
-### Rates and prices
-
-- **Current USD/PLN and prices:** Yahoo Finance. Tested for USD/PLN and for US,
-  Warsaw, German and London listings. It is unofficial and its limits are
-  unpublished, so prices are cached in the database and never fetched per page view.
-- **Official daily USD/PLN:** the
-  [NBP API](https://api.nbp.pl/api/exchangerates/rates/a/usd/last/3/?format=json).
-  Tested, needs no key.
-- **Not Stooq:** the CSV address tried returned 404.
-
-### Brokers
-
-Broker lists are joined on ISIN, the international ID of a security. Tickers do not
-work for this, because one security has a different ticker on each exchange.
-
-| Broker | Source | Securities | List date |
-|---|---|---|---|
-| XTB | [PDF](https://xtb.scdn5.secure.raxcdn.com/file/0104/37/4dab393b-9fa3-47b6-acbe-1f7561841d28/05-omi-specification-tables-pl-clean.pdf) | about 8,670 | 2025-12-18 |
-| mBank | [PDF](https://www.mbank.pl/pdf/ind/inwestycje/lista-funduszy-etf.pdf), foreign exchanges only | about 2,560 | 2026-12-11 |
-| Alior | [PDF](https://www.aliorbank.pl/dam/jcr:e8be3f05-a081-408e-9132-7d070e707f6d/Komunikat-lista-instrumentow-RZ-9.pdf), foreign exchanges only | about 3,100 | 2026-08-07 |
-| Trading 212 | [API](https://docs.trading212.com/api/instruments/instruments), needs an account key | not tested | refreshed every 10 minutes |
-
-- XTB [closed its API in March 2025](https://www.xtb.com/int/help-center/our-platforms-1/do-you-offer-api-1),
-  so its PDF is imported again when a new one appears. The UI shows the date of each
-  list, because an old list can be wrong.
-- XTB symbols turn into Yahoo symbols by their ending. Tested on one listing each:
-  `AAPL.US` → `AAPL`, `PKO.PL` → `PKO.WA`, `VWCE.DE` → `VWCE.DE`,
-  `VWRA.UK` → `VWRA.L`.
-- mBank and Alior list foreign exchanges only, so Warsaw stocks need another source
-  for these two.
-
-### Done when
-
-- The page shows USD/PLN and the price of a US, a Warsaw and a German listing.
-- Filtering by a broker leaves only instruments from that broker's list.
+- **Prices and USD/PLN** come from Yahoo Finance, which is unofficial and does not
+  publish its limits.
+- **Left to do:** the YouTube channels to follow, and Reddit, which needs a registered
+  app.
 
 ## Step 2: Tube
 
 ### Flow
 
-1. The user pastes a channel link on the settings page.
+1. The user pastes a channel link on Tube's settings page.
 2. A worker checks the channel's RSS feed for new videos (tested).
 3. It downloads the transcript with `youtube-transcript-api`. Tested on one English
    video from a home connection; Polish automatic captions are not tested.
@@ -102,13 +73,58 @@ judgement, so the judgement rests on the quote:
   always give the same ranking.
 - Each creator counts once per instrument. Ten videos by one fan do not beat three
   independent people.
-- Each pick shows its bullish and bearish counts, its quotes linked to the moment in
-  the video, and the brokers that sell it.
+- Each pick shows its bullish and bearish counts and its quotes linked to the moment
+  in the video. Step 3 adds the brokers that sell it.
+
+### This week in short
+
+The main topics several creators talked about in the last 7 days, such as interest
+rates or the dollar, each with links to the videos.
 
 ### Done when
 
 - A new video on a followed channel appears with its mentions and no manual step.
 - Every quote opens the video at the right moment.
+
+## Step 3: Brokers
+
+A table of instruments with price, price in PLN, daily change and the brokers that sell
+them, with search and a broker filter. No existing tool was found that checks brokers by
+ISIN.
+
+### Broker lists
+
+Broker lists are joined on ISIN, the international ID of a security. Tickers do not
+work for this, because one security has a different ticker on each exchange.
+
+| Broker | Source | Securities | List date |
+|---|---|---|---|
+| XTB | [PDF](https://xtb.scdn5.secure.raxcdn.com/file/0104/37/4dab393b-9fa3-47b6-acbe-1f7561841d28/05-omi-specification-tables-pl-clean.pdf) | about 8,670 | 2025-12-18 |
+| mBank | [PDF](https://www.mbank.pl/pdf/ind/inwestycje/lista-funduszy-etf.pdf), foreign exchanges only | about 2,560 | 2026-12-11 |
+| Alior | [PDF](https://www.aliorbank.pl/dam/jcr:e8be3f05-a081-408e-9132-7d070e707f6d/Komunikat-lista-instrumentow-RZ-9.pdf), foreign exchanges only | about 3,100 | 2026-08-07 |
+| Trading 212 | [API](https://docs.trading212.com/api/instruments/instruments), needs an account key | not tested | refreshed every 10 minutes |
+
+- XTB [closed its API in March 2025](https://www.xtb.com/int/help-center/our-platforms-1/do-you-offer-api-1),
+  so its PDF is imported again when a new one appears. The UI shows the date of each
+  list, because an old list can be wrong.
+- XTB symbols turn into Yahoo symbols by their ending. Tested on one listing each:
+  `AAPL.US` → `AAPL`, `PKO.PL` → `PKO.WA`, `VWCE.DE` → `VWCE.DE`,
+  `VWRA.UK` → `VWRA.L`.
+- mBank and Alior list foreign exchanges only, so Warsaw stocks need another source
+  for these two.
+
+### Prices
+
+- Yahoo Finance, tested for US, Warsaw, German and London listings. Prices are cached
+  in the database and never fetched per page view.
+- The [NBP API](https://api.nbp.pl/api/exchangerates/rates/a/usd/last/3/?format=json)
+  gives the official daily USD/PLN. Tested, needs no key.
+- Not Stooq: the CSV address tried returned 404.
+
+### Done when
+
+- Filtering by a broker leaves only instruments from that broker's list.
+- A US, a Warsaw and a German listing show their price in PLN.
 
 ## Later steps
 
@@ -123,8 +139,7 @@ judgement, so the judgement rests on the quote:
 
 - **Backend and workers:** Python, FastAPI, Pydantic to validate LLM output.
 - **Database:** Postgres, with pgvector for Ask's search, so there is one database.
-- **Frontend:** React with Vite. Streamlit is quicker to start, but filters and
-  channel settings would soon outgrow it.
+- **Panel:** Glance. Our own pages are small and served by the service they belong to.
 - **Running:** Docker Compose.
 
 ## Data model (sketch)

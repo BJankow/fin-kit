@@ -1,0 +1,59 @@
+pages:
+  - name: World
+    columns:
+      - size: small
+        widgets:
+          - type: markets
+            title: Currencies and indexes
+            cache: 5m
+            markets:
+              - symbol: USDPLN=X
+                name: US dollar in PLN
+              - symbol: ^GSPC
+                name: S&P 500
+              # not WIG20.WA: Yahoo has one day of its history, so the change is always 0%
+              - symbol: ETFBW20TR.WA
+                name: WIG20TR (ETF)
+
+          - type: markets
+            title: Stocks and ETFs
+            cache: 5m
+            markets:
+              - symbol: PKO.WA
+                name: PKO BP
+              - symbol: AAPL
+                name: Apple
+              - symbol: VWCE.DE
+                name: Vanguard All-World
+
+      - size: full
+        widgets:
+          - type: rss
+            title: Polish market
+            cache: 30m
+            collapse-after: 10
+            feeds:
+              - url: https://www.bankier.pl/rss/gielda.xml
+                title: Bankier
+
+          - type: rss
+            title: World business
+            cache: 30m
+            collapse-after: 10
+            feeds:
+              - url: https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114
+                title: CNBC
+              - url: https://feeds.bbci.co.uk/news/business/rss.xml
+                title: BBC
+
+      - size: small
+        widgets:
+          - type: rss
+            title: Central banks
+            cache: 30m
+            collapse-after: 10
+            feeds:
+              - url: https://www.federalreserve.gov/feeds/press_monetary.xml
+                title: Fed
+              - url: https://www.ecb.europa.eu/rss/press.html
+                title: ECB

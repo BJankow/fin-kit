@@ -1,0 +1,20 @@
+services:
+  glance:
+    image: glanceapp/glance:v0.8.8
+    restart: unless-stopped
+    env_file:
+      - path: .env.example
+        required: true
+      - path: .env
+        required: false
+    volumes:
+      # the directory, not the file: an editor that replaces the file would break the mount
+      - ./config:/app/config:ro
+    ports:
+      - "127.0.0.1:${GLANCE_PORT}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
