@@ -18,7 +18,8 @@ What gets built, and in what order: [Development plan](docs/development-plan.md)
 
 ## Modules
 
-- [Glance](deploy/compose/glance/README.md) - the panel: exchange rate, prices and news
+- [Glance](deploy/compose/glance/README.md) - the panel: exchange rates, prices,
+  news and new videos
 - Tube - not written yet; picks, summary and a "worth watching" score for each new
   YouTube video
 - Ask - not written yet; chat over saved transcripts and posts, with cited answers

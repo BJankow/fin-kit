@@ -71,3 +71,14 @@ pages:
                 title: Fed
               - url: https://www.ecb.europa.eu/rss/press.html
                 title: ECB
+
+  - name: Insights
+    columns:
+      - size: full
+        widgets:
+          - type: videos
+            title: New videos
+            style: grid-cards
+            cache: 30m
+            channels:
+              - UCG4T6bLDq2TdAdRAp2GDOCw # Zawód Inwestor

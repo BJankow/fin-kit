@@ -2,9 +2,10 @@
 
 Back to [README](../../../README.md).
 
-The panel of fin-kit: exchange rate, prices and news on one page. It is the
-ready-made [Glance](https://github.com/glanceapp/glance) image, so there is no code
-here, only settings. Start it as in [Docker Compose](../README.md).
+The panel of fin-kit, with two pages: **World** shows exchange rates, prices and news,
+**Insights** shows new videos from followed YouTube channels. It is the ready-made
+[Glance](https://github.com/glanceapp/glance) image, so there is no code here, only
+settings. Start it as in [Docker Compose](../README.md).
 
 ## Change what it shows
 
@@ -14,9 +15,9 @@ it on save; refresh the browser to see the change.
 - **A stock, currency or index:** add its Yahoo Finance symbol to a `markets` list.
   Warsaw stocks end in `.WA`, German ones in `.DE`, London ones in `.L`.
 - **News:** add an RSS address to a `feeds` list.
-- **YouTube channels:** add a
-  [`videos` widget](https://github.com/glanceapp/glance/blob/main/docs/configuration.md#videos)
-  with the channel IDs.
+- **YouTube channels:** add the channel's ID to the `channels` list on the Insights
+  page. On YouTube, open the channel's description, then "Share channel" and "Copy
+  channel ID".
 
 ## Good to know
 

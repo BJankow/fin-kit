@@ -19,8 +19,8 @@ yet. Sources marked "tested" were called on 2026-12-13.
 
 ## Order
 
-1. **Glance:** exchange rate, prices and news on one page
-2. **Tube:** YouTube summaries, weekly picks and "this week in short"
+1. **Glance:** exchange rates, prices, news and new videos
+2. **Tube:** YouTube summaries, picks with reasoning and risk, and "this week in short"
 3. **Brokers:** which broker sells a given stock
 4. **Creator scores:** how past calls turned out
 5. **Ask:** chat over saved transcripts
@@ -39,17 +39,22 @@ own extension feature would fit too, but is still marked as work in progress.
 
 - **Prices and USD/PLN** come from Yahoo Finance, which is unofficial and does not
   publish its limits.
-- **Left to do:** the YouTube channels to follow, and Reddit, which needs a registered
-  app.
+- **Two pages:** World shows what happens, Insights shows what people make of it. Tube's
+  results go on Insights, next to the list of new videos.
+- **Left to do:** Reddit, which needs a registered app.
 
 ## Step 2: Tube
+
+Starts with one channel, [Zawód Inwestor](https://www.youtube.com/@zawodinwestor), in
+Polish.
 
 ### Flow
 
 1. The user pastes a channel link on Tube's settings page.
 2. A worker checks the channel's RSS feed for new videos (tested).
-3. It downloads the transcript with `youtube-transcript-api`. Tested on one English
-   video from a home connection; Polish automatic captions are not tested.
+3. It downloads the transcript with `youtube-transcript-api`. Tested from a home
+   connection on two Polish videos with automatic captions: the text reads well,
+   company names and amounts included, but was not compared with the audio.
    `faster-whisper` transcribes videos without captions.
 4. The LLM extracts mentions, a short summary and a "worth watching" score from
    1 to 10.
@@ -66,15 +71,39 @@ judgement, so the judgement rests on the quote:
 - **conviction:** `passing`, `positive`, `strong` or `buying` (the creator says they
   are buying it). These levels describe bullish mentions; bearish ones still need
   their own.
+- **holding period:** `short` (weeks), `medium` (months), `long` (years) or
+  `not_stated`. A trader's tip and a long-term investor's pick are not the same advice.
+- **interest:** whether the creator owns the stock, and whether the company pays them.
+  Zawód Inwestor buys XTB shares and names XTB as the channel's partner in the same
+  video, so a pick has to show this.
+- **risks:** what the creator warns about, each with its own quote.
 
-### Weekly picks
+### Picks
 
-- Code, not the LLM, ranks instruments over the last 7 days, so the same mentions
-  always give the same ranking.
+- Code, not the LLM, ranks instruments, so the same mentions always give the same
+  ranking. The LLM writes the reasoning, using only the quotes.
+- A switch picks the period: week (what is new), month (what keeps coming back) or year
+  (what lasts). A channel's feed holds only its 15 newest videos, so the year needs a
+  one-time, slow download of older transcripts.
 - Each creator counts once per instrument. Ten videos by one fan do not beat three
   independent people.
 - Each pick shows its bullish and bearish counts and its quotes linked to the moment
   in the video. Step 3 adds the brokers that sell it.
+- A pick from a single creator is marked as weak evidence. With one channel that is
+  every pick, so until a second one is added the list shows that creator's picks, not a
+  consensus.
+
+### Risk and possible results
+
+- Each pick shows its past range over 1 week, 1 month and 1 year: a bad case, the middle
+  and a good case (1 in 20 results was worse, or better), and how often it ended with a
+  loss. It is labelled as the past, not a forecast.
+- Broad ETFs also show 10 and 30 years, from the history of the index they follow.
+  Single stocks do not: the ones with 30 years of history are the survivors, so their
+  numbers mislead.
+- Ranges are shown in PLN too, with the exchange rate counted in.
+- The risk level (`low`, `medium`, `high`) comes from the price swings and the biggest
+  fall. It stands next to the ranking and does not change it.
 
 ### This week in short
 
@@ -129,7 +158,7 @@ work for this, because one security has a different ticker on each exchange.
 ## Later steps
 
 - **Creator scores:** compare each call with the price some days later. Better
-  creators then weigh more in the weekly picks.
+  creators then weigh more in the picks.
 - **Ask:** search over transcripts and posts; answers cite video and timestamp.
 - **Forum:** mentions per ticker, sudden spikes and sentiment, with links to posts.
 - **Gem:** compare the 12-month return of the S&P 500, world stocks outside the US
@@ -153,7 +182,8 @@ work for this, because one security has a different ticker on each exchange.
 - `creators`: id, name, platform, channel_id, language
 - `videos`: id, creator_id, url, title, published_at, summary, watch_score, status
 - `mentions`: id, video_id, instrument_id, quote, timestamp_s, stance, conviction,
-  thesis
+  holding_period, owns_it, paid_by_company, thesis
+- `mention_risks`: id, mention_id, quote, timestamp_s
 - `chunks`: id, video_id, text, start_s, end_s, embedding
 - `creator_scores`: creator_id, hit_rate, average_return, updated_at
 
@@ -162,5 +192,5 @@ work for this, because one security has a different ticker on each exchange.
 - Which brokers come first? Proposed: XTB and mBank.
 - Where do Warsaw stocks for mBank and Alior come from?
 - Where does XTB publish its newest list? The one above is a year old.
-- Are Polish automatic captions good enough to extract mentions from?
+- Where are the borders between low, medium and high risk?
 - After how many days is a creator's call scored?
