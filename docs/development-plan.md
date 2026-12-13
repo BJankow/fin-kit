@@ -56,8 +56,11 @@ Polish.
    connection on two Polish videos with automatic captions: the text reads well,
    company names and amounts included, but was not compared with the audio.
    `faster-whisper` transcribes videos without captions.
-4. The LLM extracts mentions, a short summary and a "worth watching" score from
-   1 to 10.
+4. The LLM reads the transcript and returns JSON: a summary per company, other topics in
+   short, and a "worth watching" score from 1 to 10.
+5. Code looks up every quote in the transcript and takes the timestamp from there. A
+   quote it cannot find is rejected.
+6. The JSON is saved to Postgres as an extraction, and its companies as mentions.
 
 The worker runs at home, because
 [YouTube often blocks cloud servers](https://github.com/jdepoix/youtube-transcript-api/issues/593).
@@ -77,6 +80,23 @@ judgement, so the judgement rests on the quote:
   Zawód Inwestor buys XTB shares and names XTB as the channel's partner in the same
   video, so a pick has to show this.
 - **risks:** what the creator warns about, each with its own quote.
+
+### Which version produced a result
+
+Every time the LLM reads a video, the result is a new `extractions` row. Old rows stay,
+so two versions can be compared. Each row records:
+
+- **the model:** the name that was asked for and the name the provider returned
+- **the commit** the service was built from, and whether it had uncommitted changes. The
+  container has no git history, so the commit is passed in when the image is built, and
+  the build stops without it.
+- **the fingerprint:** a hash of everything that shapes the result, which is the
+  instructions, the JSON fields, the model and its settings
+- **the settings used,** because a local `.env` can change them without a commit
+- **how many quotes were rejected,** as a simple measure of trust
+
+A video needs a rerun when its fingerprint differs from the current one. The commit
+alone cannot decide this: it also changes when only a README does.
 
 ### Picks
 
@@ -167,7 +187,9 @@ work for this, because one security has a different ticker on each exchange.
 ## Proposed stack
 
 - **Backend and workers:** Python, FastAPI, Pydantic to validate LLM output.
-- **Database:** Postgres, with pgvector for Ask's search, so there is one database.
+- **Database:** Postgres. LLM results are kept whole in a JSON column, and mentions are
+  rows, so they can be joined with prices and brokers. pgvector adds Ask's search, so
+  there is one database.
 - **Panel:** Glance. Our own pages are small and served by the service they belong to.
 - **Running:** Docker Compose.
 
@@ -180,8 +202,11 @@ work for this, because one security has a different ticker on each exchange.
 - `brokers`: id, name, list_date
 - `broker_instruments`: broker_id, instrument_id
 - `creators`: id, name, platform, channel_id, language
-- `videos`: id, creator_id, url, title, published_at, summary, watch_score, status
-- `mentions`: id, video_id, instrument_id, quote, timestamp_s, stance, conviction,
+- `videos`: id, creator_id, url, title, published_at, transcript, status
+- `extractions`: id, video_id, created_at, model_requested, model_returned, git_commit,
+  has_uncommitted_changes, fingerprint, settings (JSON), result (JSON), quotes_total,
+  quotes_rejected, is_current
+- `mentions`: id, extraction_id, instrument_id, quote, timestamp_s, stance, conviction,
   holding_period, owns_it, paid_by_company, thesis
 - `mention_risks`: id, mention_id, quote, timestamp_s
 - `chunks`: id, video_id, text, start_s, end_s, embedding
