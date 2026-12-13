@@ -49,12 +49,12 @@ command runs from the repo root.
 
 ## Start
 
-Build Tube's image first, and again after every change of its code:
-
 ```bash
-deploy/compose/tube/build.sh
-docker compose -f deploy/compose/compose.yml up -d
+docker compose -f deploy/compose/compose.yml up -d --build
 ```
+
+`--build` builds Tube's image again when its code has changed, and takes a moment when it has
+not.
 
 Then open <http://fin-kit.localhost>. To follow YouTube channels, add them on its
 [Insights page](../../services/tube/README.md#follow-a-channel). Agents and their schedules are in

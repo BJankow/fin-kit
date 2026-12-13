@@ -4,7 +4,9 @@
 !.python-version
 !services/tube/
 !packages/
+!.git/
 services/tube/data/
 services/tube/tests/
+**/.claude/
 **/.env
 **/__pycache__/

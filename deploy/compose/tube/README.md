@@ -8,12 +8,12 @@ First start: [Docker Compose](../README.md).
 ## Build
 
 ```bash
-deploy/compose/tube/build.sh
+docker compose -f deploy/compose/compose.yml up -d --build tube
 ```
 
-Use the script, not `docker compose build`: it stamps the image with the commit it was
-built from, and the build stops without it. Commit first. A build with uncommitted changes
-works, but its results are marked, because nobody can look up later what produced them.
+The build reads from git which commit last changed Tube and writes it into the image, so
+every result can say what produced it. Commit first. A build with uncommitted changes works,
+but its results are marked, because nobody can look up later what produced them.
 
 ## Use a local model
 

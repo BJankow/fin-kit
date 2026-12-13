@@ -3,9 +3,6 @@ x-tube: &tube
   build:
     context: ../../..
     dockerfile: services/tube/Dockerfile
-    args:
-      GIT_COMMIT: ${TUBE_BUILD_COMMIT}
-      HAS_UNCOMMITTED_CHANGES: ${TUBE_BUILD_UNCOMMITTED}
   user: "${TUBE_UID}:${TUBE_GID}"
   env_file:
     - path: .env.example
