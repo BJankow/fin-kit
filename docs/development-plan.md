@@ -83,6 +83,11 @@ judgement, so the judgement rests on the quote:
 
 ### Which version produced a result
 
+Everything that shapes a result is tracked in git, in `services/tube/`: the model's exact
+name, its settings, the instructions and the JSON fields. None of it can be changed from
+`.env`, so a commit always says which model was used. Only the API key and settings that
+do not affect the result, such as how often to check for videos, stay outside.
+
 Every time the LLM reads a video, the result is a new `extractions` row. Old rows stay,
 so two versions can be compared. Each row records:
 
@@ -92,7 +97,6 @@ so two versions can be compared. Each row records:
   the build stops without it.
 - **the fingerprint:** a hash of everything that shapes the result, which is the
   instructions, the JSON fields, the model and its settings
-- **the settings used,** because a local `.env` can change them without a commit
 - **how many quotes were rejected,** as a simple measure of trust
 
 A video needs a rerun when its fingerprint differs from the current one. The commit
@@ -204,8 +208,8 @@ work for this, because one security has a different ticker on each exchange.
 - `creators`: id, name, platform, channel_id, language
 - `videos`: id, creator_id, url, title, published_at, transcript, status
 - `extractions`: id, video_id, created_at, model_requested, model_returned, git_commit,
-  has_uncommitted_changes, fingerprint, settings (JSON), result (JSON), quotes_total,
-  quotes_rejected, is_current
+  has_uncommitted_changes, fingerprint, result (JSON), quotes_total, quotes_rejected,
+  is_current
 - `mentions`: id, extraction_id, instrument_id, quote, timestamp_s, stance, conviction,
   holding_period, owns_it, paid_by_company, thesis
 - `mention_risks`: id, mention_id, quote, timestamp_s
