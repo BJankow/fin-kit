@@ -1,0 +1,6 @@
+summary: 'What is done and when: flows that use agents by name, and their schedules'
+display_name: jobs
+extra_perms:
+  u/admin: true
+owners:
+  - u/admin

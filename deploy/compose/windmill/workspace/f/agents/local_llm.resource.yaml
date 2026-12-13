@@ -1,0 +1,5 @@
+description: 'LM Studio on this machine'
+value:
+  api_key: none
+  base_url: 'http://host.docker.internal:1234/v1'
+resource_type: customai

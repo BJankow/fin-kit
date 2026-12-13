@@ -1,0 +1,13 @@
+summary: Videos of the last days, as text for an agent
+description: ''
+lock: '!inline f/jobs/recent_videos.script.lock'
+kind: script
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties:
+    days:
+      type: integer
+      description: ''
+      default: 7
+  required: []

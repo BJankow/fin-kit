@@ -1,0 +1,21 @@
+summary: Save an agent's answer with the agent's version
+description: ''
+lock: '!inline f/jobs/save_result.script.lock'
+kind: script
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties:
+    answer:
+      type: string
+      description: ''
+      default: null
+      originalType: string
+    database:
+      type: object
+      description: ''
+      default: null
+      format: resource-postgresql
+  required:
+    - database
+    - answer

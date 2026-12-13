@@ -1,0 +1,101 @@
+# Windmill
+
+Back to [README](../../../README.md).
+
+Where agents are defined and their jobs scheduled. [Windmill](https://www.windmill.dev) is a
+ready-made tool; this module runs its free Community Edition. First start:
+[Docker Compose](../README.md).
+
+- An **agent** is a name, a provider, a model and a system prompt.
+- A **job** (Windmill says *flow*) is a list of steps. One of them uses an agent by its name.
+- A **schedule** runs a job at set times.
+
+## Log in
+
+Open <http://localhost:8092>, log in as `admin@windmill.dev` and pick the workspace `fin-kit`.
+This prints the password:
+
+```bash
+cat deploy/compose/windmill/data/secrets/admin_password
+```
+
+## What is there from the start
+
+| Name | What it is |
+|---|---|
+| `f/agents/local_llm` | provider: LM Studio on this machine |
+| `f/agents/weekly_summary` | agent: sums up what creators said |
+| `f/jobs/week_in_short` | job: takes the last 7 days from [Tube](../../../services/tube/README.md), asks the agent, saves the answer. Scheduled for Mondays at 7:00, Warsaw time |
+
+To try the job now, open it and press Run. With no videos read in that time it stops after
+the first step and saves nothing.
+
+## Add an agent
+
+1. On the home page create an **AI agent**. Pick the provider and the model and write the
+   system prompt.
+2. Save it in the folder `agents`, for example as `f/agents/risk_critic`.
+
+Its own page lets you chat with it, test it and see its **Version history**. Every deployed
+change is a new version, and an old one can be restored.
+
+## Give it a job
+
+1. Copy `f/jobs/week_in_short`, or create a new **Flow** in the folder `jobs`.
+2. Add an **AI Agent** step and pick yours under **Saved agents**. The step holds only the
+   agent's name, so a later change of the agent reaches every job that uses it.
+3. To save the answer, keep the last step, `f/jobs/save_result`. It finds the agent and its
+   version by itself, but works with one agent step per job.
+4. Set the time in the flow's schedule.
+
+## Add a provider
+
+In **Resources** add one of these types in the folder `agents`, with its API key:
+`openrouter`, `openai`, `googleai` or `anthropic`. Agents can then pick it. Calls to them
+cost money. These keys are separate from Tube's.
+
+The local one needs LM Studio running, see
+[Use a local model](../tube/README.md#use-a-local-model). If it is off when a job starts, the
+job fails and is shown in red under **Runs**.
+
+Windmill refuses LLM servers on private addresses unless they are listed. To use another one,
+such as Ollama, change `WINDMILL_LOCAL_LLM` in `deploy/compose/.env`.
+
+## Read the answers
+
+Every answer is saved with the job, the agent, the agent's version and the model:
+
+```bash
+docker compose -f deploy/compose/compose.yml exec database psql -U fin_kit agents -c 'SELECT created_at, agent, agent_version, model, answer FROM results ORDER BY id DESC LIMIT 5'
+```
+
+## Keep agents and jobs in git
+
+Windmill keeps its own versions. To have them in git too, copy them to
+[workspace/](workspace/), look at the changes and commit:
+
+```bash
+docker compose -f deploy/compose/compose.yml run --rm windmill-pull
+git diff deploy/compose/windmill/workspace
+```
+
+API keys typed into Windmill as secret variables are left out. A key typed straight into a
+resource is **not**: let the form save it as a variable, and read the diff before committing.
+
+It works one way. `windmill-setup` fills only a fresh Windmill from `workspace/`, so it
+never undoes what you changed in Windmill; editing the files changes nothing there.
+
+## Good to know
+
+- `windmill-database` creates the databases `windmill` and `agents` in our
+  [Postgres](../database/README.md), each with its own user, so Windmill cannot read Tube's
+  tables.
+- It is published only on this machine. Its jobs can run any code, so do not open it to the
+  network.
+- `data/secrets/` holds the passwords and `data/cache/` the packages scripts use. Git ignores
+  both, and `git clean -x` deletes them. `admin_password` is used for the first login and by
+  `windmill-setup` and `windmill-pull`: after changing the password in Windmill, write the
+  new one there.
+- Windmill collects no usage statistics here (`DISABLE_STATS`). The first start downloads the
+  forms for providers from Windmill's hub, so it needs the internet.
+- To upgrade, change the version in all three places in [compose.yml](compose.yml).

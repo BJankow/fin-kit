@@ -3,7 +3,8 @@
 Back to [README](../../../README.md).
 
 One PostgreSQL for all modules, from the official image. Each module creates its own
-tables; Tube's are described in [its README](../../../services/tube/README.md). Start it as
+tables; Tube's are described in [its README](../../../services/tube/README.md).
+[Windmill](../windmill/README.md) has two databases of its own, `windmill` and `agents`. Start it as
 in [Docker Compose](../README.md).
 
 ## Look inside
@@ -17,7 +18,7 @@ It has no port on this machine: only the other modules can connect, over Compose
 ## Back up
 
 ```bash
-(umask 077; docker compose -f deploy/compose/compose.yml exec -T database pg_dump -U fin_kit fin_kit > fin_kit.sql)
+(umask 077; docker compose -f deploy/compose/compose.yml exec -T database pg_dumpall -U fin_kit > fin_kit.sql)
 ```
 
 ## Good to know

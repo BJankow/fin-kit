@@ -23,6 +23,8 @@ What gets built, and in what order: [Development plan](docs/development-plan.md)
   and Tube's page
 - [Tube](services/tube/README.md) - reads new YouTube videos: companies, opinions, risks
   and a "worth watching" score; [run by Compose](deploy/compose/tube/README.md)
+- [Windmill](deploy/compose/windmill/README.md) - where agents are defined (provider, model,
+  prompt) and their jobs scheduled
 - [Database](deploy/compose/database/README.md) - PostgreSQL for all modules
 - Ask - not written yet; chat over saved transcripts and posts, with cited answers
 - Brokers - not written yet; which brokers sell a given stock or ETF

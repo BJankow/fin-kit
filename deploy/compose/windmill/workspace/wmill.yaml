@@ -1,0 +1,8 @@
+# What `pull.sh` copies from Windmill into git, and the first start copies the other way.
+defaultTs: bun
+includes:
+  - f/**
+excludes: []
+includeSchedules: true
+skipSecrets: true
+nonDottedPaths: true

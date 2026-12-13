@@ -25,11 +25,17 @@ dev = [
     "ty>=1.4.0",
 ]
 
+[tool.ty.src]
+exclude = ["deploy/compose/windmill/workspace"]  # see ruff below
+
 [tool.ruff]
 unsafe-fixes = true
 line-length = 120
 # members' packages are first-party to the import sorter; target version comes from requires-python
 src = ["services/*/src", "packages/*/src"]
+# scripts exported from Windmill: it runs them with its own packages and writes them on every pull
+extend-exclude = ["deploy/compose/windmill/workspace"]
+force-exclude = true  # also for the files pre-commit names
 
 [tool.ruff.lint]
 # the defaults check only syntax and unused names; these enforce the python rule, S adds security

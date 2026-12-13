@@ -1,0 +1,49 @@
+summary: This week in short
+description: 'Reads what Tube found in the videos of the last days, lets an agent sum it up and saves the answer.'
+value:
+  modules:
+    - id: videos
+      summary: Videos of the last days
+      value:
+        type: script
+        path: f/jobs/recent_videos
+        input_transforms:
+          days:
+            type: javascript
+            expr: flow_input.days
+      stop_after_if:
+        expr: result === ""
+        skip_if_stopped: true
+    - id: agent
+      summary: Sum them up
+      value:
+        type: aiagent
+        agent: f/agents/weekly_summary
+        tools: []
+        input_transforms:
+          user_message:
+            type: javascript
+            expr: results.videos
+    - id: save
+      summary: Save the answer with the agent's version
+      value:
+        type: script
+        path: f/jobs/save_result
+        input_transforms:
+          answer:
+            type: javascript
+            expr: results.agent.output
+          database:
+            type: static
+            value: '$res:f/jobs/results_database'
+schema:
+  $schema: 'https://json-schema.org/draft/2020-12/schema'
+  type: object
+  order:
+    - days
+  properties:
+    days:
+      type: integer
+      description: How many days back to look
+      default: 7
+  required: []

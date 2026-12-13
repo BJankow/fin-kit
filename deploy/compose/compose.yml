@@ -7,3 +7,5 @@ include:
     env_file: [glance/.env.example]
   - path: tube/compose.yml
     env_file: [tube/.env.example]
+  - path: windmill/compose.yml
+    env_file: [windmill/.env.example]

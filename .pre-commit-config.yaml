@@ -7,11 +7,13 @@ repos:
         entry: uv run trailing-whitespace-fixer
         language: system
         types: [text]
+        exclude: ^deploy/compose/windmill/workspace/  # written by Windmill, a fix would come back as a diff
       - id: end-of-file
         name: end of file
         entry: uv run end-of-file-fixer
         language: system
         types: [text]
+        exclude: ^deploy/compose/windmill/workspace/  # written by Windmill, a fix would come back as a diff
       - id: check-yaml
         name: check yaml
         entry: uv run check-yaml

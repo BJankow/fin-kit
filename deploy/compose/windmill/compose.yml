@@ -1,0 +1,74 @@
+services:
+  # its own user and database in our Postgres, so it cannot read the other modules' tables
+  windmill-database:
+    image: postgres:18.7
+    user: "${WINDMILL_UID}:${WINDMILL_GID}"
+    command: ["bash", "/setup/create-database.sh"]
+    volumes:
+      - ./setup:/setup:ro
+      - ./data/secrets:/run/secrets:ro
+      - ../database/data/secrets:/run/database-secrets:ro
+    depends_on:
+      database:
+        condition: service_healthy
+
+  windmill:
+    # upgrade by changing the number; Windmill updates its own tables at start
+    image: ghcr.io/windmill-labs/windmill:1.908.1
+    restart: unless-stopped
+    user: "${WINDMILL_UID}:${WINDMILL_GID}"
+    environment:
+      # server and worker in one container: the official seven are for many users
+      MODE: standalone
+      DATABASE_URL_FILE: /run/secrets/database_url
+      BASE_URL: http://localhost:${WINDMILL_PORT}
+      ALLOW_PRIVATE_AI_BASE_URLS: ${WINDMILL_LOCAL_LLM}
+      DISABLE_STATS: "true"
+    volumes:
+      - ./data/secrets:/run/secrets:ro
+      - ./data/cache:/tmp/windmill/cache
+    extra_hosts:
+      # this machine, for a local LLM server running outside Docker
+      - host.docker.internal:host-gateway
+    ports:
+      - "127.0.0.1:${WINDMILL_PORT}:8000"
+    depends_on:
+      windmill-database:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8000/api/version"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  # fills a fresh Windmill with the agents and jobs from git, later changes nothing
+  windmill-setup:
+    image: ghcr.io/windmill-labs/windmill:1.908.1
+    # root: the image keeps its wmill tool in /root
+    user: "0:0"
+    entrypoint: ["bash", "/setup/setup-workspace.sh"]
+    volumes:
+      - ./setup:/setup:ro
+      - ./workspace:/workspace:ro
+      - ./data/secrets:/run/secrets:ro
+    depends_on:
+      windmill:
+        condition: service_healthy
+
+  # on demand: copies what was changed in Windmill back to workspace/, for git
+  windmill-pull:
+    image: ghcr.io/windmill-labs/windmill:1.908.1
+    profiles: [windmill-pull]
+    user: "0:0"
+    entrypoint: ["bash", "/setup/pull-workspace.sh"]
+    environment:
+      WINDMILL_UID: ${WINDMILL_UID}
+      WINDMILL_GID: ${WINDMILL_GID}
+    volumes:
+      - ./setup:/setup:ro
+      - ./workspace:/workspace
+      - ./data/secrets:/run/secrets:ro
+    depends_on:
+      windmill:
+        condition: service_healthy

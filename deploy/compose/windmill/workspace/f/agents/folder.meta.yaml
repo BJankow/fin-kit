@@ -1,0 +1,7 @@
+summary: 'Who does the work: provider, model and system prompt, each edit saved
+  as a new version'
+display_name: agents
+extra_perms:
+  u/admin: true
+owners:
+  - u/admin

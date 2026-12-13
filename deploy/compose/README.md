@@ -25,7 +25,17 @@ command runs from the repo root.
      (umask 077; printf 'API key: '; read -rs key; printf %s "$key" > deploy/compose/tube/data/secrets/openrouter_api_key)
      ```
 
-3. If `id -u` or `id -g` does not print 1000, write your numbers to
+3. Create Windmill's passwords: yours, the one for its own database and the one for the
+   agents' answers. Existing ones are left alone:
+
+   ```bash
+   (umask 077; cd deploy/compose/windmill/data/secrets
+    test -f admin_password || openssl rand -hex 16 | tr -d '\n' > admin_password
+    test -f agents_password || openssl rand -hex 32 | tr -d '\n' > agents_password
+    test -f database_url || printf 'postgres://windmill:%s@database/windmill?sslmode=disable' "$(openssl rand -hex 32)" > database_url)
+   ```
+
+4. If `id -u` or `id -g` does not print 1000, write your numbers to
    `deploy/compose/.env`, because the password files are readable by their owner only:
 
    ```
@@ -33,6 +43,8 @@ command runs from the repo root.
    DATABASE_GID=1001
    TUBE_UID=1001
    TUBE_GID=1001
+   WINDMILL_UID=1001
+   WINDMILL_GID=1001
    ```
 
 ## Start
@@ -45,7 +57,8 @@ docker compose -f deploy/compose/compose.yml up -d
 ```
 
 Then open <http://localhost:8090>. To follow YouTube channels, add them on its
-[Insights page](../../services/tube/README.md#follow-a-channel).
+[Insights page](../../services/tube/README.md#follow-a-channel). Agents and their schedules are in
+[Windmill](windmill/README.md), on <http://localhost:8092>.
 
 ## Check
 
@@ -53,8 +66,8 @@ Then open <http://localhost:8090>. To follow YouTube channels, add them on its
 docker compose -f deploy/compose/compose.yml ps -a
 ```
 
-Every service should show `(healthy)`, and `tube-migration` should show `Exited (0)`: it
-prepares the tables and ends.
+Every service should show `(healthy)`. `tube-migration`, `windmill-database` and
+`windmill-setup` should show `Exited (0)`: they prepare things and end.
 
 ## Stop
 

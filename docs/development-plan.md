@@ -98,6 +98,10 @@ Left to do:
 The main topics several creators talked about in the last 7 days, such as interest
 rates or the dollar, each with links to the videos.
 
+The first version is a job in [Windmill](../deploy/compose/windmill/README.md): every Monday
+an agent sums up the last 7 days. Left to do: try it on real answers, add the links to the
+videos, and show it on the Insights page.
+
 ### Done when
 
 - A new video on a followed channel appears with its mentions and no manual step.

@@ -1,0 +1,12 @@
+summary: Every Monday at 7:00
+args:
+  days: 7
+cron_version: v2
+email: admin@windmill.dev
+enabled: true
+is_flow: true
+no_flow_overlap: false
+schedule: 0 0 7 * * 1
+script_path: f/jobs/week_in_short
+timezone: Europe/Warsaw
+ws_error_handler_muted: false

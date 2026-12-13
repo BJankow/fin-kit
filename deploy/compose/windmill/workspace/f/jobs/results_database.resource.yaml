@@ -1,0 +1,9 @@
+description: 'Where jobs save what agents answered'
+value:
+  host: database
+  port: 5432
+  user: agents
+  dbname: agents
+  sslmode: disable
+  password: '$var:f/jobs/results_password'
+resource_type: postgresql
