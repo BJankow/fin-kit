@@ -4,27 +4,41 @@ pages:
       - size: small
         widgets:
           - type: markets
-            title: Currencies and indexes
+            title: Currencies
             cache: 5m
             markets:
               - symbol: USDPLN=X
-                name: US dollar in PLN
-              - symbol: ^GSPC
-                name: S&P 500
-              # not WIG20.WA: Yahoo has one day of its history, so the change is always 0%
-              - symbol: ETFBW20TR.WA
-                name: WIG20TR (ETF)
+                name: USD in PLN
+              - symbol: EURPLN=X
+                name: Euro in PLN
 
           - type: markets
-            title: Stocks and ETFs
+            title: Indexes
+            cache: 5m
+            markets:
+              - symbol: ^GSPC
+                name: S&P 500
+
+          - type: markets
+            title: Stocks
             cache: 5m
             markets:
               - symbol: PKO.WA
                 name: PKO BP
               - symbol: AAPL
                 name: Apple
+
+          - type: markets
+            title: ETFs
+            cache: 5m
+            markets:
               - symbol: VWCE.DE
-                name: Vanguard All-World
+                name: All-World
+              - symbol: VUAA.DE
+                name: S&P 500
+              # not WIG20.WA: Yahoo has one day of its history, so the change is always 0%
+              - symbol: ETFBW20TR.WA
+                name: WIG20TR
 
       - size: full
         widgets:
