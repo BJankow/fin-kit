@@ -10,6 +10,8 @@ calls turned out.
 
 This is a research helper, not financial advice.
 
+What gets built, and in what order: [Development plan](docs/development-plan.md).
+
 ## Modules
 
 - Tube - not written yet; picks, summary and a "worth watching" score for each new
