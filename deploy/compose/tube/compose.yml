@@ -1,8 +1,5 @@
 x-tube: &tube
   image: fin-kit-tube
-  build:
-    context: ../../..
-    dockerfile: services/tube/Dockerfile
   user: "${TUBE_UID}:${TUBE_GID}"
   env_file:
     - path: .env.example
@@ -19,6 +16,8 @@ x-tube: &tube
 services:
   tube-migration:
     <<: *tube
+    # built below, once: two builds of one image would replace it at every start
+    pull_policy: never
     command: [".venv/bin/alembic", "-c", "services/tube/alembic.ini", "upgrade", "head"]
     depends_on:
       database:
@@ -26,6 +25,11 @@ services:
 
   tube:
     <<: *tube
+    build:
+      context: ../../..
+      dockerfile: services/tube/Dockerfile
+      # it holds the time of the build, so Tube would restart at every --build
+      provenance: false
     restart: unless-stopped
     ports:
       - "127.0.0.1:${TUBE_PORT}:8000"
