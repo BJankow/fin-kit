@@ -23,7 +23,7 @@ Every 30 minutes, for each followed channel:
 1. It reads the channel's feed and saves the new videos. Shorts are skipped.
 2. It downloads the captions, Polish or English. A video without captions is tried again
    for 7 days.
-3. Claude reads the transcript and fills in the JSON.
+3. An LLM reads the transcript and fills in the JSON.
 4. Code looks up every quote in the transcript and takes the timestamp from there. A quote
    it cannot find is rejected, and a company left without quotes is dropped with it.
 5. The result is saved.
@@ -43,20 +43,40 @@ The fields are in [schemas/](src/tube/schemas/) and their allowed values in
 Everything that shapes a result is tracked in git, in
 [extraction_config/](src/tube/clients/llm/extraction_config/):
 
-- [model.toml](src/tube/clients/llm/extraction_config/model.toml): the model, its settings
-  and the language of summaries
-- [instructions.md](src/tube/clients/llm/extraction_config/instructions.md): what Claude is
+- [model.toml](src/tube/clients/llm/extraction_config/model.toml): the provider, the model,
+  its settings and the language of summaries
+- [instructions.md](src/tube/clients/llm/extraction_config/instructions.md): what the LLM is
   told
-- [schemas/](src/tube/clients/llm/schemas/): the JSON fields Claude fills in. Their order
+- [schemas/](src/tube/clients/llm/schemas/): the JSON fields the LLM fills in. Their order
   matters: quotes come first, so the opinion rests on them.
 
 Change it, commit, then [build](../../deploy/compose/tube/README.md#build) and start again.
 
+### Providers
+
+Write one of these as `provider` in model.toml. Only the chosen one needs its key, as a file
+in `deploy/compose/tube/data/secrets/`; Tube does not start without it.
+
+| `provider` | Key file | `model`, for example | Tried here |
+|---|---|---|---|
+| `local` | none | `qwen/qwen3.8-27b` | yes, with LM Studio |
+| `openrouter` | `openrouter_api_key` | `qwen/qwen3.8-27b` | no |
+| `openai` | `openai_api_key` | the name from OpenAI's list | no |
+| `gemini` | `gemini_api_key` | the name from Google's list | no |
+| `claude` | `anthropic_api_key` | `claude-opus-5-5` | no |
+
+- `local` is any server on this machine that speaks OpenAI's format. Its address is
+  `LOCAL_LLM_URL`; how to start one is in
+  [Tube in Compose](../../deploy/compose/tube/README.md#use-a-local-model).
+- `effort` must be one the model has. Claude has no `none` or `minimal`, and Gemini 3 and 4
+  cannot turn thinking off. For a model that thinks, raise `max_tokens` too, for example to
+  64000, because thinking counts.
+
 ## Which version produced a result
 
-Each result records the model asked for, the model that answered, the commit Tube was built
-from, whether there were uncommitted changes, and a fingerprint: a hash of the model, its
-settings, the instructions and the JSON fields.
+Each result records the provider, the model asked for, the model that answered, the commit Tube was built
+from, whether there were uncommitted changes, and a fingerprint: a hash of the provider, the
+model, its settings, the instructions and the JSON fields.
 
 A result is outdated when its fingerprint differs from the current one. The commit alone
 cannot say this, because it also changes when only a README does. Insights marks outdated
@@ -71,9 +91,9 @@ The new result is shown from then on. The old one stays in the database.
 
 ## Cost
 
-Reading one video is estimated at $0.15 to $0.20 with Claude Opus 5.5. The estimate comes
-from list prices and the length of the first transcripts, not from a bill. The first start
-reads every video in the feed, up to 15 per channel.
+A local model is free. Claude Opus 5.5 is estimated at $0.15 to $0.20 per video, from list
+prices and the length of the first transcripts, not from a bill. Other models were not
+estimated. A new channel starts with up to 15 videos.
 
 ## Tables
 
@@ -111,10 +131,11 @@ real database are in [Development](../../docs/development.md#end-to-end-tests).
 
 ## Good to know
 
-- When Claude cannot be reached or refuses the key, videos wait for the next check and
+- When the LLM cannot be reached or refuses the key, videos wait for the next check and
   nothing is lost. A video whose answer was unusable 3 times is left alone until the model,
   instructions or fields change.
-- There is no fallback to another model. If Claude declines a video, that is saved as a
+- There is no fallback to another model. If the model declines a video, that is saved as a
   failure, so a result never comes from a model git does not name.
-- Captions are automatic, so names can be misspelled in quotes. Claude corrects the name and
-  fills in the ticker itself, and nothing checks the ticker yet.
+- Captions are automatic, so names can be misspelled in quotes. The LLM corrects the name
+  and fills in the ticker itself, and nothing checks the ticker yet. The local model guessed
+  most of them wrong, and a company with two tickers shows up as two companies.

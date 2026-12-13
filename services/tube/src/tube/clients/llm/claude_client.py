@@ -1,3 +1,5 @@
+from typing import Literal, cast
+
 from anthropic import (
     APIConnectionError,
     APIStatusError,
@@ -42,10 +44,11 @@ class ClaudeClient:
                 max_tokens=self._extraction_config.max_tokens,
                 system=self._extraction_config.instructions,
                 output_config={
-                    "effort": self._extraction_config.effort,
+                    # ExtractionConfig refuses the levels Claude does not have
+                    "effort": cast(Literal["low", "medium", "high", "xhigh", "max"], self._extraction_config.effort),
                     "format": {"type": "json_schema", "schema": transform_schema(InsightDraft)},
                 },
-                messages=[{"role": "user", "content": self._write_message(video_text)}],
+                messages=[{"role": "user", "content": video_text.to_message()}],
             ) as stream:
                 message = await stream.get_final_message()
         except (BadRequestError, ContentTooLargeError) as error:
@@ -62,11 +65,6 @@ class ClaudeClient:
             raise ExtractionFailedError(f"the answer does not fit the JSON fields: {error}") from error
         return LlmReply(insight_draft=insight_draft, model_returned=message.model)
 
-    @staticmethod
-    def _write_message(video_text: VideoText) -> str:
-        return (
-            f"Title: {video_text.title}\n"
-            f"Channel: {video_text.creator_name}\n"
-            f"Published: {video_text.published_on.isoformat()}\n\n"
-            f"<transcript>\n{video_text.transcript}\n</transcript>"
-        )
+    async def close(self) -> None:
+        """Close the connection."""
+        await self._anthropic.close()

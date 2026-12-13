@@ -22,6 +22,9 @@ class FakeLlmClient:
             raise answer
         return LlmReply(insight_draft=answer, model_returned="claude-real")
 
+    async def close(self) -> None:
+        pass
+
 
 class FakeVideoRepository:
     def __init__(self, video_records: list[VideoRecord]) -> None:

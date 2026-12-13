@@ -4,13 +4,12 @@ from contextlib import asynccontextmanager, suppress
 from datetime import timedelta
 
 import httpx
-from anthropic import AsyncAnthropic
 from fastapi import APIRouter, FastAPI
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from youtube_transcript_api import YouTubeTranscriptApi
 
 from tube.api.routers import channels, companies, pages, videos
-from tube.clients.llm import ClaudeClient, ExtractionConfig
+from tube.clients.llm import ExtractionConfig, build_llm_client
 from tube.clients.llm import Settings as LlmSettings
 from tube.clients.youtube import YoutubeClient
 from tube.db import Settings as DbSettings
@@ -28,25 +27,26 @@ def build_app(settings: Settings, db_settings: DbSettings, llm_settings: LlmSett
 
     :param settings: settings of the service.
     :param db_settings: connection to Postgres.
-    :param llm_settings: access to the Claude API.
+    :param llm_settings: access to the LLM providers.
     :returns: the app; it starts watching the channels when it starts.
     """
     engine = create_async_engine(db_settings.url, pool_pre_ping=True)
     sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
     http_client = httpx.AsyncClient(timeout=30)
-    anthropic = AsyncAnthropic(api_key=llm_settings.api_key.get_secret_value())
     extraction_config = ExtractionConfig.load()
+    llm_client = build_llm_client(llm_settings, extraction_config)
 
     youtube_client = YoutubeClient(http_client, YouTubeTranscriptApi())
     creator_repository = CreatorRepository(sessionmaker)
     video_repository = VideoRepository(sessionmaker)
     extraction_repository = ExtractionRepository(sessionmaker)
     extraction_service = ExtractionService(
-        llm_client=ClaudeClient(anthropic, extraction_config),
+        llm_client=llm_client,
         insight_checker=InsightChecker(),
         video_repository=video_repository,
         extraction_repository=extraction_repository,
         producer=Producer(
+            provider=extraction_config.provider,
             model_requested=extraction_config.model,
             git_commit=settings.git_commit,
             has_uncommitted_changes=settings.has_uncommitted_changes,
@@ -73,7 +73,7 @@ def build_app(settings: Settings, db_settings: DbSettings, llm_settings: LlmSett
         with suppress(asyncio.CancelledError):
             await watching
         await http_client.aclose()
-        await anthropic.close()
+        await llm_client.close()
         await engine.dispose()
 
     app = FastAPI(title="Tube", lifespan=lifespan)

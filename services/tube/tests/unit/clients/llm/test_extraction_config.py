@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from tube.clients.llm import ExtractionConfig
+from tube.enums import Provider
 
 
 def test_tracked_files_load() -> None:
@@ -20,9 +21,24 @@ def test_environment_cannot_change_the_model(monkeypatch: pytest.MonkeyPatch, tm
 
 
 @pytest.mark.parametrize(
-    "change", [{"model": "another"}, {"effort": "low"}, {"instructions": "Shorter."}, {"summary_language": "Polish"}]
+    "change",
+    [
+        {"provider": Provider.GEMINI},
+        {"model": "another"},
+        {"effort": "high"},
+        {"instructions": "Shorter."},
+        {"summary_language": "Polish"},
+    ],
 )
-def test_fingerprint_changes_with_what_shapes_the_result(change: dict[str, str]) -> None:
-    extraction_config = ExtractionConfig.load()
-    assert extraction_config.fingerprint == ExtractionConfig.load().fingerprint
+def test_fingerprint_changes_with_what_shapes_the_result(
+    extraction_config: ExtractionConfig, change: dict[str, str]
+) -> None:
+    assert extraction_config.fingerprint == extraction_config.model_copy().fingerprint
     assert extraction_config.model_copy(update=change).fingerprint != extraction_config.fingerprint
+
+
+def test_effort_claude_does_not_have(extraction_config: ExtractionConfig) -> None:
+    values = extraction_config.model_dump() | {"effort": "none"}
+    with pytest.raises(ValueError, match="lowest is 'low'"):
+        ExtractionConfig.model_validate(values)
+    assert ExtractionConfig.model_validate(values | {"provider": "local"}).effort == "none"

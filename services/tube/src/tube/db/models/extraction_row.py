@@ -21,6 +21,7 @@ class ExtractionRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     status: Mapped[str]
     is_current: Mapped[bool]
+    provider: Mapped[str] = mapped_column(comment="Who ran the model: claude, openai, ...")
     model_requested: Mapped[str]
     model_returned: Mapped[str | None]
     git_commit: Mapped[str]

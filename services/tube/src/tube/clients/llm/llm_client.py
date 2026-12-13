@@ -15,3 +15,7 @@ class LlmClient(Protocol):
         :raises ExtractionFailedError: when it gave no usable answer for this video.
         """
         ...
+
+    async def close(self) -> None:
+        """Close the connection to the provider."""
+        ...

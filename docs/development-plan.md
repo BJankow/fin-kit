@@ -51,7 +51,7 @@ Polish.
 
 ### Built: reading videos
 
-A new video is found, its transcript downloaded and read by Claude, its quotes checked and
+A new video is found, its transcript downloaded and read by an LLM, its quotes checked and
 the result saved to Postgres and shown on Insights. How it works, what it returns and how
 each result records the version that produced it: [Tube](../services/tube/README.md).
 
@@ -63,7 +63,8 @@ Left to do:
 - **Try it on real answers.** Read 20 or more videos, compare the results with the videos,
   and correct the instructions.
 - **Videos without captions:** `faster-whisper` can transcribe them.
-- **Other LLMs:** OpenAI or a local Ollama, behind the interface Claude already uses.
+- **Check tickers** against Yahoo Finance by name. LLMs guess them, and a company with two
+  tickers shows up as two companies.
 
 ### Picks
 

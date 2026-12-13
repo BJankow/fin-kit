@@ -3,8 +3,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from tube.clients.llm import CompanyDraft, InsightDraft, OtherTopicDraft, RiskDraft
-from tube.enums import Action, Answer, Conviction, HoldingPeriod, Stance
+from tube.clients.llm import CompanyDraft, ExtractionConfig, InsightDraft, OtherTopicDraft, RiskDraft
+from tube.enums import Action, Answer, Conviction, HoldingPeriod, Provider, Stance
 from tube.repositories.extractions import Producer
 from tube.repositories.videos import VideoRecord
 from tube.schemas import TranscriptLine
@@ -18,7 +18,11 @@ invented_quote = "kupiłem to za milion dolarów"
 @pytest.fixture
 def producer() -> Producer:
     return Producer(
-        model_requested="claude-test", git_commit="abcdef1234", has_uncommitted_changes=False, fingerprint="current"
+        provider=Provider.CLAUDE,
+        model_requested="claude-test",
+        git_commit="abcdef1234",
+        has_uncommitted_changes=False,
+        fingerprint="current",
     )
 
 
@@ -73,4 +77,17 @@ def insight_draft() -> InsightDraft:
         summary="About purchases.",
         watch_score_reason="Little beyond this.",
         watch_score=4,
+    )
+
+
+@pytest.fixture
+def extraction_config() -> ExtractionConfig:
+    """Not the tracked one: the tests must not depend on which model is chosen today."""
+    return ExtractionConfig(
+        provider=Provider.CLAUDE,
+        model="model-test",
+        effort="low",
+        max_tokens=1000,
+        summary_language="English",
+        instructions="Read it.",
     )

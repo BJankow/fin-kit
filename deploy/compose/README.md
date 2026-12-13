@@ -13,14 +13,17 @@ command runs from the repo root.
    (umask 077; f=deploy/compose/database/data/secrets/db_password; test -f "$f" || openssl rand -hex 32 | tr -d '\n' > "$f")
    ```
 
-2. Save your Anthropic API key, created on
-   [platform.claude.com](https://platform.claude.com/settings/keys). The command asks for
-   it and does not show it. Reading videos with it costs money, see
-   [Tube](../../services/tube/README.md#cost).
+2. Give Tube an LLM to read videos with. Which one is set in git, in
+   [model.toml](../../services/tube/src/tube/clients/llm/extraction_config/model.toml):
 
-   ```bash
-   (umask 077; printf 'Anthropic API key: '; read -rs key; printf %s "$key" > deploy/compose/tube/data/secrets/anthropic_api_key)
-   ```
+   - **A local one:** start it as in [Tube in Compose](tube/README.md#use-a-local-model).
+   - **OpenRouter, OpenAI, Gemini or Claude:** save its key. The command asks for it and does
+     not show it. This is for OpenRouter; the other file names are in
+     [Tube](../../services/tube/README.md#providers). Reading videos then costs money.
+
+     ```bash
+     (umask 077; printf 'API key: '; read -rs key; printf %s "$key" > deploy/compose/tube/data/secrets/openrouter_api_key)
+     ```
 
 3. If `id -u` or `id -g` does not print 1000, write your numbers to
    `deploy/compose/.env`, because the password files are readable by their owner only:

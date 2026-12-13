@@ -110,7 +110,7 @@ def test_page_shows_company_source_and_version(video_insight: VideoInsight) -> N
     page = build_client(FakeVideoService([video_insight])).get("/").text
     assert "/companies/SNT.WA" in page
     assert "watch?v=video1&amp;t=10s" in page
-    assert "claude-real, commit abcdef1" in page
+    assert "claude-real (claude), commit abcdef1" in page
     assert "outdated, rerun?" in page
     assert "Title &lt;b&gt;bold&lt;/b&gt;" in page
 

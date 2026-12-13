@@ -48,7 +48,9 @@ def stream_answer(text: str, stop_reason: str = "end_turn") -> bytes:
     return "".join(f"event: {event['type']}\ndata: {json.dumps(event)}\n\n" for event in events).encode()
 
 
-def read_video(response: httpx2.Response, requests: list[dict[str, Any]] | None = None) -> LlmReply:
+def read_video(
+    extraction_config: ExtractionConfig, response: httpx2.Response, requests: list[dict[str, Any]] | None = None
+) -> LlmReply:
     def answer(request: httpx2.Request) -> httpx2.Response:
         if requests is not None:
             requests.append(json.loads(request.content))
@@ -57,7 +59,7 @@ def read_video(response: httpx2.Response, requests: list[dict[str, Any]] | None 
     async def run() -> LlmReply:
         async with httpx2.AsyncClient(transport=httpx2.MockTransport(answer)) as http_client:
             anthropic = AsyncAnthropic(api_key="test", http_client=http_client, max_retries=0)
-            return await ClaudeClient(anthropic, ExtractionConfig.load()).read_video(video_text)
+            return await ClaudeClient(anthropic, extraction_config).read_video(video_text)
 
     return asyncio.run(run())
 
@@ -66,18 +68,20 @@ def ok(content: bytes) -> httpx2.Response:
     return httpx2.Response(200, headers={"content-type": "text/event-stream"}, content=content)
 
 
-def test_request_and_answer(insight_draft: InsightDraft) -> None:
+def test_request_and_answer(extraction_config: ExtractionConfig, insight_draft: InsightDraft) -> None:
     requests: list[dict[str, Any]] = []
-    llm_reply = read_video(ok(stream_answer(insight_draft.model_dump_json())), requests)
+    llm_reply = read_video(extraction_config, ok(stream_answer(insight_draft.model_dump_json())), requests)
 
     assert llm_reply == LlmReply(insight_draft=insight_draft, model_returned="claude-served")
-    assert requests[0]["model"] == ExtractionConfig.load().model
+    assert requests[0]["model"] == extraction_config.model
     assert "Some words" in requests[0]["messages"][0]["content"]
 
 
-def test_evidence_is_asked_for_before_the_verdict(insight_draft: InsightDraft) -> None:
+def test_evidence_is_asked_for_before_the_verdict(
+    extraction_config: ExtractionConfig, insight_draft: InsightDraft
+) -> None:
     requests: list[dict[str, Any]] = []
-    read_video(ok(stream_answer(insight_draft.model_dump_json())), requests)
+    read_video(extraction_config, ok(stream_answer(insight_draft.model_dump_json())), requests)
 
     company = requests[0]["output_config"]["format"]["schema"]["$defs"]["CompanyDraft"]
     fields = list(company["properties"])
@@ -90,9 +94,9 @@ def test_evidence_is_asked_for_before_the_verdict(insight_draft: InsightDraft) -
     [stream_answer("", "refusal"), stream_answer('{"companies": [', "max_tokens"), stream_answer('{"companies": []}')],
     ids=["refused", "cut off", "fields missing"],
 )
-def test_unusable_answer(content: bytes) -> None:
+def test_unusable_answer(extraction_config: ExtractionConfig, content: bytes) -> None:
     with pytest.raises(ExtractionFailedError):
-        read_video(ok(content))
+        read_video(extraction_config, ok(content))
 
 
 @pytest.mark.parametrize(
@@ -107,7 +111,7 @@ def test_unusable_answer(content: bytes) -> None:
         (413, ExtractionFailedError),
     ],
 )
-def test_errors(status: int, expected: type[Exception]) -> None:
+def test_errors(extraction_config: ExtractionConfig, status: int, expected: type[Exception]) -> None:
     body = {"type": "error", "error": {"type": "some_error", "message": "no"}}
     with pytest.raises(expected):
-        read_video(httpx2.Response(status, json=body))
+        read_video(extraction_config, httpx2.Response(status, json=body))

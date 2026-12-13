@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from tube.db import Settings
 from tube.db.models import Base
-from tube.enums import Action, Answer, Conviction, ExtractionStatus, HoldingPeriod, Stance
+from tube.enums import Action, Answer, Conviction, ExtractionStatus, HoldingPeriod, Provider, Stance
 from tube.repositories.creators import CreatorRecord, CreatorRepository
 from tube.repositories.extractions import ExtractionRepository, Producer
 from tube.repositories.videos import NewVideo, VideoRepository
@@ -58,7 +58,11 @@ def build_insight(summary: str, ticker: str | None = "SNT.WA") -> Insight:
 
 def build_producer(fingerprint: str) -> Producer:
     return Producer(
-        model_requested="claude", git_commit="abcdef1", has_uncommitted_changes=False, fingerprint=fingerprint
+        provider=Provider.CLAUDE,
+        model_requested="claude",
+        git_commit="abcdef1",
+        has_uncommitted_changes=False,
+        fingerprint=fingerprint,
     )
 
 

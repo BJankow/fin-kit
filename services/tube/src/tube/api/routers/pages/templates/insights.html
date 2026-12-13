@@ -36,7 +36,7 @@
   <p class="dim">
     {% if video.is_outdated %}<span class="tag warn">outdated, rerun?</span>{% endif %}
     {% if extraction.producer.has_uncommitted_changes %}<span class="tag warn">uncommitted changes</span>{% endif %}
-    {{ extraction.model_returned }}, commit {{ extraction.producer.git_commit[:7] }}, version {{ extraction.producer.fingerprint }},
+    {{ extraction.model_returned }} ({{ extraction.producer.provider }}), commit {{ extraction.producer.git_commit[:7] }}, version {{ extraction.producer.fingerprint }},
     {{ extraction.rejected_quotes | length }} of {{ extraction.quotes_total }} quotes rejected
   </p>
   {% elif extraction %}<p class="warn">Reading failed: {{ extraction.error }}</p>
