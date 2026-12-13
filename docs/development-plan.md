@@ -35,7 +35,7 @@ because it needs nothing from the other parts.
 
 The panel is the ready-made [Glance](../deploy/compose/glance/README.md), not our own
 page: it already shows prices, news and new videos. What it cannot do, we build as
-small services and show inside it through an iframe (a page inside a page). Glance's
+small services and show inside it, as a page inside a page. Glance's
 own extension feature would fit too, but is still marked as work in progress.
 
 - **Prices and USD/PLN** come from Yahoo Finance, which is unofficial and does not

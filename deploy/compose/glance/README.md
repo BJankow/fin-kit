@@ -15,14 +15,14 @@ it on save; refresh the browser to see the change.
 - **A stock, currency or index:** add its Yahoo Finance symbol to a `markets` list.
   Warsaw stocks end in `.WA`, German ones in `.DE`, London ones in `.L`.
 - **News:** add an RSS address to a `feeds` list.
-- **YouTube channels:** these belong to [Tube](../tube/README.md), whose page Insights
-  shows in an iframe (a page inside a page).
+- **YouTube channels:** these belong to [Tube](../tube/README.md), whose page is shown
+  inside Insights.
 
 ## Good to know
 
-- Insights says "refused to connect" when Tube is not running. The rest of the panel
-  works without it.
-- The iframe's address holds Tube's port, so changing `TUBE_PORT` means changing
+- Insights says "Tube is not running" when Tube does not answer. The rest of the panel
+  works without it. The text is in [config/glance.yml](config/glance.yml).
+- Insights opens Tube by its port, so changing `TUBE_PORT` means changing
   [config/glance.yml](config/glance.yml) too.
 - A dot next to a widget's title means its last update failed. The reason is in the
   log:
