@@ -12,8 +12,7 @@ in [Docker Compose](../README.md).
 docker compose -f deploy/compose/compose.yml exec database psql -U fin_kit fin_kit
 ```
 
-A client on this machine connects to `localhost:5432`, database and user `fin_kit`, with
-the password from `data/secrets/db_password`.
+It has no port on this machine: only the other modules can connect, over Compose's network.
 
 ## Back up
 

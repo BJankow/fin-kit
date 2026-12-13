@@ -12,8 +12,7 @@ services:
       # the parent of PGDATA, as the image asks since version 18
       - ./data/postgres:/var/lib/postgresql
       - ./data/secrets:/run/secrets:ro
-    ports:
-      - "127.0.0.1:${DATABASE_PORT}:5432"
+    # no ports: the other modules reach it over Compose's network, nothing outside needs it
     healthcheck:
       # over TCP: during the first start the image runs a temporary server on the socket only
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "${DATABASE_USER}", "-d", "${DATABASE_NAME}"]
