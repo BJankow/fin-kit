@@ -14,14 +14,16 @@ What gets built, and in what order: [Development plan](docs/development-plan.md)
 
 ## Launch
 
-- [Docker Compose](deploy/compose/README.md) - start, check and stop
+- [Docker Compose](deploy/compose/README.md) - once per machine: secrets, build, start
+- [Development](docs/development.md) - prerequisites, setup, checks
 
 ## Modules
 
-- [Glance](deploy/compose/glance/README.md) - the panel: exchange rates, prices,
-  news and new videos
-- Tube - not written yet; picks, summary and a "worth watching" score for each new
-  YouTube video
+- [Glance](deploy/compose/glance/README.md) - the panel: exchange rates, prices, news
+  and Tube's page
+- [Tube](services/tube/README.md) - reads new YouTube videos: companies, opinions, risks
+  and a "worth watching" score; [run by Compose](deploy/compose/tube/README.md)
+- [Database](deploy/compose/database/README.md) - PostgreSQL for all modules
 - Ask - not written yet; chat over saved transcripts and posts, with cited answers
 - Brokers - not written yet; which brokers sell a given stock or ETF
 - Forum - not written yet; ticker mentions and sentiment on Reddit and other forums

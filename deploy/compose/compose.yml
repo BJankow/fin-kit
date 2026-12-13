@@ -1,5 +1,9 @@
 name: fin-kit
 
 include:
+  - path: database/compose.yml
+    env_file: [database/.env.example]
   - path: glance/compose.yml
     env_file: [glance/.env.example]
+  - path: tube/compose.yml
+    env_file: [tube/.env.example]

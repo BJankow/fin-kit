@@ -76,9 +76,8 @@ pages:
     columns:
       - size: full
         widgets:
-          - type: videos
-            title: New videos
-            style: grid-cards
-            cache: 30m
-            channels:
-              - UCG4T6bLDq2TdAdRAp2GDOCw # Zawód Inwestor
+          # Tube's page. The browser opens it, not Glance: hence localhost and TUBE_PORT, not tube:8000
+          - type: iframe
+            title: Companies in new videos
+            source: http://localhost:8091
+            height: 1200

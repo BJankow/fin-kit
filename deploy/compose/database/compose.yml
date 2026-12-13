@@ -1,0 +1,23 @@
+services:
+  database:
+    # 18 is also the data format: moving to 19 needs a dump and restore
+    image: postgres:18.7
+    restart: unless-stopped
+    user: "${DATABASE_UID}:${DATABASE_GID}"
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME}
+      POSTGRES_USER: ${DATABASE_USER}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    volumes:
+      # the parent of PGDATA, as the image asks since version 18
+      - ./data/postgres:/var/lib/postgresql
+      - ./data/secrets:/run/secrets:ro
+    ports:
+      - "127.0.0.1:${DATABASE_PORT}:5432"
+    healthcheck:
+      # over TCP: during the first start the image runs a temporary server on the socket only
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "${DATABASE_USER}", "-d", "${DATABASE_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

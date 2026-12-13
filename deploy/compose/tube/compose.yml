@@ -1,0 +1,41 @@
+x-tube: &tube
+  image: fin-kit-tube
+  build:
+    context: ../../..
+    dockerfile: services/tube/Dockerfile
+    args:
+      GIT_COMMIT: ${TUBE_BUILD_COMMIT}
+      HAS_UNCOMMITTED_CHANGES: ${TUBE_BUILD_UNCOMMITTED}
+  user: "${TUBE_UID}:${TUBE_GID}"
+  env_file:
+    - path: .env.example
+      required: true
+    - path: .env
+      required: false
+  volumes:
+    - ./data/secrets:/run/secrets:ro
+    - ../database/data/secrets:/run/database-secrets:ro
+
+services:
+  tube-migration:
+    <<: *tube
+    command: [".venv/bin/alembic", "-c", "services/tube/alembic.ini", "upgrade", "head"]
+    depends_on:
+      database:
+        condition: service_healthy
+
+  tube:
+    <<: *tube
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${TUBE_PORT}:8000"
+    depends_on:
+      tube-migration:
+        condition: service_completed_successfully
+    healthcheck:
+      # the image has no curl or wget
+      test: ["CMD", ".venv/bin/python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

@@ -2,8 +2,9 @@
 
 Back to [README](../README.md).
 
-What gets built, in what order, and why. Step 1 is running, the rest is not written
-yet. Sources marked "tested" were called on 2026-12-13.
+What gets built, in what order, and why. Step 1 is running. Of step 2, reading videos is
+built; picks, risk ranges and "this week in short" are not. Sources marked "tested" were
+called on 2026-12-13.
 
 ## Principles
 
@@ -39,8 +40,8 @@ own extension feature would fit too, but is still marked as work in progress.
 
 - **Prices and USD/PLN** come from Yahoo Finance, which is unofficial and does not
   publish its limits.
-- **Two pages:** World shows what happens, Insights shows what people make of it. Tube's
-  results go on Insights, next to the list of new videos.
+- **Two pages:** World shows what happens, Insights shows what people make of it, which is
+  Tube's page.
 - **Left to do:** Reddit, which needs a registered app.
 
 ## Step 2: Tube
@@ -48,59 +49,22 @@ own extension feature would fit too, but is still marked as work in progress.
 Starts with one channel, [Zawód Inwestor](https://www.youtube.com/@zawodinwestor), in
 Polish.
 
-### Flow
+### Built: reading videos
 
-1. The user pastes a channel link on Tube's settings page.
-2. A worker checks the channel's RSS feed for new videos (tested).
-3. It downloads the transcript with `youtube-transcript-api`. Tested from a home
-   connection on two Polish videos with automatic captions: the text reads well,
-   company names and amounts included, but was not compared with the audio.
-   `faster-whisper` transcribes videos without captions.
-4. The LLM reads the transcript and returns JSON: a summary per company, other topics in
-   short, and a "worth watching" score from 1 to 10.
-5. Code looks up every quote in the transcript and takes the timestamp from there. A
-   quote it cannot find is rejected.
-6. The JSON is saved to Postgres as an extraction, and its companies as mentions.
+A new video is found, its transcript downloaded and read by Claude, its quotes checked and
+the result saved to Postgres and shown on Insights. How it works, what it returns and how
+each result records the version that produced it: [Tube](../services/tube/README.md).
 
 The worker runs at home, because
 [YouTube often blocks cloud servers](https://github.com/jdepoix/youtube-transcript-api/issues/593).
 
-### Mentions
+Left to do:
 
-For each mention the LLM fills in the quote and timestamp first, and only then its
-judgement, so the judgement rests on the quote:
-
-- **stance:** `bullish`, `bearish` or `neutral`
-- **conviction:** `passing`, `positive`, `strong` or `buying` (the creator says they
-  are buying it). These levels describe bullish mentions; bearish ones still need
-  their own.
-- **holding period:** `short` (weeks), `medium` (months), `long` (years) or
-  `not_stated`. A trader's tip and a long-term investor's pick are not the same advice.
-- **interest:** whether the creator owns the stock, and whether the company pays them.
-  Zawód Inwestor buys XTB shares and names XTB as the channel's partner in the same
-  video, so a pick has to show this.
-- **risks:** what the creator warns about, each with its own quote.
-
-### Which version produced a result
-
-Everything that shapes a result is tracked in git, in `services/tube/`: the model's exact
-name, its settings, the instructions and the JSON fields. None of it can be changed from
-`.env`, so a commit always says which model was used. Only the API key and settings that
-do not affect the result, such as how often to check for videos, stay outside.
-
-Every time the LLM reads a video, the result is a new `extractions` row. Old rows stay,
-so two versions can be compared. Each row records:
-
-- **the model:** the name that was asked for and the name the provider returned
-- **the commit** the service was built from, and whether it had uncommitted changes. The
-  container has no git history, so the commit is passed in when the image is built, and
-  the build stops without it.
-- **the fingerprint:** a hash of everything that shapes the result, which is the
-  instructions, the JSON fields, the model and its settings
-- **how many quotes were rejected,** as a simple measure of trust
-
-A video needs a rerun when its fingerprint differs from the current one. The commit
-alone cannot decide this: it also changes when only a README does.
+- **Try it on real answers.** Read 20 or more videos, compare the results with the videos,
+  and correct the instructions.
+- **Videos without captions:** `faster-whisper` can transcribe them.
+- **A settings page** where a channel link can be pasted. For now channels are a setting.
+- **Other LLMs:** OpenAI or a local Ollama, behind the interface Claude already uses.
 
 ### Picks
 
@@ -199,20 +163,16 @@ work for this, because one security has a different ticker on each exchange.
 
 ## Data model (sketch)
 
+`creators`, `videos`, `extractions` and `mentions` exist, see
+[Tube's tables](../services/tube/README.md#tables). Mentions hold a company's name and
+ticker; step 3 links them to `instruments`. Still to come:
+
 - `instruments`: id, isin, name, type. The ISIN is optional, because crypto has none.
 - `listings`: id, instrument_id, exchange, yahoo_symbol, currency. One instrument can
   trade on several exchanges.
 - `prices`: listing_id, date, close
 - `brokers`: id, name, list_date
 - `broker_instruments`: broker_id, instrument_id
-- `creators`: id, name, platform, channel_id, language
-- `videos`: id, creator_id, url, title, published_at, transcript, status
-- `extractions`: id, video_id, created_at, model_requested, model_returned, git_commit,
-  has_uncommitted_changes, fingerprint, result (JSON), quotes_total, quotes_rejected,
-  is_current
-- `mentions`: id, extraction_id, instrument_id, quote, timestamp_s, stance, conviction,
-  holding_period, owns_it, paid_by_company, thesis
-- `mention_risks`: id, mention_id, quote, timestamp_s
 - `chunks`: id, video_id, text, start_s, end_s, embedding
 - `creator_scores`: creator_id, hit_rate, average_return, updated_at
 
