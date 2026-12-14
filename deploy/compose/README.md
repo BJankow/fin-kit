@@ -58,7 +58,7 @@ not.
 
 Then open <http://fin-kit.localhost>. To follow YouTube channels, add them on its
 [Insights page](../../services/tube/README.md#follow-a-channel). Agents and their schedules are in
-[Windmill](windmill/README.md), on <http://agents.fin-kit.localhost>.
+[Windmill](windmill/README.md), on <http://windmill.fin-kit.localhost>.
 
 ## Check
 

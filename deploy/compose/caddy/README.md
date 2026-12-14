@@ -9,7 +9,7 @@ in [Docker Compose](../README.md).
 | Address | App |
 |---|---|
 | <http://fin-kit.localhost> | [Glance](../glance/README.md) |
-| <http://agents.fin-kit.localhost> | [Windmill](../windmill/README.md); `fin-kit.localhost/agents` leads here too |
+| <http://windmill.fin-kit.localhost> | [Windmill](../windmill/README.md); `fin-kit.localhost/windmill` leads here too |
 | <http://tube.fin-kit.localhost> | [Tube](../tube/README.md) |
 
 ## Add an app

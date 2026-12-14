@@ -7,12 +7,11 @@
 # http:// is needed: without it Caddy makes its own certificate, which browsers do not trust
 
 http://fin-kit.localhost {
-	# not served under /agents: Windmill works only at the top of an address
-	redir /agents http://agents.fin-kit.localhost
+	redir /windmill http://windmill.fin-kit.localhost
 	reverse_proxy glance:8080
 }
 
-http://agents.fin-kit.localhost {
+http://windmill.fin-kit.localhost {
 	reverse_proxy windmill:8000
 }
 

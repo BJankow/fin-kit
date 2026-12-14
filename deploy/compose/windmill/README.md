@@ -12,7 +12,7 @@ ready-made tool; this module runs its free Community Edition. First start:
 
 ## Log in
 
-Open <http://agents.fin-kit.localhost>, log in as `admin@windmill.dev` and pick the workspace `fin-kit`.
+Open <http://windmill.fin-kit.localhost>, log in as `admin@windmill.dev` and pick the workspace `fin-kit`.
 This prints the password:
 
 ```bash
