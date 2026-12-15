@@ -1,12 +1,14 @@
-from sqlalchemy import select, update
-from sqlalchemy.dialects.postgresql import distinct_on
+from collections import Counter
+
+from sqlalchemy import distinct, func, select, update
+from sqlalchemy.dialects.postgresql import aggregate_order_by, array_agg, distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from tube.db.models import CreatorRow, ExtractionRow, MentionRow, VideoRow
-from tube.enums import ExtractionStatus
+from tube.enums import ExtractionStatus, Stance
 from tube.schemas import Insight
 
-from .schemas import ExtractionRecord, MentionRecord, Producer
+from .schemas import CompanyRecord, ExtractionRecord, MentionRecord, Producer
 
 
 class ExtractionRepository:
@@ -140,6 +142,45 @@ class ExtractionRepository:
                     ),
                 )
                 for video_row, creator_name, result in rows
+            ]
+
+    async def list_companies(self) -> list[CompanyRecord]:
+        """List every company that current results mention.
+
+        :returns: companies, the most mentioned first, then the most recently mentioned.
+        """
+        newest_first = VideoRow.published_at.desc()
+        videos = func.count(distinct(VideoRow.id))
+        last_mentioned_at = func.max(VideoRow.published_at)
+        async with self._async_sessionmaker() as session:
+            rows = await session.execute(
+                select(
+                    MentionRow.company_key,
+                    # the newest spelling: captions misspell names, and later readings may correct them
+                    array_agg(aggregate_order_by(MentionRow.name, newest_first))[1],
+                    array_agg(aggregate_order_by(MentionRow.ticker, newest_first))[1],
+                    videos,
+                    func.count(distinct(VideoRow.creator_id)),
+                    last_mentioned_at,
+                    array_agg(MentionRow.stance),
+                )
+                .join(ExtractionRow, ExtractionRow.id == MentionRow.extraction_id)
+                .join(VideoRow, VideoRow.id == ExtractionRow.video_id)
+                .where(ExtractionRow.is_current)
+                .group_by(MentionRow.company_key)
+                .order_by(videos.desc(), last_mentioned_at.desc())
+            )
+            return [
+                CompanyRecord(
+                    key=key,
+                    name=name,
+                    ticker=ticker,
+                    videos=video_count,
+                    creators=creator_count,
+                    last_mentioned_at=last_at,
+                    stances=Counter(Stance(stance) for stance in stances),
+                )
+                for key, name, ticker, video_count, creator_count, last_at, stances in rows
             ]
 
     @staticmethod

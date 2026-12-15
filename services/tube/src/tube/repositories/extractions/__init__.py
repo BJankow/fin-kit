@@ -1,4 +1,4 @@
 from .extraction_repository import ExtractionRepository
-from .schemas import ExtractionRecord, MentionRecord, Producer
+from .schemas import CompanyRecord, ExtractionRecord, MentionRecord, Producer
 
-__all__ = ["ExtractionRecord", "ExtractionRepository", "MentionRecord", "Producer"]
+__all__ = ["CompanyRecord", "ExtractionRecord", "ExtractionRepository", "MentionRecord", "Producer"]

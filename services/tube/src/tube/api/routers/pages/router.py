@@ -28,6 +28,16 @@ def build_router(video_service: VideoService, channel_service: ChannelService) -
         videos = await video_service.list_recent(limit=30)
         return templates.TemplateResponse(request, "insights.html", {"videos": videos})
 
+    @router.get("/companies")
+    async def show_companies(request: Request) -> HTMLResponse:
+        """Show every company mentioned, the most mentioned first.
+
+        :param request: the request.
+        :returns: the page.
+        """
+        companies = await video_service.list_companies()
+        return templates.TemplateResponse(request, "companies.html", {"companies": companies})
+
     @router.get("/companies/{company_key}")
     async def show_company(request: Request, company_key: str) -> HTMLResponse:
         """Show everything said about one company.

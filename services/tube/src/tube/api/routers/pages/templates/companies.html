@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Companies{% endblock %}
+{% block content %}
+{% if companies %}
+<article>
+  <div class="table"><table>
+    <thead><tr><th>Company</th><th>Videos</th><th>Channels</th><th>Opinions</th><th>Last mentioned</th></tr></thead>
+    <tbody>
+    {% for company in companies %}
+    <tr>
+      <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.name }}</a><div class="dim">{{ company.ticker or "" }}</div></td>
+      <td>{{ company.videos }}</td>
+      <td>{{ company.creators }}</td>
+      <td>{% for stance in ["bullish", "neutral", "bearish", "unclear"] if company.stances.get(stance) %}<span class="tag {{ stance }}">{{ company.stances[stance] }} {{ stance }}</span> {% endfor %}</td>
+      <td class="dim">{{ company.last_mentioned_at.strftime("%d %b %Y") }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</article>
+{% else %}<p class="dim">No company mentioned yet.</p>{% endif %}
+{% endblock %}

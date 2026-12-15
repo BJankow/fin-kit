@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Insights{% endblock %}</title>
+<title>{% block title %}Newest{% endblock %}</title>
 <style>
   /* colours of Glance's default theme, so the page looks like part of it */
   :root { --bg: hsl(240 8% 9%); --card: hsl(240 8% 11%); --line: hsl(240 8% 17%); --text: hsl(240 8% 72%);
@@ -31,9 +31,45 @@
   input { flex: 1; min-width: 0; }
   button { cursor: pointer; } button:hover, input:focus { border-color: var(--main); outline: none; } button:disabled { color: var(--dim); cursor: wait; }
   blockquote { margin: 4px 0; }
+  nav { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+  nav a { color: var(--dim); text-decoration: none; padding: 8px 0; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  nav a[aria-current] { color: var(--bright); border-color: var(--main); }
+  /* a video folded: title, then when | summary | companies; the rest opens on hover, focus or "details" */
+  .card { padding: 12px 16px; margin-bottom: 10px; }
+  .card details { margin-top: 8px; }
+  .card .more { margin-top: 8px; }
+  .head { display: flex; gap: 12px; justify-content: space-between; align-items: start; margin-bottom: 6px; }
+  .card h2 { margin-bottom: 0; }
+  /* how a result was made, behind an icon: it matters only when checking a result */
+  .chip.model { border: 0; padding: 2px; color: var(--dim); line-height: 0; }
+  .chip.model.warn { color: var(--bad); }
+  .chip.model .pop { line-height: 1.5; overflow-wrap: anywhere; }
+  .row { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 320px); gap: 16px; align-items: start; }
+  .row > p { margin: 0; }
+  .clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; cursor: default; }
+  .clip:hover, .clip:focus { -webkit-line-clamp: unset; outline: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { position: relative; border: 1px solid var(--line); border-radius: 3px; padding: 0 6px; font-size: 12px; cursor: default; color: var(--bright); }
+  .chip.bullish { color: var(--main); } .chip.bearish { color: var(--bad); }
+  .chip:hover, .chip:focus { border-color: currentColor; outline: none; }
+  .pop { display: none; position: absolute; z-index: 1; right: 0; top: calc(100% + 4px); width: 320px; padding: 10px; background: var(--bg);
+         border: 1px solid var(--line); border-radius: 5px; color: var(--text); font-size: 12px; white-space: normal; }
+  .pop > * { display: block; margin-bottom: 4px; } .pop .tag { display: inline-block; }
+  .chip:hover .pop, .chip:focus .pop { display: block; }
+  @media (max-width: 800px) {
+    .row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .pop { left: 0; right: auto; width: min(320px, 80vw); }
+    .chip.model .pop { left: auto; right: 0; }
+  }
 </style>
 </head>
 <body>
+{% set path = request.url.path %}
+<nav>
+  <a href="/" {% if path == "/" %}aria-current="page"{% endif %}>Newest</a>
+  <a href="/companies" {% if path.startswith("/companies") %}aria-current="page"{% endif %}>Companies</a>
+  <a href="/channels" {% if path == "/channels" %}aria-current="page"{% endif %}>Channels</a>
+</nav>
 {% block content %}{% endblock %}
 </body>
 </html>

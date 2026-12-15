@@ -8,7 +8,7 @@ of [Glance](../../deploy/compose/glance/README.md).
 
 ## Follow a channel
 
-On the Insights page, click "channels" at the top, paste a link such as
+On the Insights page, open the Channels tab, paste a link such as
 `https://www.youtube.com/@zawodinwestor` and click Add. The list is saved in the database.
 
 - A new channel's newest videos, up to 15, are read at the next check, and each reading
@@ -109,9 +109,12 @@ They are described in [models/](src/tube/db/models/) and created by
 
 ## API
 
-- `GET /`: the page shown in Glance
+- `GET /`: the Newest tab shown in Glance: one compact card per video. Hovering the summary or a
+  company shows the rest, "details" opens the full table, and the icon by the title shows how
+  the result was made (red when outdated or built from uncommitted code)
+- `GET /companies`: the Companies tab, every company mentioned, the most mentioned first
 - `GET /companies/{company_key}`: everything said about one company, as a page
-- `GET /channels`: the page to add and remove channels
+- `GET /channels`: the Channels tab, to add and remove channels
 - `GET /api/channels`, `POST /api/channels`, `DELETE /api/channels/{channel_id}`: the same,
   as JSON
 - `GET /api/videos`: the newest videos with their results

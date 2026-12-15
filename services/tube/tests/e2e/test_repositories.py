@@ -144,3 +144,32 @@ def test_removed_channel_keeps_its_videos_but_nothing_more_is_read() -> None:
         assert await waiting() == [1, 1, 1, True]
 
     run_in_own_database(check)
+
+
+def test_companies_count_current_results_and_take_the_newest_name() -> None:
+    async def check(sessionmaker: async_sessionmaker[AsyncSession]) -> None:
+        videos, extractions = VideoRepository(sessionmaker), ExtractionRepository(sessionmaker)
+        await CreatorRepository(sessionmaker).follow(CreatorRecord(id="UC1", name="Creator"))
+        await videos.add_new(
+            "UC1",
+            "Creator",
+            [
+                NewVideo(id=video_id, title=video_id, published_at=datetime(2026, 12, day, tzinfo=UTC))
+                for video_id, day in (("old", 1), ("new", 2))
+            ],
+        )
+        old_insight = build_insight("old")
+        old_insight.companies[0].name = "Synektyk"
+        await extractions.save_done("old", build_producer("v1"), "claude", old_insight, 1, [])
+        await extractions.save_done("new", build_producer("v1"), "claude", build_insight("superseded"), 1, [])
+        new_insight = build_insight("current")
+        new_insight.companies[0].stance = Stance.BEARISH
+        await extractions.save_done("new", build_producer("v2"), "claude", new_insight, 1, [])
+
+        [company_record] = await extractions.list_companies()
+        assert (company_record.key, company_record.name, company_record.ticker) == ("SNT.WA", "Synektik", "SNT.WA")
+        assert (company_record.videos, company_record.creators) == (2, 1)
+        assert company_record.last_mentioned_at == datetime(2026, 12, 2, tzinfo=UTC)
+        assert company_record.stances == {Stance.BULLISH: 1, Stance.BEARISH: 1}
+
+    run_in_own_database(check)

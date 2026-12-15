@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 from tube.api.routers import channels, checks, companies, pages, videos
 from tube.clients.llm import InsightDraft, LlmUnavailableError
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
-from tube.enums import ExtractionStatus
+from tube.enums import ExtractionStatus, Stance
 from tube.repositories.creators import CreatorRecord
-from tube.repositories.extractions import ExtractionRecord, MentionRecord, Producer
+from tube.repositories.extractions import CompanyRecord, ExtractionRecord, MentionRecord, Producer
 from tube.repositories.videos import VideoRecord
 from tube.services.channels import (
     ChannelNotFollowedError,
@@ -31,6 +31,19 @@ class FakeVideoService:
 
     async def list_recent(self, limit: int) -> list[VideoInsight]:
         return self.video_insights[:limit]
+
+    async def list_companies(self) -> list[CompanyRecord]:
+        return [
+            CompanyRecord(
+                key="SNT.WA",
+                name="Synektik <b>",
+                ticker="SNT.WA",
+                videos=2,
+                creators=1,
+                last_mentioned_at=datetime(2026, 11, 28, tzinfo=UTC),
+                stances={Stance.BULLISH: 2},
+            )
+        ]
 
     async def reread(self, video_id: str) -> VideoInsight:
         if self.raises:
@@ -116,7 +129,9 @@ def test_page_shows_company_source_and_version(video_insight: VideoInsight) -> N
     page = build_client(FakeVideoService([video_insight])).get("/").text
     assert "/companies/SNT.WA" in page
     assert "watch?v=video1&amp;t=10s" in page
-    assert "claude-real (claude), commit abcdef1" in page
+    assert 'aria-label="How this was read"' in page
+    assert "claude-real (claude)" in page
+    assert "commit abcdef1" in page
     assert "outdated, rerun?" in page
     assert "Title &lt;b&gt;bold&lt;/b&gt;" in page
 
@@ -193,3 +208,10 @@ def test_check_needs_the_header_and_reports() -> None:
 def test_check_errors(error: Exception, status: int) -> None:
     client = build_checks_client(FakeChannelWatcher(raises=error))
     assert client.post("/api/checks", headers={"X-Tube-Action": "check"}).status_code == status
+
+
+def test_companies_page_lists_them_with_the_tab_marked() -> None:
+    page = build_client(FakeVideoService([])).get("/companies").text
+    assert '<a href="/companies/SNT.WA">Synektik &lt;b&gt;</a>' in page
+    assert "2 bullish" in page
+    assert '<a href="/companies" aria-current="page">Companies</a>' in page

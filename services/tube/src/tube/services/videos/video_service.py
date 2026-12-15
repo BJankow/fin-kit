@@ -1,4 +1,4 @@
-from tube.repositories.extractions import ExtractionRepository, MentionRecord
+from tube.repositories.extractions import CompanyRecord, ExtractionRepository, MentionRecord
 from tube.repositories.videos import VideoRecord, VideoRepository
 from tube.services.extractions import ExtractionService
 
@@ -45,6 +45,13 @@ class VideoService:
         return await self._extraction_repository.list_mentions(
             company_key.upper()
         ) or await self._extraction_repository.list_mentions(company_key.casefold())
+
+    async def list_companies(self) -> list[CompanyRecord]:
+        """List every company mentioned in a current result.
+
+        :returns: companies, the most mentioned first.
+        """
+        return await self._extraction_repository.list_companies()
 
     async def reread(self, video_id: str) -> VideoInsight:
         """Have the LLM read a video again.
