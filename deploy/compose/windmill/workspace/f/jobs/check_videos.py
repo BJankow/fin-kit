@@ -15,8 +15,9 @@ def main() -> dict[str, Any]:
         "http://tube:8000/api/checks", method="POST", headers={"X-Tube-Action": "check"}
     )
     try:
-        # no timeout here: reading can take long, Tube bounds each video and Windmill each job
-        with urllib.request.urlopen(request) as response:
+        # 2 hours of silence, and Tube says nothing until the check is done, so this bounds the check:
+        # without it a Tube restart left the run waiting forever and blocked every other job
+        with urllib.request.urlopen(request, timeout=2 * 60 * 60) as response:
             return json.load(response)
     except urllib.error.HTTPError as error:
         # Tube's own message, so the failed run says why instead of only the status
