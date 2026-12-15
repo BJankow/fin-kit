@@ -1,12 +1,12 @@
 import asyncio
 
-from tube.clients.llm import ExtractionFailedError, LlmClient, VideoText
+from tube.clients.llm import ExtractionFailedError, InsightDraft, LlmClient, VideoText
 from tube.logger import Logger
 from tube.repositories.extractions import ExtractionRepository, Producer
 from tube.repositories.videos import VideoRecord, VideoRepository
 
 from .insight_checker import InsightChecker
-from .schemas import ReadCount
+from .schemas import CheckedInsight, ReadCount, Reader
 
 logger = Logger(__name__)
 
@@ -63,6 +63,36 @@ class ExtractionService:
                     read_count.read += 1
         return read_count
 
+    async def list_waiting(self, fingerprint: str) -> list[VideoRecord]:
+        """List videos waiting to be read, newest first.
+
+        :param fingerprint: version of the reader; videos it failed on too often are left out.
+        :returns: videos of followed channels that have a transcript and were never read.
+        """
+        return await self._video_repository.list_never_read(fingerprint, self._max_failures)
+
+    async def save_reading(
+        self, video_record: VideoRecord, reader: Reader, model_returned: str, insight_draft: InsightDraft
+    ) -> CheckedInsight:
+        """Check the quotes of a reading made outside Tube and store it as the video's current result.
+
+        :param video_record: the video, with its transcript.
+        :param reader: who read it.
+        :param model_returned: model name the provider's answer gave.
+        :param insight_draft: the reader's answer.
+        :returns: what was stored and which quotes were rejected.
+        """
+        return await self._save(video_record, self._producer_of(reader), model_returned, insight_draft)
+
+    async def save_failure(self, video_record: VideoRecord, reader: Reader, error: str) -> None:
+        """Store a reading made outside Tube that gave no usable answer.
+
+        :param video_record: the video.
+        :param reader: who tried to read it.
+        :param error: what went wrong.
+        """
+        await self._extraction_repository.save_failed(video_record.id, self._producer_of(reader), error)
+
     async def reread(self, video_record: VideoRecord) -> None:
         """Read a video again. The new result becomes the current one, the old one stays stored.
 
@@ -86,11 +116,16 @@ class ExtractionService:
         except ExtractionFailedError as error:
             await self._extraction_repository.save_failed(video_record.id, self._producer, str(error))
             raise
-        checked_insight = self._insight_checker.check(llm_reply.insight_draft, transcript)
+        await self._save(video_record, self._producer, llm_reply.model_returned, llm_reply.insight_draft)
+
+    async def _save(
+        self, video_record: VideoRecord, producer: Producer, model_returned: str, insight_draft: InsightDraft
+    ) -> CheckedInsight:
+        checked_insight = self._insight_checker.check(insight_draft, video_record.transcript or [])
         await self._extraction_repository.save_done(
             video_id=video_record.id,
-            producer=self._producer,
-            model_returned=llm_reply.model_returned,
+            producer=producer,
+            model_returned=model_returned,
             insight=checked_insight.insight,
             quotes_total=checked_insight.quotes_total,
             rejected_quotes=checked_insight.rejected_quotes,
@@ -101,4 +136,15 @@ class ExtractionService:
             len(checked_insight.insight.companies),
             len(checked_insight.rejected_quotes),
             checked_insight.quotes_total,
+        )
+        return checked_insight
+
+    def _producer_of(self, reader: Reader) -> Producer:
+        # Tube's own commit: its quote check shaped what is stored
+        return Producer(
+            provider=reader.provider,
+            model_requested=reader.model_requested,
+            git_commit=self._producer.git_commit,
+            has_uncommitted_changes=self._producer.has_uncommitted_changes,
+            fingerprint=reader.fingerprint,
         )

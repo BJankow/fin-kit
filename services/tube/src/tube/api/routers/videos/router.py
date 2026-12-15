@@ -1,11 +1,13 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Header, Query
+from fastapi import APIRouter, Header, Query, status
 
 from tube.clients.llm import ExtractionFailedError, LlmUnavailableError
-from tube.services.videos import TranscriptMissingError, VideoInsight, VideoNotFoundError, VideoService
+from tube.services.extractions import CheckedInsight
+from tube.services.videos import TranscriptMissingError, VideoInsight, VideoNotFoundError, VideoService, WaitingVideo
 
 from .exceptions import ReadingFailedHttp, TranscriptMissingHttp, VideoNotFoundHttp
+from .schemas import NewExtraction, NewFailure
 
 
 def build_router(video_service: VideoService) -> APIRouter:
@@ -27,6 +29,51 @@ def build_router(video_service: VideoService) -> APIRouter:
         :returns: videos, newest first.
         """
         return await video_service.list_recent(limit)
+
+    @router.get("/waiting")
+    async def list_waiting(
+        fingerprint: Annotated[
+            str, Query(description="Version of the reader. Videos it failed on too often are left out.")
+        ],
+    ) -> list[WaitingVideo]:
+        """List videos of followed channels that have a transcript and were never read.
+
+        \f
+        :param fingerprint: version of the reader.
+        :returns: videos, newest first.
+        """
+        return await video_service.list_waiting(fingerprint)
+
+    @router.put("/{video_id}/extraction")
+    async def save_extraction(video_id: str, new_extraction: NewExtraction) -> CheckedInsight:
+        """Store what a reader found as the video's current result. Quotes not found in the transcript are dropped.
+
+        \f
+        :param video_id: YouTube video ID.
+        :param new_extraction: the reader and its answer.
+        :returns: what was stored and which quotes were rejected.
+        """
+        try:
+            return await video_service.save_extraction(
+                video_id, new_extraction.reader, new_extraction.model_returned, new_extraction.insight_draft
+            )
+        except VideoNotFoundError as error:
+            raise VideoNotFoundHttp from error
+        except TranscriptMissingError as error:
+            raise TranscriptMissingHttp from error
+
+    @router.post("/{video_id}/failures", status_code=status.HTTP_204_NO_CONTENT)
+    async def save_failure(video_id: str, new_failure: NewFailure) -> None:
+        """Record that a reader gave no usable answer. After a few the video stops waiting for that reader.
+
+        \f
+        :param video_id: YouTube video ID.
+        :param new_failure: the reader and what went wrong.
+        """
+        try:
+            await video_service.save_failure(video_id, new_failure.reader, new_failure.error)
+        except VideoNotFoundError as error:
+            raise VideoNotFoundHttp from error
 
     @router.post("/{video_id}/extractions")
     async def reread_video(

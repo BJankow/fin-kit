@@ -5,9 +5,10 @@ from typing import Any, cast
 import pytest
 
 from tube.clients.llm import ExtractionFailedError, InsightDraft, LlmReply, LlmUnavailableError, VideoText
+from tube.enums import Provider
 from tube.repositories.extractions import ExtractionRepository, Producer
 from tube.repositories.videos import VideoRecord, VideoRepository
-from tube.services.extractions import ExtractionService, InsightChecker
+from tube.services.extractions import ExtractionService, InsightChecker, Reader
 
 
 class FakeLlmClient:
@@ -42,12 +43,14 @@ class FakeExtractionRepository:
     def __init__(self) -> None:
         self.done: list[dict[str, Any]] = []
         self.failed: list[tuple[str, str]] = []
+        self.failed_producers: list[Producer] = []
 
     async def save_done(self, **values: Any) -> None:  # noqa: ANN401
         self.done.append(values)
 
     async def save_failed(self, video_id: str, producer: Producer, error: str) -> None:
         self.failed.append((video_id, error))
+        self.failed_producers.append(producer)
 
 
 def build_service(
@@ -124,3 +127,35 @@ def test_channel_removed_during_the_reading_is_not_paid_for(
     )
 
     assert [saved["video_id"] for saved in fake_extraction_repository.done] == ["followed"]
+
+
+reader = Reader(provider=Provider.LOCAL, model_requested="qwen-test", fingerprint="agent-hash")
+
+
+def test_reading_from_outside_is_checked_and_saved_as_the_readers(
+    insight_draft: InsightDraft, build_video_record: Callable[..., VideoRecord], producer: Producer
+) -> None:
+    fake_extraction_repository = FakeExtractionRepository()
+    service = build_service(FakeLlmClient([]), [], fake_extraction_repository, producer)
+
+    checked_insight = asyncio.run(service.save_reading(build_video_record(), reader, "qwen-real", insight_draft))
+
+    saved = fake_extraction_repository.done[0]
+    assert saved["model_returned"] == "qwen-real"
+    assert saved["producer"].provider == Provider.LOCAL
+    assert saved["producer"].fingerprint == "agent-hash"
+    assert saved["producer"].git_commit == producer.git_commit
+    assert saved["rejected_quotes"] == checked_insight.rejected_quotes
+    assert [company.name for company in checked_insight.insight.companies] == ["Synektik"]
+
+
+def test_failure_from_outside_counts_for_the_reader(
+    build_video_record: Callable[..., VideoRecord], producer: Producer
+) -> None:
+    fake_extraction_repository = FakeExtractionRepository()
+    service = build_service(FakeLlmClient([]), [], fake_extraction_repository, producer)
+
+    asyncio.run(service.save_failure(build_video_record(), reader, "no JSON"))
+
+    assert fake_extraction_repository.failed == [("video1", "no JSON")]
+    assert fake_extraction_repository.failed_producers[0].fingerprint == "agent-hash"

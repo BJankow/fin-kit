@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import cast
 
 import pytest
@@ -20,8 +20,8 @@ from tube.services.channels import (
     CheckReport,
     CheckRunningError,
 )
-from tube.services.extractions import InsightChecker
-from tube.services.videos import TranscriptMissingError, VideoInsight, VideoNotFoundError, VideoService
+from tube.services.extractions import CheckedInsight, InsightChecker, Reader
+from tube.services.videos import TranscriptMissingError, VideoInsight, VideoNotFoundError, VideoService, WaitingVideo
 
 
 class FakeVideoService:
@@ -49,6 +49,24 @@ class FakeVideoService:
         if self.raises:
             raise self.raises
         return self.video_insights[0]
+
+    async def list_waiting(self, fingerprint: str) -> list[WaitingVideo]:
+        return [
+            WaitingVideo(
+                id="video1", title="Title", creator_name="Creator", published_on=date(2026, 11, 28), transcript="Text"
+            )
+        ]
+
+    async def save_extraction(
+        self, video_id: str, reader: Reader, model_returned: str, insight_draft: InsightDraft
+    ) -> CheckedInsight:
+        if self.raises:
+            raise self.raises
+        return InsightChecker().check(insight_draft, [])
+
+    async def save_failure(self, video_id: str, reader: Reader, error: str) -> None:
+        if self.raises:
+            raise self.raises
 
     async def list_mentions(self, company_key: str) -> list[MentionRecord]:
         return [
@@ -153,6 +171,36 @@ def test_reread_needs_the_header(video_insight: VideoInsight) -> None:
 def test_reread_errors(error: Exception, status: int) -> None:
     client = build_client(FakeVideoService([], raises=error))
     assert client.post("/api/videos/video1/extractions", headers={"X-Tube-Action": "reread"}).status_code == status
+
+
+reader = {"provider": "local", "model_requested": "qwen-test", "fingerprint": "agent-hash"}
+
+
+def test_waiting_videos_need_the_readers_version() -> None:
+    client = build_client(FakeVideoService([]))
+    assert client.get("/api/videos/waiting").status_code == 422
+    assert client.get("/api/videos/waiting", params={"fingerprint": "agent-hash"}).json()[0]["transcript"] == "Text"
+
+
+def test_extraction_from_a_reader_is_saved(insight_draft: InsightDraft) -> None:
+    client = build_client(FakeVideoService([]))
+    body = {"reader": reader, "model_returned": "qwen-real", "insight_draft": insight_draft.model_dump()}
+    response = client.put("/api/videos/video1/extraction", json=body)
+    assert response.status_code == 200
+    assert response.json()["insight"]["summary"] == "About purchases."
+    assert client.post("/api/videos/video1/failures", json={"reader": reader, "error": "no JSON"}).status_code == 204
+
+
+@pytest.mark.parametrize(("error", "status"), [(VideoNotFoundError(), 404), (TranscriptMissingError(), 409)])
+def test_extraction_errors(insight_draft: InsightDraft, error: Exception, status: int) -> None:
+    client = build_client(FakeVideoService([], raises=error))
+    body = {"reader": reader, "model_returned": "qwen-real", "insight_draft": insight_draft.model_dump()}
+    assert client.put("/api/videos/video1/extraction", json=body).status_code == status
+
+
+def test_failure_for_an_unknown_video() -> None:
+    client = build_client(FakeVideoService([], raises=VideoNotFoundError()))
+    assert client.post("/api/videos/video9/failures", json={"reader": reader, "error": "x"}).status_code == 404
 
 
 def test_channels_are_added_and_removed() -> None:
