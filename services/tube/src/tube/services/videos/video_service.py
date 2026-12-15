@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from tube.enums import Period
+from tube.enums import CompanyOrder, Period
 from tube.repositories.extractions import CompanyRecord, ExtractionRepository, MentionRecord
 from tube.repositories.videos import VideoRecord, VideoRepository
 from tube.schemas import InsightDraft
@@ -48,14 +48,24 @@ class VideoService:
             company_key.upper()
         ) or await self._extraction_repository.list_mentions(company_key.casefold())
 
-    async def list_companies(self, period: Period = Period.ALL) -> list[CompanyRecord]:
+    async def list_companies(
+        self, period: Period = Period.ALL, company_order: CompanyOrder = CompanyOrder.VIDEOS, find: str = ""
+    ) -> list[CompanyRecord]:
         """List every company mentioned in a current result.
 
         :param period: counts only videos published within it, up to now.
-        :returns: companies, the most mentioned first.
+        :param company_order: how to sort them.
+        :param find: words that must all be in the name or ticker, in any case; empty keeps every company.
+        :returns: the companies.
         """
         published_after = None if period.length is None else datetime.now(UTC) - period.length
-        return await self._extraction_repository.list_companies(published_after)
+        words = find.casefold().split()
+        company_records = [
+            company_record
+            for company_record in await self._extraction_repository.list_companies(published_after)
+            if all(word in _findable(company_record) for word in words)
+        ]
+        return sorted(company_records, key=_SORT_KEYS[company_order], reverse=company_order != CompanyOrder.NAME)
 
     async def list_waiting(self, fingerprint: str) -> list[VideoTranscript]:
         """List videos waiting to be read, with their transcripts as text.
@@ -143,3 +153,16 @@ class VideoService:
                 )
             )
         return video_insights
+
+
+def _findable(company_record: CompanyRecord) -> str:
+    return f"{company_record.name} {company_record.ticker or ''} {company_record.key}".casefold()
+
+
+# each sorts by its own value, then by the next ones, so ties keep a sensible order
+_SORT_KEYS = {
+    CompanyOrder.VIDEOS: lambda company: (company.videos, company.creators, company.last_mentioned_at),
+    CompanyOrder.BALANCE: lambda company: (company.balance, company.creators, company.videos),
+    CompanyOrder.LATEST: lambda company: (company.last_mentioned_at, company.videos),
+    CompanyOrder.NAME: lambda company: company.name.casefold(),
+}

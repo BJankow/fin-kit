@@ -1,26 +1,41 @@
 {% extends "base.html" %}
 {% block title %}Companies{% endblock %}
 {% block content %}
-{% set period_labels = {"month": "1 month", "quarter": "3 months", "year": "1 year", "all": "All"} %}
+{% set period_labels = {"month": "month", "quarter": "3 months", "year": "year", "all": "all time"} %}
+{% set order_labels = {"videos": "most videos", "balance": "best opinion", "latest": "latest", "name": "name"} %}
+{% set order_help = {
+  "videos": "the companies talked about in the most videos",
+  "balance": "bullish videos minus bearish ones; on a tie, more channels",
+  "latest": "the most recently mentioned",
+  "name": "A to Z",
+} %}
+{% macro here(new_period=period, new_order=order) -%}
+?period={{ new_period }}&amp;order={{ new_order }}{% if find %}&amp;find={{ find | urlencode }}{% endif %}
+{%- endmacro %}
 <article>
-  <input id="find" type="search" placeholder="Find a company by name or ticker" aria-label="Find a company by name or ticker" autocomplete="off">
-  <div class="period">Videos from
-    {% for each_period in periods %}<a href="?period={{ each_period }}" {% if each_period == period %}aria-current="true"{% endif %}>{{ period_labels[each_period] }}</a>{% endfor %}
-  </div>
+  <input id="find" type="search" value="{{ find }}" placeholder="Find a company by name or ticker" aria-label="Find a company by name or ticker" autocomplete="off">
+  <details class="view">
+    <summary>Counting videos from {% if period == "all" %}all time{% else %}the last {{ period_labels[period] }}{% endif %}, sorted by {{ order_labels[order] }} <span class="change"></span></summary>
+    <div class="choices">Count videos from
+      {% for each_period in periods %}<a class="keeps-find" href="{{ here(new_period=each_period) }}" {% if each_period == period %}aria-current="true"{% endif %}>{% if each_period != "all" %}the last {% endif %}{{ period_labels[each_period] }}</a>{% endfor %}
+    </div>
+    <p class="dim">Older videos are left out of every number below: an opinion from a year ago may not be held now.</p>
+    <div class="choices">Sort by
+      {% for each_order in orders %}<a class="keeps-find" href="{{ here(new_order=each_order) }}" title="{{ order_help[each_order] }}" {% if each_order == order %}aria-current="true"{% endif %}>{{ order_labels[each_order] }}</a>{% endfor %}
+    </div>
+    <p class="dim">{{ order_labels[order] | capitalize }}: {{ order_help[order] }}.</p>
+  </details>
   {% if companies %}
   <p class="dim" id="nothing-found" hidden>No company matches.</p>
   <div class="table"><table>
     <thead><tr>
-      <th data-sort="name"><button class="sort">Company</button></th>
-      <th data-sort="videos" aria-sort="descending"><button class="sort">Videos</button></th>
-      <th data-sort="balance"><button class="sort" title="Bullish videos minus bearish ones; ties go to more channels">Opinions</button></th>
-      <th data-sort="last"><button class="sort">Last mentioned</button></th>
+      {% for each_order, heading in [("name", "Company"), ("videos", "Videos"), ("balance", "Opinions"), ("latest", "Last mentioned")] %}
+      <th {% if each_order == order %}aria-sort="{{ 'ascending' if order == 'name' else 'descending' }}"{% endif %}><a class="sort keeps-find" href="{{ here(new_order=each_order) }}" title="Sort by {{ order_labels[each_order] }}: {{ order_help[each_order] }}">{{ heading }}</a></th>
+      {% endfor %}
     </tr></thead>
     <tbody>
     {% for company in companies %}
-    <tr data-find="{{ company.name | lower }} {{ (company.ticker or '') | lower }} {{ company.key | lower }}"
-        data-name="{{ company.name | lower }}" data-videos="{{ company.videos }}" data-creators="{{ company.creators }}"
-        data-balance="{{ company.balance }}" data-last="{{ company.last_mentioned_at.isoformat() }}">
+    <tr data-find="{{ company.name | lower }} {{ (company.ticker or '') | lower }} {{ company.key | lower }}">
       <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.name }}</a><div class="dim">{{ company.ticker or "" }}</div></td>
       <td>{{ company.videos }}</td>
       <td>{% for stance in ["bullish", "neutral", "bearish", "unclear"] if company.stances.get(stance) %}{% set stance_count = company.stances[stance] %}<span class="tag {{ stance }}">{{ stance_count.videos }} {{ stance }} <span class="dim">&middot; {{ stance_count.creators }} channel{{ "s" if stance_count.creators != 1 }}</span></span> {% endfor %}</td>
@@ -29,14 +44,14 @@
     {% endfor %}
     </tbody>
   </table></div>
+  {% elif find %}<p class="dim">No company matches "{{ find }}".</p>
   {% elif period == "all" %}<p class="dim">No company mentioned yet.</p>
   {% else %}<p class="dim">No company mentioned in videos from the last {{ period_labels[period] }}.</p>{% endif %}
 </article>
 <script>
+  // typing filters at once; the links then carry the words, so a new period or sort keeps them
   const find = document.getElementById("find");
-  const tbody = document.querySelector("tbody");
-  const rows = [...document.querySelectorAll("tr[data-find]")];
-
+  const rows = document.querySelectorAll("tr[data-find]");
   find.addEventListener("input", () => {
     const words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
     let shown = 0;
@@ -46,27 +61,12 @@
     }
     const nothingFound = document.getElementById("nothing-found");
     if (nothingFound) nothingFound.hidden = shown > 0;
+    for (const link of document.querySelectorAll("a.keeps-find")) {
+      const url = new URL(link.href);
+      if (find.value.trim()) url.searchParams.set("find", find.value.trim());
+      else url.searchParams.delete("find");
+      link.href = url;
+    }
   });
-
-  // each column sorts by its own value, then by the next one, so ties keep a sensible order
-  const compare = {
-    name: (a, b) => a.dataset.name.localeCompare(b.dataset.name),
-    videos: (a, b) => a.dataset.videos - b.dataset.videos || a.dataset.creators - b.dataset.creators,
-    balance: (a, b) => a.dataset.balance - b.dataset.balance || a.dataset.creators - b.dataset.creators || a.dataset.videos - b.dataset.videos,
-    last: (a, b) => a.dataset.last.localeCompare(b.dataset.last),
-  };
-  for (const th of document.querySelectorAll("th[data-sort]")) {
-    th.querySelector("button").addEventListener("click", () => {
-      // a name reads A to Z first; numbers and dates the biggest or newest first
-      const first = th.dataset.sort === "name" ? "ascending" : "descending";
-      const current = th.getAttribute("aria-sort");
-      const direction = current ? (current === "ascending" ? "descending" : "ascending") : first;
-      for (const other of document.querySelectorAll("th[data-sort]")) other.removeAttribute("aria-sort");
-      th.setAttribute("aria-sort", direction);
-      const sign = direction === "ascending" ? 1 : -1;
-      rows.sort((a, b) => sign * compare[th.dataset.sort](a, b));
-      tbody.append(...rows);
-    });
-  }
 </script>
 {% endblock %}

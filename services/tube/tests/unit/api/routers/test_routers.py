@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from tube.api.routers import channels, checks, companies, pages, videos
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
-from tube.enums import ExtractionStatus, Period, Stance
+from tube.enums import CompanyOrder, ExtractionStatus, Period, Stance
 from tube.repositories.creators import CreatorRecord, CreatorSummary
 from tube.repositories.extractions import CompanyRecord, ExtractionRecord, MentionRecord, Producer, StanceCount
 from tube.repositories.videos import VideoRecord
@@ -32,8 +32,10 @@ class FakeVideoService:
     async def list_recent(self, limit: int, creator_id: str | None = None) -> list[VideoInsight]:
         return [video for video in self.video_insights if creator_id is None or video.creator_id == creator_id][:limit]
 
-    async def list_companies(self, period: Period = Period.ALL) -> list[CompanyRecord]:
-        self.period = period
+    async def list_companies(
+        self, period: Period = Period.ALL, company_order: CompanyOrder = CompanyOrder.VIDEOS, find: str = ""
+    ) -> list[CompanyRecord]:
+        self.period, self.company_order, self.find = period, company_order, find
         return [
             CompanyRecord(
                 key="SNT.WA",
@@ -313,15 +315,18 @@ def test_companies_page_lists_them_with_the_tab_marked() -> None:
     assert 'href="/docs" target="_blank"' in page
     assert 'data-find="synektik &lt;b&gt; snt.wa snt.wa"' in page
     assert 'id="find" type="search"' in page
-    assert 'data-balance="2"' in page
 
 
-def test_companies_page_counts_three_months_unless_told_otherwise() -> None:
+def test_companies_page_states_its_defaults_and_keeps_the_other_choices_in_links() -> None:
     fake_video_service = FakeVideoService([])
     client = build_client(fake_video_service)
     page = client.get("/companies").text
-    assert fake_video_service.period == Period.QUARTER
-    assert '<a href="?period=quarter" aria-current="true">3 months</a>' in page
-    client.get("/companies", params={"period": "all"})
-    assert fake_video_service.period == Period.ALL
+    assert (fake_video_service.period, fake_video_service.company_order) == (Period.QUARTER, CompanyOrder.VIDEOS)
+    assert "Counting videos from the last 3 months, sorted by most videos" in page
+    assert '<details class="view">' in page
+    page = client.get("/companies", params={"period": "all", "order": "balance", "find": "syn ek"}).text
+    assert (fake_video_service.period, fake_video_service.company_order) == (Period.ALL, CompanyOrder.BALANCE)
+    assert fake_video_service.find == "syn ek"
+    assert "Counting videos from all time, sorted by best opinion" in page
+    assert 'href="?period=month&amp;order=balance&amp;find=syn%20ek"' in page
     assert client.get("/companies", params={"period": "decade"}).status_code == 422

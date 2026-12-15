@@ -4,7 +4,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from tube.enums import Period
+from tube.enums import CompanyOrder, Period
 from tube.services.channels import ChannelService
 from tube.services.videos import VideoService
 
@@ -30,16 +30,29 @@ def build_router(video_service: VideoService, channel_service: ChannelService) -
         return templates.TemplateResponse(request, "insights.html", {"videos": videos})
 
     @router.get("/companies")
-    async def show_companies(request: Request, period: Period = Period.QUARTER) -> HTMLResponse:
-        """Show every company mentioned within a period, the most mentioned first.
+    async def show_companies(
+        request: Request, period: Period = Period.QUARTER, order: CompanyOrder = CompanyOrder.VIDEOS, find: str = ""
+    ) -> HTMLResponse:
+        """Show every company mentioned within a period.
 
         :param request: the request.
         :param period: counts only videos published within it.
+        :param order: how to sort them.
+        :param find: words that must all be in the name or ticker.
         :returns: the page.
         """
-        companies = await video_service.list_companies(period)
+        companies = await video_service.list_companies(period, order, find)
         return templates.TemplateResponse(
-            request, "companies.html", {"companies": companies, "period": period, "periods": list(Period)}
+            request,
+            "companies.html",
+            {
+                "companies": companies,
+                "period": period,
+                "periods": list(Period),
+                "order": order,
+                "orders": list(CompanyOrder),
+                "find": find,
+            },
         )
 
     @router.get("/companies/{company_key}")
