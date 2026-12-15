@@ -1,0 +1,6 @@
+summary: 'Where the models run: one connection per model server, used by agents and jobs'
+display_name: models
+extra_perms:
+  u/admin: true
+owners:
+  - u/admin

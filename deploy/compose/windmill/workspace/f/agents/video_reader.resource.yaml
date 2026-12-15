@@ -167,7 +167,7 @@ value:
     kind: customai
     model: qwen/qwen3.8-27b
     reasoning_effort: none
-    resource: $res:f/agents/local_llm
+    resource: $res:f/models/local_llm
   system_prompt: |
     You read the transcript of one investing video and write down what its creator says, so
     that an investor does not have to watch it.

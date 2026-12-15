@@ -23,7 +23,7 @@ cat deploy/compose/windmill/data/secrets/admin_password
 
 | Name | What it is |
 |---|---|
-| `f/agents/local_llm` | provider: LM Studio on this machine |
+| `f/models/local_llm` | provider: LM Studio on this machine |
 | `f/agents/weekly_summary` | agent: sums up what creators said |
 | `f/agents/video_reader` | agent: reads one video's transcript and answers in the JSON fields Tube checks. Its schema and prompt were copied from Tube's `InsightDraft` and `instructions.md` |
 | `f/jobs/read_videos` | job: hands the agent the videos waiting in [Tube](../../../services/tube/README.md), one at a time, and saves each answer there. Tube drops quotes it cannot find in the transcript. Skipped (not failed) while the model server is down or nothing waits. Not scheduled yet; to try it on one video, give its `video_id` |

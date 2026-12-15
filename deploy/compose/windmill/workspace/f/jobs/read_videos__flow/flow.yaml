@@ -10,7 +10,7 @@ value:
         input_transforms:
           server:
             type: static
-            value: '$res:f/agents/local_llm'
+            value: '$res:f/models/local_llm'
       stop_after_if:
         expr: result === false
         skip_if_stopped: true

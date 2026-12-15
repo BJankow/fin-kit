@@ -5,7 +5,7 @@ value:
     kind: customai
     model: qwen/qwen3.8-27b
     reasoning_effort: none
-    resource: $res:f/agents/local_llm
+    resource: $res:f/models/local_llm
   system_prompt: >-
     You sum up what investing creators said in their recent videos, for one
     private investor who has not watched them. You get notes on each video: its
