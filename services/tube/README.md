@@ -110,7 +110,8 @@ They are described in [models/](src/tube/db/models/) and created by
 ## API
 
 - `GET /`: the Newest tab shown in Glance, a list in the style of Glance's own: per video the
-  title, the companies coloured by opinion and one dim line. Resting on the title or a company
+  title, the companies coloured by opinion (the creator's strongest words first, then the most
+  quoted) and one dim line. Resting on the title or a company
   shows more, "more" opens the full table, and the icon at the right shows how the result was made
   (red when outdated or built from uncommitted code)
 - `GET /companies`: the Companies tab, every company mentioned, the most mentioned first

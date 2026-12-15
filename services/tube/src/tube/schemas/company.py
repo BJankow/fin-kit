@@ -29,3 +29,15 @@ class Company(BaseModel):
         :returns: the ticker, or the lower-case name when there is none.
         """
         return self.ticker.upper() if self.ticker else self.name.casefold()
+
+    @property
+    def prominence(self) -> tuple[int, int]:
+        """How much the video is about this company, for listing the main ones first.
+
+        :returns: how strongly the creator speaks, then how many quotes back it; higher is more.
+        """
+        return _CONVICTION_RANK[self.conviction], len(self.quotes)
+
+
+# unclear above passing: "passing" says it was only mentioned, "unclear" does not say that
+_CONVICTION_RANK = {Conviction.STRONG: 3, Conviction.MODERATE: 2, Conviction.UNCLEAR: 1, Conviction.PASSING: 0}

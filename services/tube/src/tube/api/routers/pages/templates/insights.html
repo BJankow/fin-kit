@@ -6,14 +6,15 @@
 {% for video in videos %}
 {% set extraction = video.extraction %}
 {% set insight = extraction.insight if extraction else none %}
+{% set companies = insight.companies | sort(attribute="prominence", reverse=true) if insight else [] %}
 <div class="item">
   <div class="peek">
     <a class="title" href="https://www.youtube.com/watch?v={{ video.id }}" target="_blank" rel="noopener">{{ video.title }}</a>
     {% if insight %}<div class="pop">{{ insight.summary }}</div>{% endif %}
   </div>
-  {% if insight and insight.companies %}
+  {% if companies %}
   <div class="companies">
-    {% for company in insight.companies[:4] %}
+    {% for company in companies[:4] %}
     <span class="peek co {{ company.stance }}" tabindex="0">{{ company.name }}
       <span class="pop">
         <span class="name">{{ company.name }}</span> <span class="dim">{{ company.ticker or "" }}</span>
@@ -23,9 +24,9 @@
       </span>
     </span>
     {% endfor %}
-    {% if insight.companies | length > 4 %}
-    <span class="peek co" tabindex="0">+{{ insight.companies | length - 4 }}
-      <span class="pop">{% for company in insight.companies[4:] %}<span><span class="{{ company.stance }}">{{ company.name }}</span> <span class="dim">{{ company.stance }}</span></span>{% endfor %}</span>
+    {% if companies | length > 4 %}
+    <span class="peek co" tabindex="0">+{{ companies | length - 4 }}
+      <span class="pop">{% for company in companies[4:] %}<span><span class="{{ company.stance }}">{{ company.name }}</span> <span class="dim">{{ company.stance }}</span></span>{% endfor %}</span>
     </span>
     {% endif %}
   </div>
@@ -50,11 +51,11 @@
     <div class="more">
       <p class="dim">Worth watching {{ insight.watch_score }}/10: {{ insight.watch_score_reason }}</p>
       <p>{{ insight.summary }}</p>
-      {% if insight.companies %}
+      {% if companies %}
       <div class="table"><table>
         <thead><tr><th>Company</th><th>Opinion</th><th>Summary</th><th>Risks named</th></tr></thead>
         <tbody>
-        {% for company in insight.companies %}
+        {% for company in companies %}
         <tr>
           <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.name }}</a><div class="dim">{{ company.ticker or "" }}</div></td>
           <td>{{ macros.opinion(company) }}</td>
