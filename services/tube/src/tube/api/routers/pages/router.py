@@ -31,7 +31,7 @@ def build_router(video_service: VideoService, channel_service: ChannelService) -
 
     @router.get("/companies")
     async def show_companies(
-        request: Request, period: Period = Period.QUARTER, order: CompanyOrder = CompanyOrder.VIDEOS, find: str = ""
+        request: Request, period: Period = Period.QUARTER, order: CompanyOrder = CompanyOrder.BALANCE, find: str = ""
     ) -> HTMLResponse:
         """Show every company mentioned within a period.
 
