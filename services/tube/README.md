@@ -81,8 +81,8 @@ They are described in [models/](src/tube/db/models/) and created by
 
 - `GET /`: the Newest tab shown in Glance, a list in the style of Glance's own: per video the
   YouTube thumbnail with the watch score in its corner (gold from 7, dim up to 4), the title, the
-  companies with an arrow for the creator's opinion (the strongest words first, then the most
-  quoted) and one dim line. Resting on the title or a company
+  companies with an arrow for the creator's opinion (bullish or bearish first, neutral after; then
+  the strongest words, then the most quoted) and one dim line. Resting on the title or a company
   shows more, "more" opens the full table, and the icon at the right shows how the result was made
   (a red dot when outdated or built from uncommitted code)
 - `GET /companies`: the Companies tab, every company mentioned, the most mentioned first

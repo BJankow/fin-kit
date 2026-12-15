@@ -2,7 +2,7 @@ from tube.enums import Action, Answer, Conviction, HoldingPeriod, Stance
 from tube.schemas import Company, Quote
 
 
-def _build_company(name: str, conviction: Conviction, quote_count: int) -> Company:
+def _build_company(name: str, conviction: Conviction, quote_count: int, stance: Stance = Stance.BULLISH) -> Company:
     return Company(
         name=name,
         ticker=None,
@@ -15,8 +15,12 @@ def _build_company(name: str, conviction: Conviction, quote_count: int) -> Compa
         holding_period=HoldingPeriod.NOT_STATED,
         summary="",
         conviction=conviction,
-        stance=Stance.NEUTRAL,
+        stance=stance,
     )
+
+
+def _order(companies: list[Company]) -> list[str]:
+    return [company.name for company in sorted(companies, key=lambda company: company.prominence, reverse=True)]
 
 
 def test_strong_words_come_first_then_more_quotes() -> None:
@@ -28,12 +32,21 @@ def test_strong_words_come_first_then_more_quotes() -> None:
         _build_company("unclear", Conviction.UNCLEAR, 1),
     ]
 
-    ordered = sorted(companies, key=lambda company: company.prominence, reverse=True)
-
-    assert [company.name for company in ordered] == [
+    assert _order(companies) == [
         "strong, one quote",
         "moderate, three quotes",
         "moderate, one quote",
         "unclear",
         "passing, many quotes",
     ]
+
+
+def test_an_opinion_comes_before_no_opinion_however_strongly_worded() -> None:
+    companies = [
+        _build_company("neutral, strong", Conviction.STRONG, 3, Stance.NEUTRAL),
+        _build_company("unclear stance", Conviction.STRONG, 3, Stance.UNCLEAR),
+        _build_company("bearish, passing", Conviction.PASSING, 1, Stance.BEARISH),
+        _build_company("bullish, strong", Conviction.STRONG, 1, Stance.BULLISH),
+    ]
+
+    assert _order(companies)[:2] == ["bullish, strong", "bearish, passing"]
