@@ -91,8 +91,7 @@ They are described in [models/](src/tube/db/models/) and created by
   videos, with how many videos, the newest and their average watch score; a name opens its page
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the
   channel's name in a video's dim line opens it too
-- `GET /settings`: the Settings tab, to add and remove channels, and a link to Glance's Status
-  page, which stays in Glance so it answers when Tube does not
+- `GET /settings`: the Settings tab, to add and remove channels
 - `GET /api/channels`, `POST /api/channels`, `DELETE /api/channels/{channel_id}`: the same,
   as JSON
 - `GET /api/videos`: the newest videos with their results
