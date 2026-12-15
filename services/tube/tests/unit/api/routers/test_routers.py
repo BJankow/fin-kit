@@ -317,16 +317,16 @@ def test_companies_page_lists_them_with_the_tab_marked() -> None:
     assert 'id="find" type="search"' in page
 
 
-def test_companies_page_states_its_defaults_and_keeps_the_other_choices_in_links() -> None:
+def test_companies_page_marks_its_defaults_and_keeps_the_other_choices_in_links() -> None:
     fake_video_service = FakeVideoService([])
     client = build_client(fake_video_service)
     page = client.get("/companies").text
     assert (fake_video_service.period, fake_video_service.company_order) == (Period.QUARTER, CompanyOrder.VIDEOS)
-    assert "Counting videos from the last 3 months, sorted by most videos" in page
-    assert '<details class="view">' in page
+    assert 'aria-current="true">3 months</a>' in page
+    assert '<th aria-sort="descending"><a class="sort down keeps-find" href="?period=quarter&amp;order=videos"' in page
     page = client.get("/companies", params={"period": "all", "order": "balance", "find": "syn ek"}).text
     assert (fake_video_service.period, fake_video_service.company_order) == (Period.ALL, CompanyOrder.BALANCE)
     assert fake_video_service.find == "syn ek"
-    assert "Counting videos from all time, sorted by best opinion" in page
+    assert '<th aria-sort="descending"><a class="sort down keeps-find" href="?period=all&amp;order=balance' in page
     assert 'href="?period=month&amp;order=balance&amp;find=syn%20ek"' in page
     assert client.get("/companies", params={"period": "decade"}).status_code == 422

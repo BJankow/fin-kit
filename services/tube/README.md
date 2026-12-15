@@ -88,11 +88,10 @@ They are described in [models/](src/tube/db/models/) and created by
 - `GET /companies`: the Companies tab, every company mentioned, the most mentioned first; each
   opinion says how many videos take it and from how many channels, since five bullish videos
   from one creator are one voice. A field above the list finds a company by name or ticker.
-  Under the field, one line states what is counted and how it is sorted, and opens the choices:
-  videos from the last month, 3 months (the default: an old opinion is not a current one), year
-  or all time (`?period=`), sorted by most videos (the default), best opinion (bullish videos
-  minus bearish ones), latest or name (`?order=`). A column's name sorts by it too, and the
-  links keep the search words (`?find=`)
+  Under the field, a row picks which videos count: from the last month, 3 months (the default:
+  an old opinion is not a current one), year or all time (`?period=`). A column's name sorts by
+  it, its triangle gold while in use (`?order=`): most videos (the default), best opinion
+  (bullish videos minus bearish ones), latest or name. The links keep the search words (`?find=`)
 - `GET /companies/{company_key}`: everything said about one company, as a page
 - `GET /channels`: the Channels tab, to browse: every followed channel, and removed ones that left
   videos, with how many videos, the newest and their average watch score; a name opens its page

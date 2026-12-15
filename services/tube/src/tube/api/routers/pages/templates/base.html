@@ -30,14 +30,13 @@
   input, button { font: inherit; color: var(--bright); background: var(--bg); border: 1px solid var(--line); border-radius: 3px; padding: 6px 10px; }
   input { flex: 1; min-width: 0; }
   input[type="search"] { display: block; width: 100%; box-sizing: border-box; margin-bottom: 8px; }
-  .view { color: var(--dim); font-size: 12px; margin-bottom: 4px; } .view > summary { cursor: pointer; list-style: none; }
-  .view > summary::-webkit-details-marker { display: none; } .view > summary:hover .change { color: var(--main); }
-  .change { color: var(--text); margin-left: 6px; } .change::after { content: "change \25BE"; } .view[open] .change::after { content: "hide \25B4"; }
-  .view p { margin: 4px 0 10px; }
-  .choices { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; }
-  .choices a { text-decoration: none; } .choices a[aria-current] { color: var(--main); }
-  .sort { text-decoration: none; } .sort:hover, .sort:focus-visible { color: var(--main); }
-  th[aria-sort="descending"] .sort::after { content: " \25BE"; } th[aria-sort="ascending"] .sort::after { content: " \25B4"; }
+  .period { display: flex; gap: 14px; color: var(--dim); font-size: 12px; margin-bottom: 4px; }
+  .period a { text-decoration: none; } .period a[aria-current] { color: var(--main); }
+  /* every sortable column shows its triangle, faint until it is the one in use */
+  .sort { text-decoration: none; white-space: nowrap; } .sort:hover, .sort:focus-visible { color: var(--main); }
+  .sort::after { display: inline-block; margin-left: 4px; font-size: 10px; opacity: .35; }
+  .sort.down::after { content: "\25BC"; } .sort.up::after { content: "\25B2"; }
+  th[aria-sort] .sort { color: var(--bright); } th[aria-sort] .sort::after { color: var(--main); opacity: 1; }
   button { cursor: pointer; } button:hover, input:focus { border-color: var(--main); outline: none; } button:disabled { color: var(--dim); cursor: wait; }
   blockquote { margin: 4px 0; }
   nav { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }

@@ -1,8 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Companies{% endblock %}
 {% block content %}
-{% set period_labels = {"month": "month", "quarter": "3 months", "year": "year", "all": "all time"} %}
-{% set order_labels = {"videos": "most videos", "balance": "best opinion", "latest": "latest", "name": "name"} %}
+{% set period_labels = {"month": "1 month", "quarter": "3 months", "year": "1 year", "all": "All"} %}
 {% set order_help = {
   "videos": "the companies talked about in the most videos",
   "balance": "bullish videos minus bearish ones; on a tie, more channels",
@@ -14,23 +13,15 @@
 {%- endmacro %}
 <article>
   <input id="find" type="search" value="{{ find }}" placeholder="Find a company by name or ticker" aria-label="Find a company by name or ticker" autocomplete="off">
-  <details class="view">
-    <summary>Counting videos from {% if period == "all" %}all time{% else %}the last {{ period_labels[period] }}{% endif %}, sorted by {{ order_labels[order] }} <span class="change"></span></summary>
-    <div class="choices">Count videos from
-      {% for each_period in periods %}<a class="keeps-find" href="{{ here(new_period=each_period) }}" {% if each_period == period %}aria-current="true"{% endif %}>{% if each_period != "all" %}the last {% endif %}{{ period_labels[each_period] }}</a>{% endfor %}
-    </div>
-    <p class="dim">Older videos are left out of every number below: an opinion from a year ago may not be held now.</p>
-    <div class="choices">Sort by
-      {% for each_order in orders %}<a class="keeps-find" href="{{ here(new_order=each_order) }}" title="{{ order_help[each_order] }}" {% if each_order == order %}aria-current="true"{% endif %}>{{ order_labels[each_order] }}</a>{% endfor %}
-    </div>
-    <p class="dim">{{ order_labels[order] | capitalize }}: {{ order_help[order] }}.</p>
-  </details>
+  <div class="period">Videos from
+    {% for each_period in periods %}<a class="keeps-find" href="{{ here(new_period=each_period) }}" {% if each_period == period %}aria-current="true"{% endif %}>{{ period_labels[each_period] }}</a>{% endfor %}
+  </div>
   {% if companies %}
   <p class="dim" id="nothing-found" hidden>No company matches.</p>
   <div class="table"><table>
     <thead><tr>
       {% for each_order, heading in [("name", "Company"), ("videos", "Videos"), ("balance", "Opinions"), ("latest", "Last mentioned")] %}
-      <th {% if each_order == order %}aria-sort="{{ 'ascending' if order == 'name' else 'descending' }}"{% endif %}><a class="sort keeps-find" href="{{ here(new_order=each_order) }}" title="Sort by {{ order_labels[each_order] }}: {{ order_help[each_order] }}">{{ heading }}</a></th>
+      <th {% if each_order == order %}aria-sort="{{ 'ascending' if order == 'name' else 'descending' }}"{% endif %}><a class="sort {{ 'up' if each_order == 'name' else 'down' }} keeps-find" href="{{ here(new_order=each_order) }}" title="Sort: {{ order_help[each_order] }}">{{ heading }}</a></th>
       {% endfor %}
     </tr></thead>
     <tbody>
