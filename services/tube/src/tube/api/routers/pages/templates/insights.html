@@ -6,8 +6,11 @@
 {% set insight = extraction.insight if extraction else none %}
 <article class="card">
   <div class="head">
-    <h2><a href="https://www.youtube.com/watch?v={{ video.id }}" target="_blank" rel="noopener">{{ video.title }}</a></h2>
+    <h2><a href="https://www.youtube.com/watch?v={{ video.id }}" target="_blank" rel="noopener" title="{{ video.title }}">{{ video.title }}</a></h2>
     {% if insight %}
+    <div class="chip score" tabindex="0" aria-label="Worth watching">{{ insight.watch_score }}/10
+      <div class="pop"><span class="name">Worth watching {{ insight.watch_score }}/10</span><span>{{ insight.watch_score_reason }}</span></div>
+    </div>
     {% set warned = video.is_outdated or extraction.producer.has_uncommitted_changes %}
     <div class="chip model{% if warned %} warn{% endif %}" tabindex="0" aria-label="How this was read">
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v5M8 4.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -23,15 +26,12 @@
     {% endif %}
   </div>
   <div class="row">
-    <div class="dim">
-      {{ video.published_at.strftime("%d %b %Y") }}<br>{{ video.creator_name }}
-      {% if insight %}<br>worth watching {{ insight.watch_score }}/10{% endif %}
-    </div>
+    <div class="dim meta" title="{{ video.creator_name }}">{{ video.published_at.strftime("%d %b") }} · {{ video.creator_name }}</div>
     {% if insight %}
     <p class="clip" tabindex="0">{{ insight.summary }}</p>
     <div class="chips">
-      {% for company in insight.companies %}
-      <div class="chip {{ company.stance }}" tabindex="0">{{ company.name }}
+      {% for company in insight.companies[:3] %}
+      <div class="chip {{ company.stance }}" tabindex="0"><span class="chip-name">{{ company.name }}</span>
         <div class="pop">
           <span class="name">{{ company.name }}</span> <span class="dim">{{ company.ticker or "" }}</span>
           {{ macros.opinion(company) }}
@@ -40,6 +40,11 @@
         </div>
       </div>
       {% else %}<span class="dim">no companies</span>{% endfor %}
+      {% if insight.companies | length > 3 %}
+      <div class="chip" tabindex="0">+{{ insight.companies | length - 3 }}
+        <div class="pop">{% for company in insight.companies[3:] %}<span><span class="{{ company.stance }}">{{ company.name }}</span> <span class="dim">{{ company.stance }}</span></span>{% endfor %}</div>
+      </div>
+      {% endif %}
     </div>
     {% elif extraction %}<p class="warn">Reading failed: {{ extraction.error }}</p>
     {% elif video.has_transcript %}<p class="dim">Waiting to be read.</p>
