@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from tube.api.routers import channels, checks, companies, pages, videos
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
 from tube.enums import CompanyOrder, ExtractionStatus, Period, Stance
+from tube.repositories.company_profiles import CompanyProfile, CompanyProfileRecord, CompanyToProfile
 from tube.repositories.creators import CreatorRecord, CreatorSummary
 from tube.repositories.extractions import CompanyRecord, ExtractionRecord, MentionRecord, Producer, StanceCount
 from tube.repositories.videos import VideoRecord
@@ -20,34 +21,48 @@ from tube.services.channels import (
     CheckReport,
     CheckRunningError,
 )
+from tube.services.company_profiles import CompanyProfileService
 from tube.services.extractions import CheckedInsight, InsightChecker, Reader
-from tube.services.videos import TranscriptMissingError, VideoInsight, VideoNotFoundError, VideoService, VideoTranscript
+from tube.services.videos import (
+    CompanyList,
+    TranscriptMissingError,
+    VideoInsight,
+    VideoNotFoundError,
+    VideoService,
+    VideoTranscript,
+)
 
 
 class FakeVideoService:
-    def __init__(self, video_insights: list[VideoInsight], raises: Exception | None = None) -> None:
+    def __init__(
+        self,
+        video_insights: list[VideoInsight],
+        raises: Exception | None = None,
+        company_profile: CompanyProfileRecord | None = None,
+    ) -> None:
         self.video_insights = video_insights
         self.raises = raises
+        self.company_profile = company_profile
 
     async def list_recent(self, limit: int, creator_id: str | None = None) -> list[VideoInsight]:
         return [video for video in self.video_insights if creator_id is None or video.creator_id == creator_id][:limit]
 
     async def list_companies(
         self, period: Period = Period.ALL, company_order: CompanyOrder = CompanyOrder.VIDEOS, find: str = ""
-    ) -> list[CompanyRecord]:
+    ) -> CompanyList:
         self.period, self.company_order, self.find = period, company_order, find
-        return [
-            CompanyRecord(
-                key="SNT.WA",
-                name="Synektik <b>",
-                ticker="SNT.WA",
-                summary="Bought more <i>.",
-                videos=2,
-                creators=1,
-                last_mentioned_at=datetime(2026, 11, 28, tzinfo=UTC),
-                stances={Stance.BULLISH: StanceCount(videos=2, creators=1)},
-            )
-        ]
+        company_record = CompanyRecord(
+            key="SNT.WA",
+            name="Synektik <b>",
+            ticker="SYN",
+            summary="Bought more <i>.",
+            videos=2,
+            creators=1,
+            last_mentioned_at=datetime(2026, 11, 28, tzinfo=UTC),
+            stances={Stance.BULLISH: StanceCount(videos=2, creators=1)},
+            profile=self.company_profile,
+        )
+        return CompanyList(companies=[company_record], unconfirmed=3)
 
     async def list_waiting(self, fingerprint: str) -> list[VideoTranscript]:
         return [
@@ -86,6 +101,17 @@ class FakeVideoService:
             for company in video.extraction.insight.companies
             if company.key == company_key
         ]
+
+
+class FakeCompanyProfileService:
+    def __init__(self) -> None:
+        self.saved: dict[str, CompanyProfile] = {}
+
+    async def list_waiting(self, limit: int) -> list[CompanyToProfile]:
+        return [CompanyToProfile(key="SYN", name="Synektik", ticker="SYN", summary="Bought more.")][:limit]
+
+    async def save(self, company_key: str, company_profile: CompanyProfile) -> None:
+        self.saved[company_key] = company_profile
 
 
 class FakeChannelService:
@@ -153,14 +179,17 @@ def video_insight(
 
 
 def build_client(
-    fake_video_service: FakeVideoService, fake_channel_service: FakeChannelService | None = None
+    fake_video_service: FakeVideoService,
+    fake_channel_service: FakeChannelService | None = None,
+    fake_company_profile_service: FakeCompanyProfileService | None = None,
 ) -> TestClient:
     video_service = cast(VideoService, fake_video_service)
     channel_service = cast(ChannelService, fake_channel_service or FakeChannelService())
+    company_profile_service = cast(CompanyProfileService, fake_company_profile_service or FakeCompanyProfileService())
     app = FastAPI()
     app.include_router(videos.build_router(video_service), prefix="/api")
     app.include_router(channels.build_router(channel_service), prefix="/api")
-    app.include_router(companies.build_router(video_service), prefix="/api")
+    app.include_router(companies.build_router(video_service, company_profile_service), prefix="/api")
     app.include_router(pages.build_router(video_service, channel_service))
     return TestClient(app)
 
@@ -314,7 +343,7 @@ def test_companies_page_lists_them_with_the_tab_marked() -> None:
     assert '2 bullish <span class="dim">&middot; 1 channel</span>' in page
     assert '<a href="/companies" aria-current="page">Companies</a>' in page
     assert 'href="/docs" target="_blank"' in page
-    assert 'data-find="synektik &lt;b&gt; snt.wa snt.wa"' in page
+    assert 'data-find="synektik &lt;b&gt; syn synektik &lt;b&gt; syn"' in page
     assert 'id="find" type="search"' in page
     assert 'aria-label="About Opinions"' in page
     assert "Score 2: 2 bullish &minus; 0 bearish" in page
@@ -335,3 +364,49 @@ def test_companies_page_marks_its_defaults_and_keeps_the_other_choices_in_links(
     assert '<th aria-sort="descending"><a class="sort down keeps-find" href="?period=all&amp;order=balance' in page
     assert 'href="?period=month&amp;order=balance&amp;find=syn%20ek"' in page
     assert client.get("/companies", params={"period": "decade"}).status_code == 422
+
+
+synektik_profile = {
+    "status": "found",
+    "symbol": "SNT.WA",
+    "name": "Synektik Spolka Akcyjna",
+    "exchange": "WSE",
+    "sector": "Healthcare",
+    "industry": "Medical Devices",
+    "description": "Sells <b>imaging</b> equipment.",
+    "currency": "PLN",
+    "market_cap": 1_500_000_000,
+    "beta": 0.43,
+    "trailing_pe": 16.1,
+    "source": "yahoo_finance",
+}
+
+
+def test_profiles_are_listed_for_a_fetcher_and_saved() -> None:
+    fake_company_profile_service = FakeCompanyProfileService()
+    client = build_client(FakeVideoService([]), fake_company_profile_service=fake_company_profile_service)
+    assert client.get("/api/companies/profiles/waiting").json() == [
+        {"key": "SYN", "name": "Synektik", "ticker": "SYN", "summary": "Bought more."}
+    ]
+    assert client.put("/api/companies/SYN/profile", json=synektik_profile).status_code == 204
+    assert fake_company_profile_service.saved["SYN"].symbol == "SNT.WA"
+    assert client.put("/api/companies/SYN/profile", json={**synektik_profile, "status": "maybe"}).status_code == 422
+
+
+def test_a_confirmed_company_shows_the_listing_and_its_source() -> None:
+    company_profile = CompanyProfileRecord.model_validate(
+        {**synektik_profile, "company_key": "SNT.WA", "fetched_at": datetime(2026, 12, 15, tzinfo=UTC)}
+    )
+    page = build_client(FakeVideoService([], company_profile=company_profile)).get("/companies").text
+    assert ">Synektik Spolka Akcyjna</a>" in page
+    assert "Healthcare / Medical Devices" in page
+    assert "Sells &lt;b&gt;imaging&lt;/b&gt; equipment." in page
+    assert "1.5 bn PLN" in page
+    assert "Yahoo Finance</a>, fetched 15 Dec 2026" in page
+
+
+def test_the_page_says_how_many_unconfirmed_companies_are_left_out() -> None:
+    assert (
+        "3 companies left out: not confirmed by stock market data yet"
+        in build_client(FakeVideoService([])).get("/companies").text
+    )

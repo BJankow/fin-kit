@@ -28,3 +28,11 @@
 <details><summary>{{ risk.text }}</summary>{{ quote_link(video_id, risk.quote) }}</details>
 {% else %}<span class="dim">none named</span>{% endfor %}
 {% endmacro %}
+
+{# a market value in short words: 1.5 bn, 820 m #}
+{% macro money(amount) -%}
+{%- if amount >= 1e12 %}{{ "%.1f" | format(amount / 1e12) }} tn
+{%- elif amount >= 1e9 %}{{ "%.1f" | format(amount / 1e9) }} bn
+{%- elif amount >= 1e6 %}{{ "%.0f" | format(amount / 1e6) }} m
+{%- else %}{{ amount }}{% endif -%}
+{%- endmacro %}

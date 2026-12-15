@@ -5,6 +5,7 @@ from .conviction import Conviction
 from .extraction_status import ExtractionStatus
 from .holding_period import HoldingPeriod
 from .period import Period
+from .profile_status import ProfileStatus
 from .provider import Provider
 from .stance import Stance
 
@@ -16,6 +17,7 @@ __all__ = [
     "ExtractionStatus",
     "HoldingPeriod",
     "Period",
+    "ProfileStatus",
     "Provider",
     "Stance",
 ]

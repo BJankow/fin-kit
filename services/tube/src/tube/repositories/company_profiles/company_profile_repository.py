@@ -1,0 +1,85 @@
+from datetime import UTC, datetime
+
+from sqlalchemy import exists, func, select
+from sqlalchemy.dialects.postgresql import aggregate_order_by, array_agg, distinct_on, insert
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from tube.db.models import CompanyProfileRow, ExtractionRow, MentionRow, VideoRow
+from tube.enums import ProfileStatus
+
+from .schemas import CompanyProfile, CompanyProfileRecord, CompanyToProfile
+
+
+class CompanyProfileRepository:
+    """Stores what stock market data says about the companies the videos mention."""
+
+    def __init__(self, async_sessionmaker: async_sessionmaker[AsyncSession]) -> None:
+        """Create the repository.
+
+        :param async_sessionmaker: opens a session for each call.
+        """
+        self._async_sessionmaker = async_sessionmaker
+
+    async def save(self, company_key: str, company_profile: CompanyProfile) -> None:
+        """Store a company's profile, replacing the one before.
+
+        :param company_key: key of the company in mentions.
+        :param company_profile: what the stock data says.
+        """
+        values = {**company_profile.model_dump(), "fetched_at": datetime.now(UTC)}
+        async with self._async_sessionmaker.begin() as session:
+            await session.execute(
+                insert(CompanyProfileRow)
+                .values(company_key=company_key, **values)
+                .on_conflict_do_update(index_elements=[CompanyProfileRow.company_key], set_=values)
+            )
+
+    async def find_by_symbols(self, symbols: list[str]) -> dict[str, CompanyProfileRecord]:
+        """Find the newest confirmed profile of each listing.
+
+        :param symbols: tickers the stock data uses.
+        :returns: profiles by ticker; tickers with none are missing.
+        """
+        async with self._async_sessionmaker() as session:
+            company_profile_rows = await session.scalars(
+                select(CompanyProfileRow)
+                .ext(distinct_on(CompanyProfileRow.symbol))
+                .where(CompanyProfileRow.symbol.in_(symbols), CompanyProfileRow.status == ProfileStatus.FOUND)
+                .order_by(CompanyProfileRow.symbol, CompanyProfileRow.fetched_at.desc())
+            )
+            return {
+                row.symbol: CompanyProfileRecord.model_validate(row, from_attributes=True)
+                for row in company_profile_rows
+                if row.symbol
+            }
+
+    async def list_waiting(self, fetched_before: datetime, limit: int) -> list[CompanyToProfile]:
+        """List companies that current results mention, with no profile or one fetched before a moment.
+
+        :param fetched_before: a profile fetched before it is old.
+        :param limit: how many at most.
+        :returns: the companies, the most mentioned first.
+        """
+        newest_first = VideoRow.published_at.desc()
+        has_fresh_profile = exists().where(
+            CompanyProfileRow.company_key == MentionRow.company_key, CompanyProfileRow.fetched_at >= fetched_before
+        )
+        async with self._async_sessionmaker() as session:
+            rows = await session.execute(
+                select(
+                    MentionRow.company_key,
+                    array_agg(aggregate_order_by(MentionRow.name, newest_first))[1],
+                    array_agg(aggregate_order_by(MentionRow.ticker, newest_first))[1],
+                    array_agg(aggregate_order_by(MentionRow.summary, newest_first))[1],
+                )
+                .join(ExtractionRow, ExtractionRow.id == MentionRow.extraction_id)
+                .join(VideoRow, VideoRow.id == ExtractionRow.video_id)
+                .where(ExtractionRow.is_current, ~has_fresh_profile)
+                .group_by(MentionRow.company_key)
+                .order_by(func.count().desc(), MentionRow.company_key)
+                .limit(limit)
+            )
+            return [
+                CompanyToProfile(key=key, name=name, ticker=ticker, summary=summary)
+                for key, name, ticker, summary in rows
+            ]

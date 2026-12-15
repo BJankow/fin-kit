@@ -41,12 +41,13 @@ def build_router(video_service: VideoService, channel_service: ChannelService) -
         :param find: words that must all be in the name or ticker.
         :returns: the page.
         """
-        companies = await video_service.list_companies(period, order, find)
+        company_list = await video_service.list_companies(period, order, find)
         return templates.TemplateResponse(
             request,
             "companies.html",
             {
-                "companies": companies,
+                "companies": company_list.companies,
+                "unconfirmed": company_list.unconfirmed,
                 "period": period,
                 "periods": list(Period),
                 "order": order,

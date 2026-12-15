@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "macros.html" as macros %}
 {% block title %}Companies{% endblock %}
 {% block content %}
 {% set period_labels = {"month": "1 month", "quarter": "3 months", "year": "1 year", "all": "All"} %}
@@ -32,13 +33,27 @@
     </tr></thead>
     <tbody>
     {% for company in companies %}
-    <tr data-find="{{ company.name | lower }} {{ (company.ticker or '') | lower }} {{ company.key | lower }}">
-      <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.name }}</a>
-        <span class="peek info" tabindex="0" aria-label="About {{ company.name }}">
+    <tr data-find="{{ company.shown_name | lower }} {{ (company.shown_ticker or '') | lower }} {{ company.name | lower }} {{ (company.ticker or '') | lower }}">
+      {% set profile = company.profile %}
+      <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.shown_name }}</a>
+        <span class="peek info" tabindex="0" aria-label="About {{ company.shown_name }}">
           {{ info_icon }}
-          <span class="pop"><span class="dim">What the newest video says</span><span>{{ company.summary }}</span></span>
+          <span class="pop">
+            {% if profile %}
+            <span class="name">{{ profile.name }} <span class="dim">{{ profile.symbol }}{% if profile.exchange %}, {{ profile.exchange }}{% endif %}</span></span>
+            {% if profile.sector or profile.industry %}<span>{{ profile.sector or "" }}{% if profile.sector and profile.industry %} / {% endif %}{{ profile.industry or "" }}</span>{% endif %}
+            {% if profile.description %}<span>{{ profile.description | truncate(420) }}</span>{% endif %}
+            <span>
+              {%- if profile.market_cap %}Market value {{ macros.money(profile.market_cap) }} {{ profile.currency or "" }}{% endif %}
+              {%- if profile.beta is not none %} &middot; beta {{ "%.2f" | format(profile.beta) }} <span class="dim">(1 = swings as much as the market)</span>{% endif %}
+              {%- if profile.trailing_pe is not none %} &middot; P/E {{ "%.1f" | format(profile.trailing_pe) }} <span class="dim">(price &divide; last year's earnings per share)</span>{% endif %}
+            </span>
+            <span class="dim"><a href="https://finance.yahoo.com/quote/{{ profile.symbol | urlencode }}/profile/" target="_blank" rel="noopener">Yahoo Finance</a>, fetched {{ profile.fetched_at.strftime("%d %b %Y") }}</span>
+            {% endif %}
+            <span class="dim">What the newest video says</span><span>{{ company.summary }}</span>
+          </span>
         </span>
-        <div class="dim">{{ company.ticker or "" }}</div></td>
+        <div class="dim">{{ company.shown_ticker or "" }}</div></td>
       <td>{{ company.videos }}</td>
       {% set bullish = company.stances.get("bullish").videos if company.stances.get("bullish") else 0 %}
       {% set bearish = company.stances.get("bearish").videos if company.stances.get("bearish") else 0 %}
@@ -65,6 +80,7 @@
   {% elif find %}<p class="dim">No company matches "{{ find }}".</p>
   {% elif period == "all" %}<p class="dim">No company mentioned yet.</p>
   {% else %}<p class="dim">No company mentioned in videos from the last {{ period_labels[period] }}.</p>{% endif %}
+  {% if unconfirmed %}<p class="dim">{{ unconfirmed }} compan{{ "ies" if unconfirmed != 1 else "y" }} left out: not confirmed by stock market data yet. A name that matches no listing is not counted, like a quote not found in the transcript.</p>{% endif %}
 </article>
 <script>
   // typing filters at once; the links then carry the words, so a new period or sort keeps them

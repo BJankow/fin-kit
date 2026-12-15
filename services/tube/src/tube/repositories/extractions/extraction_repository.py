@@ -1,11 +1,11 @@
 from datetime import datetime
 
-from sqlalchemy import distinct, func, select, true, update
+from sqlalchemy import ColumnElement, and_, distinct, func, or_, select, true, update
 from sqlalchemy.dialects.postgresql import aggregate_order_by, array_agg, distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from tube.db.models import CreatorRow, ExtractionRow, MentionRow, VideoRow
-from tube.enums import ExtractionStatus, Stance
+from tube.db.models import CompanyProfileRow, CreatorRow, ExtractionRow, MentionRow, VideoRow
+from tube.enums import ExtractionStatus, ProfileStatus, Stance
 from tube.schemas import Insight
 
 from .schemas import CompanyRecord, ExtractionRecord, MentionRecord, Producer, StanceCount
@@ -117,18 +117,24 @@ class ExtractionRepository:
             return {row.video_id: self._to_record(row) for row in rows}
 
     async def list_mentions(self, company_key: str) -> list[MentionRecord]:
-        """List what current results say about a company.
+        """List what current results say about a company, under any key a confirmed listing gathers.
 
-        :param company_key: ticker, or lower-case name when there is none.
+        :param company_key: confirmed ticker, or a key as readers wrote it: their ticker, or lower-case name.
         :returns: mentions, newest video first.
         """
+        keys_of_listing = select(CompanyProfileRow.company_key).where(
+            CompanyProfileRow.symbol == company_key, CompanyProfileRow.status == ProfileStatus.FOUND
+        )
         async with self._async_sessionmaker() as session:
             rows = await session.execute(
-                select(VideoRow, CreatorRow.name, ExtractionRow.result)
+                select(VideoRow, CreatorRow.name, ExtractionRow.result, MentionRow.company_key)
                 .join(ExtractionRow, ExtractionRow.video_id == VideoRow.id)
                 .join(MentionRow, MentionRow.extraction_id == ExtractionRow.id)
                 .join(CreatorRow, CreatorRow.id == VideoRow.creator_id)
-                .where(ExtractionRow.is_current, MentionRow.company_key == company_key)
+                .where(
+                    ExtractionRow.is_current,
+                    or_(MentionRow.company_key == company_key, MentionRow.company_key.in_(keys_of_listing)),
+                )
                 .order_by(VideoRow.published_at.desc())
             )
             return [
@@ -138,14 +144,16 @@ class ExtractionRepository:
                     creator_name=creator_name,
                     published_at=video_row.published_at,
                     company=next(
-                        company for company in Insight.model_validate(result).companies if company.key == company_key
+                        company for company in Insight.model_validate(result).companies if company.key == mention_key
                     ),
                 )
-                for video_row, creator_name, result in rows
+                for video_row, creator_name, result, mention_key in rows
             ]
 
     async def list_companies(self, published_after: datetime | None = None) -> list[CompanyRecord]:
-        """List every company that current results mention.
+        """List every company that current results mention and a stock listing confirmed.
+
+        Mentions whose keys one listing confirmed count as one company, under the listing's ticker.
 
         :param published_after: counts only videos published after it; None counts them all.
         :returns: companies, the most mentioned first, then the most recently mentioned.
@@ -156,7 +164,7 @@ class ExtractionRepository:
         async with self._async_sessionmaker() as session:
             rows = await session.execute(
                 select(
-                    MentionRow.company_key,
+                    CompanyProfileRow.symbol,
                     # the newest spelling: captions misspell names, and later readings may correct them
                     array_agg(aggregate_order_by(MentionRow.name, newest_first))[1],
                     array_agg(aggregate_order_by(MentionRow.ticker, newest_first))[1],
@@ -170,11 +178,9 @@ class ExtractionRepository:
                 )
                 .join(ExtractionRow, ExtractionRow.id == MentionRow.extraction_id)
                 .join(VideoRow, VideoRow.id == ExtractionRow.video_id)
-                .where(
-                    ExtractionRow.is_current,
-                    true() if published_after is None else VideoRow.published_at > published_after,
-                )
-                .group_by(MentionRow.company_key)
+                .join(CompanyProfileRow, self._confirms(CompanyProfileRow))
+                .where(ExtractionRow.is_current, self._published_after(published_after))
+                .group_by(CompanyProfileRow.symbol)
                 .order_by(videos.desc(), last_mentioned_at.desc())
             )
             return [
@@ -187,9 +193,41 @@ class ExtractionRepository:
                     creators=creator_count,
                     last_mentioned_at=last_at,
                     stances=self._count_stances(stances, creator_ids),
+                    profile=None,
                 )
                 for key, name, ticker, summary, video_count, creator_count, last_at, stances, creator_ids in rows
             ]
+
+    async def count_unconfirmed(self, published_after: datetime | None = None) -> int:
+        """Count companies that current results mention but no stock listing confirmed, or none checked yet.
+
+        :param published_after: counts only videos published after it; None counts them all.
+        :returns: how many.
+        """
+        async with self._async_sessionmaker() as session:
+            count = await session.scalar(
+                select(func.count(distinct(MentionRow.company_key)))
+                .join(ExtractionRow, ExtractionRow.id == MentionRow.extraction_id)
+                .join(VideoRow, VideoRow.id == ExtractionRow.video_id)
+                .outerjoin(CompanyProfileRow, self._confirms(CompanyProfileRow))
+                .where(
+                    ExtractionRow.is_current,
+                    self._published_after(published_after),
+                    CompanyProfileRow.company_key.is_(None),
+                )
+            )
+            return count or 0
+
+    @staticmethod
+    def _confirms(company_profile_row: type[CompanyProfileRow]) -> ColumnElement[bool]:
+        return and_(
+            company_profile_row.company_key == MentionRow.company_key,
+            company_profile_row.status == ProfileStatus.FOUND,
+        )
+
+    @staticmethod
+    def _published_after(published_after: datetime | None) -> ColumnElement[bool]:
+        return true() if published_after is None else VideoRow.published_at > published_after
 
     @staticmethod
     def _count_stances(stances: list[str], creator_ids: list[str]) -> dict[Stance, StanceCount]:

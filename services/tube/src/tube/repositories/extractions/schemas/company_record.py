@@ -2,7 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from tube.enums import Stance
+from tube.enums import ProfileStatus, Stance
+from tube.repositories.company_profiles import CompanyProfileRecord
 
 from .stance_count import StanceCount
 
@@ -20,6 +21,34 @@ class CompanyRecord(BaseModel):
     stances: dict[Stance, StanceCount] = Field(
         ..., description="How many videos, from how many channels, take each view; views nobody took are left out."
     )
+
+    profile: CompanyProfileRecord | None = Field(
+        ..., description="What stock market data says about it. Null until fetched."
+    )
+
+    @property
+    def is_checked(self) -> bool:
+        """Say whether stock market data confirmed the company.
+
+        :returns: True when a listing matched it.
+        """
+        return self.profile is not None and self.profile.status == ProfileStatus.FOUND
+
+    @property
+    def shown_name(self) -> str:
+        """Name to show: the listing's once confirmed, else as the creator said it.
+
+        :returns: the name.
+        """
+        return self.profile.name if self.is_checked and self.profile and self.profile.name else self.name
+
+    @property
+    def shown_ticker(self) -> str | None:
+        """Ticker to show: the listing's once confirmed, else a reader's guess.
+
+        :returns: the ticker, or None when there is none.
+        """
+        return self.profile.symbol if self.is_checked and self.profile else self.ticker
 
     @property
     def balance(self) -> int:

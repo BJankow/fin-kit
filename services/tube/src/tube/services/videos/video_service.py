@@ -1,13 +1,14 @@
 from datetime import UTC, datetime
 
 from tube.enums import CompanyOrder, Period
+from tube.repositories.company_profiles import CompanyProfileRepository
 from tube.repositories.extractions import CompanyRecord, ExtractionRepository, MentionRecord
 from tube.repositories.videos import VideoRecord, VideoRepository
 from tube.schemas import InsightDraft
 from tube.services.extractions import CheckedInsight, ExtractionService, Reader
 
 from .exceptions import TranscriptMissingError, VideoNotFoundError
-from .schemas import VideoInsight, VideoTranscript
+from .schemas import CompanyList, VideoInsight, VideoTranscript
 
 
 class VideoService:
@@ -17,16 +18,19 @@ class VideoService:
         self,
         video_repository: VideoRepository,
         extraction_repository: ExtractionRepository,
+        company_profile_repository: CompanyProfileRepository,
         extraction_service: ExtractionService,
     ) -> None:
         """Create the service.
 
         :param video_repository: holds the videos.
         :param extraction_repository: holds the results.
+        :param company_profile_repository: holds what stock market data says about the companies.
         :param extraction_service: stores what readers found and says which results are outdated.
         """
         self._video_repository = video_repository
         self._extraction_repository = extraction_repository
+        self._company_profile_repository = company_profile_repository
         self._extraction_service = extraction_service
 
     async def list_recent(self, limit: int, creator_id: str | None = None) -> list[VideoInsight]:
@@ -50,22 +54,35 @@ class VideoService:
 
     async def list_companies(
         self, period: Period = Period.ALL, company_order: CompanyOrder = CompanyOrder.VIDEOS, find: str = ""
-    ) -> list[CompanyRecord]:
-        """List every company mentioned in a current result.
+    ) -> CompanyList:
+        """List every company mentioned in a current result that a stock listing confirmed.
 
         :param period: counts only videos published within it, up to now.
         :param company_order: how to sort them.
         :param find: words that must all be in the name or ticker, in any case; empty keeps every company.
-        :returns: the companies.
+        :returns: the companies, and how many unconfirmed ones were left out.
         """
         published_after = None if period.length is None else datetime.now(UTC) - period.length
         words = find.casefold().split()
+        company_records = await self._extraction_repository.list_companies(published_after)
+        company_profiles = await self._company_profile_repository.find_by_symbols(
+            [company_record.key for company_record in company_records]
+        )
+        company_records = [
+            company_record.model_copy(update={"profile": company_profiles.get(company_record.key)})
+            for company_record in company_records
+        ]
         company_records = [
             company_record
-            for company_record in await self._extraction_repository.list_companies(published_after)
+            for company_record in company_records
             if all(word in _findable(company_record) for word in words)
         ]
-        return sorted(company_records, key=_SORT_KEYS[company_order], reverse=company_order != CompanyOrder.NAME)
+        return CompanyList(
+            companies=sorted(
+                company_records, key=_SORT_KEYS[company_order], reverse=company_order != CompanyOrder.NAME
+            ),
+            unconfirmed=await self._extraction_repository.count_unconfirmed(published_after),
+        )
 
     async def list_waiting(self, fingerprint: str) -> list[VideoTranscript]:
         """List videos waiting to be read, with their transcripts as text.
@@ -156,7 +173,9 @@ class VideoService:
 
 
 def _findable(company_record: CompanyRecord) -> str:
-    return f"{company_record.name} {company_record.ticker or ''} {company_record.key}".casefold()
+    profile = company_record.profile
+    checked = f"{profile.name or ''} {profile.symbol or ''}" if profile else ""
+    return f"{company_record.name} {company_record.ticker or ''} {company_record.key} {checked}".casefold()
 
 
 # each sorts by its own value, then by the next ones, so ties keep a sensible order
@@ -164,5 +183,5 @@ _SORT_KEYS = {
     CompanyOrder.VIDEOS: lambda company: (company.videos, company.creators, company.last_mentioned_at),
     CompanyOrder.BALANCE: lambda company: (company.balance, company.creators, company.videos),
     CompanyOrder.LATEST: lambda company: (company.last_mentioned_at, company.videos),
-    CompanyOrder.NAME: lambda company: company.name.casefold(),
+    CompanyOrder.NAME: lambda company: company.shown_name.casefold(),
 }

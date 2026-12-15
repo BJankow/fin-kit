@@ -85,17 +85,22 @@ They are described in [models/](src/tube/db/models/) and created by
   the strongest words, then the most quoted) and one dim line. Resting on the title or a company
   shows more, "more" opens the full table, and the icon at the right shows how the result was made
   (a red dot when outdated or built from uncommitted code)
-- `GET /companies`: the Companies tab, every company mentioned, the most mentioned first; each
+- `GET /companies`: the Companies tab, every company mentioned that a stock listing confirmed,
+  under the listing's name and ticker; mentions whose different spellings one listing confirmed
+  count as one company. A name no listing confirmed is not counted, like a quote not found in
+  the transcript; a line under the list says how many were left out. Each
   opinion says how many videos take it and from how many channels, since five bullish videos
   from one creator are one voice. A field above the list finds a company by name or ticker.
   Under the field, a row picks which videos count: from the last month, 3 months (the default:
   an old opinion is not a current one), year or all time (`?period=`). A column's name sorts by
   it, its triangle gold while in use (`?order=`): best opinion (the default: bullish videos minus
   bearish ones), most videos, latest or name. An ⓘ by each column name explains it and its sort;
-  one by each company shows what the newest video says about it, and one in each Opinions cell how
+  one by each company shows its listing's profile (what it does, market value, beta, P/E, with the
+  source and date) and what the newest video says about it, and one in each Opinions cell how
   its score adds up. Bullish and bearish always show, 0 included, so the two compare at a glance.
   The links keep the search words (`?find=`)
-- `GET /companies/{company_key}`: everything said about one company, as a page
+- `GET /companies/{company_key}`: everything said about one company, as a page; a listing's
+  ticker gathers the mentions under every spelling it confirmed
 - `GET /channels`: the Channels tab, to browse: every followed channel, and removed ones that left
   videos, with how many videos, the newest and their average watch score; a name opens its page
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the
@@ -121,6 +126,12 @@ They are described in [models/](src/tube/db/models/) and created by
     result, after dropping quotes not found in the transcript; answers with what was kept
   - `POST /api/videos/{video_id}/failures`: records a reading with no usable answer; after a few,
     the video stops waiting for that reader
+- For a company checker, such as Windmill's `f/jobs/check_companies`, which looks each company up
+  on Yahoo Finance:
+  - `GET /api/companies/profiles/waiting?limit=...`: companies with no profile or one older than
+    a month, with what the newest video says about each, the most mentioned first
+  - `PUT /api/companies/{company_key}/profile`: stores the listing's profile, or `not_found` when
+    no listing matched; the company then stays out of the Companies tab until checked again
 - `/docs`: all of it, to try in a browser
 
 ## Run and test alone
