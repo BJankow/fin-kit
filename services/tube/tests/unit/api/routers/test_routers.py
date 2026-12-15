@@ -315,6 +315,8 @@ def test_companies_page_lists_them_with_the_tab_marked() -> None:
     assert 'href="/docs" target="_blank"' in page
     assert 'data-find="synektik &lt;b&gt; snt.wa snt.wa"' in page
     assert 'id="find" type="search"' in page
+    assert 'aria-label="About Opinions"' in page
+    assert "Best opinion: 2 bullish &minus; 0 bearish = 2" in page
 
 
 def test_companies_page_marks_its_defaults_and_keeps_the_other_choices_in_links() -> None:

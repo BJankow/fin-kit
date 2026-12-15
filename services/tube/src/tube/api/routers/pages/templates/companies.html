@@ -2,12 +2,12 @@
 {% block title %}Companies{% endblock %}
 {% block content %}
 {% set period_labels = {"month": "1 month", "quarter": "3 months", "year": "1 year", "all": "All"} %}
-{% set order_help = {
-  "videos": "the companies talked about in the most videos",
-  "balance": "bullish videos minus bearish ones; on a tie, more channels",
-  "latest": "the most recently mentioned",
-  "name": "A to Z",
-} %}
+{% set columns = [
+  ("name", "Company", "Its name and ticker, as the newest video gives them.", "A to Z."),
+  ("videos", "Videos", "How many videos from the chosen period talk about it.", "the most first; on a tie, more channels."),
+  ("balance", "Opinions", "How many videos take each view, and from how many channels: five bullish videos from one creator are one voice.", "best opinion first: bullish videos minus bearish ones; on a tie, more channels."),
+  ("latest", "Last mentioned", "When the newest video about it was published.", "the newest first."),
+] %}
 {% macro here(new_period=period, new_order=order) -%}
 ?period={{ new_period }}&amp;order={{ new_order }}{% if find %}&amp;find={{ find | urlencode }}{% endif %}
 {%- endmacro %}
@@ -20,14 +20,30 @@
   <p class="dim" id="nothing-found" hidden>No company matches.</p>
   <div class="table"><table>
     <thead><tr>
-      {% for each_order, heading in [("name", "Company"), ("videos", "Videos"), ("balance", "Opinions"), ("latest", "Last mentioned")] %}
-      <th {% if each_order == order %}aria-sort="{{ 'ascending' if order == 'name' else 'descending' }}"{% endif %}><a class="sort {{ 'up' if each_order == 'name' else 'down' }} keeps-find" href="{{ here(new_order=each_order) }}" title="Sort: {{ order_help[each_order] }}">{{ heading }}</a></th>
+      {% for each_order, heading, meaning, sorting in columns %}
+      <th {% if each_order == order %}aria-sort="{{ 'ascending' if order == 'name' else 'descending' }}"{% endif %}><a class="sort {{ 'up' if each_order == 'name' else 'down' }} keeps-find" href="{{ here(new_order=each_order) }}">{{ heading }}</a>
+        <span class="peek info" tabindex="0" aria-label="About {{ heading }}">
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v5M8 4.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span class="pop{% if loop.last %} end{% endif %}"><span>{{ meaning }}</span><span class="dim">A click on the name sorts by it: {{ sorting }}</span></span>
+        </span>
+      </th>
       {% endfor %}
     </tr></thead>
     <tbody>
     {% for company in companies %}
     <tr data-find="{{ company.name | lower }} {{ (company.ticker or '') | lower }} {{ company.key | lower }}">
-      <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.name }}</a><div class="dim">{{ company.ticker or "" }}</div></td>
+      {% set bullish = company.stances.get("bullish").videos if company.stances.get("bullish") else 0 %}
+      {% set bearish = company.stances.get("bearish").videos if company.stances.get("bearish") else 0 %}
+      <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.name }}</a>
+        <span class="peek info" tabindex="0" aria-label="Why {{ company.name }} is here">
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v5M8 4.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span class="pop">
+            <span>Best opinion: {{ bullish }} bullish &minus; {{ bearish }} bearish = {{ company.balance }}</span>
+            <span>{{ company.videos }} video{{ "s" if company.videos != 1 }} from {{ company.creators }} channel{{ "s" if company.creators != 1 }}; the newest on {{ company.last_mentioned_at.strftime("%d %b %Y") }}</span>
+            <span class="dim">Counted from videos of {% if period == "all" %}all time{% else %}the last {{ period_labels[period] }}{% endif %}.</span>
+          </span>
+        </span>
+        <div class="dim">{{ company.ticker or "" }}</div></td>
       <td>{{ company.videos }}</td>
       <td>{% for stance in ["bullish", "neutral", "bearish", "unclear"] if company.stances.get(stance) %}{% set stance_count = company.stances[stance] %}<span class="tag {{ stance }}">{{ stance_count.videos }} {{ stance }} <span class="dim">&middot; {{ stance_count.creators }} channel{{ "s" if stance_count.creators != 1 }}</span></span> {% endfor %}</td>
       <td class="dim">{{ company.last_mentioned_at.strftime("%d %b %Y") }}</td>

@@ -91,7 +91,8 @@ They are described in [models/](src/tube/db/models/) and created by
   Under the field, a row picks which videos count: from the last month, 3 months (the default:
   an old opinion is not a current one), year or all time (`?period=`). A column's name sorts by
   it, its triangle gold while in use (`?order=`): best opinion (the default: bullish videos minus
-  bearish ones), most videos, latest or name. The links keep the search words (`?find=`)
+  bearish ones), most videos, latest or name. An ⓘ by each column name explains it and its sort;
+  one by each company shows how its numbers add up. The links keep the search words (`?find=`)
 - `GET /companies/{company_key}`: everything said about one company, as a page
 - `GET /channels`: the Channels tab, to browse: every followed channel, and removed ones that left
   videos, with how many videos, the newest and their average watch score; a name opens its page
