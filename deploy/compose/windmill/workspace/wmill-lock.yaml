@@ -1,9 +1,9 @@
 version: v2
 locks:
-  f/agents/company_checker: 2f5f972ed821896c601edbdd7580e6edb96f352e62aa0537a89436cd2320fa59
+  f/agents/company_checker: 8295b69f07fc85ea395a60e5bfeab16ab0ff4335f2fea2edb2be3b9d5972ed81
   f/agents/video_reader: c074fbfb9ae9cdfdc8161abd3ce909586ee28f789469254733f547cea4f89ef0
   f/jobs/check_videos: 40091f832d6d9292ab9124bf2001f21a53288fdca5ab9067d0e3a717cd83d309
-  f/jobs/companies_to_check: 40e9dedaadeda51da4a25ce6dfe04eddacc35f26b122b15a5227588a45ca1850
+  f/jobs/companies_to_check: e0d152b8b96c1863f7df6c37956bf8ecfee6b86da854b617f041005a2a04adda
   f/jobs/model_server_up: 4e5996cc92f1069ccfd7a877908359bd2d8459a9e2db11eac0ca4913381fd301
   f/jobs/read_videos__flow+__flow_hash: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
   f/jobs/recent_videos: 4e1b183e586b2bd1e953480bff5dec401155696262aeef17fd814f019532147b
