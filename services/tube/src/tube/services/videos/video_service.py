@@ -1,6 +1,6 @@
-from tube.clients.llm import InsightDraft
 from tube.repositories.extractions import CompanyRecord, ExtractionRepository, MentionRecord
 from tube.repositories.videos import VideoRecord, VideoRepository
+from tube.schemas import InsightDraft
 from tube.services.extractions import CheckedInsight, ExtractionService, Reader
 
 from .exceptions import TranscriptMissingError, VideoNotFoundError

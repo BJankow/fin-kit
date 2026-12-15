@@ -4,10 +4,11 @@ from typing import Any, cast
 
 import pytest
 
-from tube.clients.llm import ExtractionFailedError, InsightDraft, LlmReply, LlmUnavailableError, VideoText
+from tube.clients.llm import ExtractionFailedError, LlmReply, LlmUnavailableError, VideoText
 from tube.enums import Provider
 from tube.repositories.extractions import ExtractionRepository, Producer
 from tube.repositories.videos import VideoRecord, VideoRepository
+from tube.schemas import InsightDraft
 from tube.services.extractions import ExtractionService, InsightChecker, Reader
 
 

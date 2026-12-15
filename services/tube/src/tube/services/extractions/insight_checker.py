@@ -1,5 +1,4 @@
-from tube.clients.llm import CompanyDraft, InsightDraft
-from tube.schemas import Company, Insight, OtherTopic, Quote, Risk, TranscriptLine
+from tube.schemas import Company, CompanyDraft, Insight, InsightDraft, OtherTopic, Quote, Risk, TranscriptLine
 
 from .quote_finder import QuoteFinder
 from .schemas import CheckedInsight

@@ -1,6 +1,6 @@
 from typing import Any
 
-from tube.clients.llm import InsightDraft
+from tube.schemas import InsightDraft
 
 
 def build_extraction_schema() -> dict[str, Any]:

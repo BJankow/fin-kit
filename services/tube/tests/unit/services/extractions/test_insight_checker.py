@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
-from tube.clients.llm import InsightDraft
 from tube.repositories.videos import VideoRecord
+from tube.schemas import InsightDraft
 from tube.services.extractions import InsightChecker
 
 

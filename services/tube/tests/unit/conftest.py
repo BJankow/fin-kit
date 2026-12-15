@@ -3,11 +3,11 @@ from datetime import UTC, datetime
 
 import pytest
 
-from tube.clients.llm import CompanyDraft, ExtractionConfig, InsightDraft, OtherTopicDraft, RiskDraft
+from tube.clients.llm import ExtractionConfig
 from tube.enums import Action, Answer, Conviction, HoldingPeriod, Provider, Stance
 from tube.repositories.extractions import Producer
 from tube.repositories.videos import VideoRecord
-from tube.schemas import TranscriptLine
+from tube.schemas import CompanyDraft, InsightDraft, OtherTopicDraft, RiskDraft, TranscriptLine
 
 real_quote = "5000 zł trafiło do Synektiku"
 risk_quote = "odległym ryzykiem jest umowa z dostawcą"

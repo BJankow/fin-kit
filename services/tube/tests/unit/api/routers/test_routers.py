@@ -7,12 +7,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from tube.api.routers import channels, checks, companies, pages, videos
-from tube.clients.llm import InsightDraft, LlmUnavailableError
+from tube.clients.llm import LlmUnavailableError
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
 from tube.enums import ExtractionStatus, Stance
 from tube.repositories.creators import CreatorRecord
 from tube.repositories.extractions import CompanyRecord, ExtractionRecord, MentionRecord, Producer
 from tube.repositories.videos import VideoRecord
+from tube.schemas import InsightDraft
 from tube.services.channels import (
     ChannelNotFollowedError,
     ChannelService,

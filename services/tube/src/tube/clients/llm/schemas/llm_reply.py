@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field
 
-from .insight_draft import InsightDraft
+from tube.schemas import InsightDraft
 
 
 class LlmReply(BaseModel):

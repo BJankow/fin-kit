@@ -1,9 +1,10 @@
 import asyncio
 
-from tube.clients.llm import ExtractionFailedError, InsightDraft, LlmClient, VideoText
+from tube.clients.llm import ExtractionFailedError, LlmClient, VideoText
 from tube.logger import Logger
 from tube.repositories.extractions import ExtractionRepository, Producer
 from tube.repositories.videos import VideoRecord, VideoRepository
+from tube.schemas import InsightDraft
 
 from .insight_checker import InsightChecker
 from .schemas import CheckedInsight, ReadCount, Reader

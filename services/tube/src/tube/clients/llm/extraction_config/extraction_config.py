@@ -6,8 +6,8 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
-from tube.clients.llm.schemas import InsightDraft
 from tube.enums import Provider
+from tube.schemas import InsightDraft
 
 
 class ExtractionConfig(BaseModel):

@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field
 
-from tube.clients.llm import InsightDraft
+from tube.schemas import InsightDraft
 from tube.services.extractions import Reader
 
 
