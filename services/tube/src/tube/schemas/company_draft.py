@@ -1,8 +1,14 @@
-from pydantic import BaseModel, Field
+import re
+
+from pydantic import BaseModel, Field, field_validator
 
 from tube.enums import Action, Answer, Conviction, HoldingPeriod, Stance
 
 from .risk_draft import RiskDraft
+
+# Yahoo Finance's symbols, checked there: BRK-B, PKO.WA, GC=F, EURUSD=X, ^GSPC, 0700.HK, M&M.NS and
+# BAJAJ-AUTO.NS (13 long). Anchored, as the model server's grammar requires
+TICKER_PATTERN = r"^\^?[A-Z0-9][A-Z0-9.=&-]{0,19}$"
 
 
 class CompanyDraft(BaseModel):
@@ -25,7 +31,11 @@ class CompanyDraft(BaseModel):
     )
     ticker: str | None = Field(
         ...,
-        description="Yahoo Finance symbol, such as AAPL, PKO.WA (Warsaw) or VWCE.DE (Xetra). Null when not certain.",
+        pattern=TICKER_PATTERN,
+        description=(
+            "Yahoo Finance symbol, such as AAPL, PKO.WA (Warsaw) or VWCE.DE (Xetra). Null when not certain: "
+            "the JSON value null, never a placeholder such as N/A, NONE or UNKNOWN."
+        ),
     )
     quotes: list[str] = Field(
         ...,
@@ -77,3 +87,16 @@ class CompanyDraft(BaseModel):
             "neutral: balanced or waiting. unclear: cannot be told."
         ),
     )
+
+    @field_validator("ticker", mode="before")
+    @classmethod
+    def _drop_filler_ticker(cls, ticker: object) -> object:
+        """Turn a ticker no listing can have into none, so the rest of the reading is kept.
+
+        :param ticker: the ticker as the reader wrote it.
+        :returns: it in upper case, or None when it cannot be a symbol, such as "N/A" or "NOT_STATED".
+        """
+        if not isinstance(ticker, str):
+            return ticker
+        ticker = ticker.strip().upper()
+        return ticker if re.fullmatch(TICKER_PATTERN, ticker) else None

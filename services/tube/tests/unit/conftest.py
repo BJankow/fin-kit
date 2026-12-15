@@ -46,6 +46,11 @@ def _build_video_record(video_id: str = "video1", *, with_transcript: bool = Tru
     )
 
 
+@pytest.fixture
+def build_company_draft() -> Callable[..., CompanyDraft]:
+    return _build_company_draft
+
+
 def _build_company_draft(name: str, ticker: str | None, quotes: list[str]) -> CompanyDraft:
     return CompanyDraft(
         name_as_heard=name.lower(),
