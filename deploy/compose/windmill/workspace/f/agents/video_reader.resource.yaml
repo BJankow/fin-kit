@@ -149,18 +149,9 @@ value:
       watch_score:
         description: 'Follows from watch_score_reason. 1: nothing beyond this result. 10: must be watched
           in full.'
-        enum:
-        - 1
-        - 2
-        - 3
-        - 4
-        - 5
-        - 6
-        - 7
-        - 8
-        - 9
-        - 10
         type: integer
+        minimum: 1
+        maximum: 10
     required:
     - companies
     - other_topics
