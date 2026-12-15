@@ -1,6 +1,5 @@
 """Picks the videos a reader should read: one chosen video, or those waiting in Tube."""
 
-import hashlib
 import json
 import os
 import urllib.parse
@@ -21,12 +20,10 @@ def main(reader: str, model: str, provider: str = "local", video_id: str = "", l
     if not model:
         # a flow started through the API gets no defaults, so its model input arrives empty
         raise ValueError("No model given: pass the flow's input `model`")
-    # what shapes an answer: the script's version (prompt and settings), the model and Tube's form;
-    # a change to any of them is a new reader, whose failures count afresh
+    # what shapes an answer here: the script's version (prompt and settings) and the model; Tube adds
+    # the version of its form itself. A change to any of them is a new reader, whose failures count afresh
     script_hash = call_windmill(f"scripts/get/p/{reader}")["hash"]
-    schema = call_tube("videos/extraction-schema")
-    schema_hash = hashlib.sha256(json.dumps(schema).encode()).hexdigest()[:12]
-    fingerprint = f"{reader}@{script_hash} {model} schema:{schema_hash}"
+    fingerprint = f"{reader}@{script_hash} {model}"
     reader_record = {"provider": provider, "model_requested": model, "fingerprint": fingerprint}
     if video_id:
         videos = [call_tube(f"videos/{video_id}/transcript")]

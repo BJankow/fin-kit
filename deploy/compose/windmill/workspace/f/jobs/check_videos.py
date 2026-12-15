@@ -1,4 +1,4 @@
-"""Has Tube check its followed channels once: new videos, their captions, and reading them with the LLM."""
+"""Has Tube check its followed channels once: new videos and their captions. Reading them is f/jobs/read_videos."""
 
 import json
 import urllib.error
@@ -9,7 +9,7 @@ from typing import Any
 def main() -> dict[str, Any]:
     """Run one check in Tube and wait until it is done.
 
-    :returns: how many channels, new videos, transcripts, read and failed videos.
+    :returns: how many channels, new videos and transcripts.
     """
     request = urllib.request.Request(
         "http://tube:8000/api/checks", method="POST", headers={"X-Tube-Action": "check"}

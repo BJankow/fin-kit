@@ -1,4 +1,4 @@
-summary: Check Tube's channels and read new videos
+summary: Check Tube's channels for new videos and captions
 description: ''
 lock: '!inline f/jobs/check_videos.script.lock'
 kind: script
