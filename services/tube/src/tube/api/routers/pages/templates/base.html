@@ -38,6 +38,11 @@
   .widget-title { color: var(--dim); font-size: 13px; font-weight: 400; text-transform: uppercase; letter-spacing: .05em; margin: 4px 0 10px; }
   .list { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 16px 20px; }
   .item + .item { margin-top: 18px; }
+  /* how a result was made, behind an icon at the right: it matters only when checking a result */
+  .item { position: relative; padding-right: 28px; }
+  .info { position: absolute; top: 3px; right: 0; color: var(--dim); line-height: 0; }
+  .info.warn { color: var(--bad); }
+  .info > .pop { left: auto; right: 0; width: min(320px, 80vw); line-height: 1.5; overflow-wrap: anywhere; }
   .title { color: var(--main); font-size: 15px; text-decoration: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .title:hover { color: var(--main); text-decoration: underline; text-decoration-color: currentColor; }
   .companies { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 2px; font-size: 13px; }

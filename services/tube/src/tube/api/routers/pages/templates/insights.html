@@ -7,6 +7,17 @@
 {% set extraction = video.extraction %}
 {% set insight = extraction.insight if extraction else none %}
 <div class="item">
+  {% if insight %}
+  <span class="peek info{% if video.is_outdated or extraction.producer.has_uncommitted_changes %} warn{% endif %}" tabindex="0" aria-label="How this was read">
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v5M8 4.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <span class="pop">
+      <span class="name">{{ extraction.model_returned }} ({{ extraction.producer.provider }})</span>
+      <span>commit {{ extraction.producer.git_commit[:7] }}</span>
+      <span>version {{ extraction.producer.fingerprint }}</span>
+      <span>{{ extraction.rejected_quotes | length }} of {{ extraction.quotes_total }} quotes rejected</span>
+    </span>
+  </span>
+  {% endif %}
   <div class="peek">
     <a class="title" href="https://www.youtube.com/watch?v={{ video.id }}" target="_blank" rel="noopener">{{ video.title }}</a>
     {% if insight %}<div class="pop">{{ insight.summary }}</div>{% endif %}
@@ -63,7 +74,6 @@
         {% endfor %}
       </details>
       {% endif %}
-      <p class="dim">Read by {{ extraction.model_returned }} ({{ extraction.producer.provider }}), commit {{ extraction.producer.git_commit[:7] }}, version {{ extraction.producer.fingerprint }}, {{ extraction.rejected_quotes | length }} of {{ extraction.quotes_total }} quotes rejected</p>
     </div>
   </details>
   {% else %}
