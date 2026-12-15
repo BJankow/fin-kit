@@ -1,4 +1,4 @@
-summary: Videos for an agent to read
+summary: Videos for a reader to read
 description: ''
 lock: '!inline f/jobs/videos_to_read.script.lock'
 kind: script
@@ -6,10 +6,20 @@ schema:
   $schema: https://json-schema.org/draft/2020-12/schema
   type: object
   properties:
-    agent:
+    reader:
       type: string
       description: ''
       default: null
+      originalType: string
+    model:
+      type: string
+      description: ''
+      default: null
+      originalType: string
+    provider:
+      type: string
+      description: ''
+      default: local
       originalType: string
     video_id:
       type: string
@@ -21,4 +31,5 @@ schema:
       description: ''
       default: 1
   required:
-    - agent
+    - reader
+    - model

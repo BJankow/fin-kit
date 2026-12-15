@@ -1,4 +1,4 @@
-"""Saves what an agent read from a video in Tube, or that it gave no usable answer."""
+"""Saves what a reader read from a video in Tube, or that it gave no usable answer."""
 
 import json
 import urllib.error
@@ -6,22 +6,17 @@ import urllib.request
 from typing import Any
 
 
-def main(video_id: str, reader: dict[str, Any], agent_step: dict[str, Any]) -> dict[str, Any]:
-    """Send the agent's answer to Tube, which drops quotes it cannot find in the transcript.
+def main(video_id: str, reader: dict[str, Any], reader_step: dict[str, Any]) -> dict[str, Any]:
+    """Send the reader's answer to Tube, which drops quotes it cannot find in the transcript.
 
     :param video_id: YouTube video ID.
     :param reader: the reader as Tube records it.
-    :param agent_step: the agent step's result: its output, or the error Windmill put in its place.
+    :param reader_step: the reader step's result: its output, or the error Windmill put in its place.
     :returns: what Tube kept, or the failure it recorded.
     """
-    if "error" in agent_step:
-        return save_failure(video_id, reader, json.dumps(agent_step["error"])[:2000])
-    body = {
-        "reader": reader,
-        # the agent's result does not say which model answered, so the one asked for stands in
-        "model_returned": reader["model_requested"],
-        "insight_draft": agent_step["output"],
-    }
+    if "error" in reader_step:
+        return save_failure(video_id, reader, json.dumps(reader_step["error"])[:2000])
+    body = {"reader": reader, "model_returned": reader_step["model_returned"], "insight_draft": reader_step["output"]}
     try:
         checked = call_tube("PUT", f"videos/{video_id}/extraction", body)
     except urllib.error.HTTPError as error:
@@ -38,7 +33,7 @@ def main(video_id: str, reader: dict[str, Any], agent_step: dict[str, Any]) -> d
 
 
 def save_failure(video_id: str, reader: dict[str, Any], error: str) -> dict[str, Any]:
-    """Record in Tube that the agent gave no usable answer.
+    """Record in Tube that the reader gave no usable answer.
 
     :param video_id: YouTube video ID.
     :param reader: the reader as Tube records it.

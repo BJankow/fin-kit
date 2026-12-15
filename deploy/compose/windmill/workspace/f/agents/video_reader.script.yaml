@@ -1,0 +1,35 @@
+summary: Read one video with a model, in Tube's form
+description: ''
+lock: '!inline f/agents/video_reader.script.lock'
+kind: script
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties:
+    server:
+      type: object
+      description: ''
+      default: null
+      format: resource-customai
+    message:
+      type: string
+      description: ''
+      default: null
+      originalType: string
+    model:
+      type: string
+      description: ''
+      default: qwen/qwen3.8-27b
+      originalType: string
+    reasoning_effort:
+      type: string
+      description: ''
+      default: none
+      originalType: string
+    max_tokens:
+      type: integer
+      description: ''
+      default: 16000
+  required:
+    - server
+    - message

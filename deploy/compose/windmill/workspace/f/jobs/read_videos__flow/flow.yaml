@@ -1,5 +1,5 @@
 summary: Read videos
-description: 'Lets the agent video_reader read videos from Tube and saves what it found there. Skipped while the model server is down or nothing waits.'
+description: 'Lets the reader f/agents/video_reader read videos from Tube and saves what it found there. Skipped while the model server is down or nothing waits.'
 value:
   modules:
     - id: server
@@ -20,9 +20,12 @@ value:
         type: script
         path: f/jobs/videos_to_read
         input_transforms:
-          agent:
+          reader:
             type: static
             value: f/agents/video_reader
+          model:
+            type: javascript
+            expr: flow_input.model
           video_id:
             type: javascript
             expr: flow_input.video_id
@@ -42,17 +45,22 @@ value:
         skip_failures: true
         parallel: false
         modules:
-          - id: agent
+          - id: reader
             summary: Read the transcript
             continue_on_error: true
             value:
-              type: aiagent
-              agent: f/agents/video_reader
-              tools: []
+              type: script
+              path: f/agents/video_reader
               input_transforms:
-                user_message:
+                server:
+                  type: static
+                  value: '$res:f/models/local_llm'
+                message:
                   type: javascript
                   expr: flow_input.iter.value.message
+                model:
+                  type: javascript
+                  expr: results.videos.reader.model_requested
           - id: save
             summary: Save it in Tube
             value:
@@ -65,15 +73,16 @@ value:
                 reader:
                   type: javascript
                   expr: results.videos.reader
-                agent_step:
+                reader_step:
                   type: javascript
-                  expr: results.agent
+                  expr: results.reader
 schema:
   $schema: 'https://json-schema.org/draft/2020-12/schema'
   type: object
   order:
     - video_id
     - limit
+    - model
   properties:
     video_id:
       type: string
@@ -83,4 +92,8 @@ schema:
       type: integer
       description: At most this many waiting videos
       default: 1
+    model:
+      type: string
+      description: Model the reader uses, as LM Studio spells it
+      default: qwen/qwen3.8-27b
   required: []

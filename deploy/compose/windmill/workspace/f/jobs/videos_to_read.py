@@ -1,36 +1,39 @@
-"""Picks the videos an agent should read: one chosen video, or those waiting in Tube."""
+"""Picks the videos a reader should read: one chosen video, or those waiting in Tube."""
 
+import hashlib
 import json
 import os
 import urllib.parse
 import urllib.request
 from typing import Any
 
-# Windmill's provider kinds, as Tube names providers
-PROVIDERS = {"customai": "local", "anthropic": "claude", "openai": "openai", "openrouter": "openrouter", "googleai": "gemini"}
 
+def main(reader: str, model: str, provider: str = "local", video_id: str = "", limit: int = 1) -> dict[str, Any]:
+    """List the videos with what the reader reads, and the reader as Tube records it.
 
-def main(agent: str, video_id: str = "", limit: int = 1) -> dict[str, Any]:
-    """List the videos with what the agent reads, and the reader as Tube records it.
-
-    :param agent: path of the agent that reads them; its current version decides which failures count.
+    :param reader: path of the script that reads them.
+    :param model: model the reader is given.
+    :param provider: who runs the model, as Tube names it.
     :param video_id: read only this video, also one already read; empty for the waiting ones.
     :param limit: at most this many waiting videos.
-    :returns: `reader` for Tube, and `videos`, each with its ID and the message for the agent.
+    :returns: `reader` for Tube, and `videos`, each with its ID and the message for the reader.
     """
-    latest = max(call_windmill(f"resources/history/p/{agent}")["versions"], key=lambda version: version["version"])
-    provider = call_windmill(f"resources/history/v/{latest['id']}")["value"]["provider"]
-    fingerprint = f"{agent}@{latest['version']}"
-    reader = {"provider": PROVIDERS[provider["kind"]], "model_requested": provider["model"], "fingerprint": fingerprint}
+    # what shapes an answer: the script's version (prompt and settings), the model and Tube's form;
+    # a change to any of them is a new reader, whose failures count afresh
+    script_hash = call_windmill(f"scripts/get/p/{reader}")["hash"]
+    schema = call_tube("videos/extraction-schema")
+    schema_hash = hashlib.sha256(json.dumps(schema).encode()).hexdigest()[:12]
+    fingerprint = f"{reader}@{script_hash} {model} schema:{schema_hash}"
+    reader_record = {"provider": provider, "model_requested": model, "fingerprint": fingerprint}
     if video_id:
         videos = [call_tube(f"videos/{video_id}/transcript")]
     else:
         videos = call_tube(f"videos/waiting?fingerprint={urllib.parse.quote(fingerprint)}")[:limit]
-    return {"reader": reader, "videos": [{"id": video["id"], "message": to_message(video)} for video in videos]}
+    return {"reader": reader_record, "videos": [{"id": video["id"], "message": to_message(video)} for video in videos]}
 
 
 def to_message(video: dict[str, Any]) -> str:
-    """Write a video as the agent's message, the same way Tube wrote it for its own model.
+    """Write a video as the reader's message, the same way Tube wrote it for its own model.
 
     :param video: the video as Tube's API returns it.
     :returns: what is known about the video, then the transcript.

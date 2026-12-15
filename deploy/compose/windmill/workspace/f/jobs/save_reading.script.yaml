@@ -1,4 +1,4 @@
-summary: Save what an agent read in Tube
+summary: Save what a reader read in Tube
 description: ''
 lock: '!inline f/jobs/save_reading.script.lock'
 kind: script
@@ -15,11 +15,11 @@ schema:
       type: object
       description: ''
       default: null
-    agent_step:
+    reader_step:
       type: object
       description: ''
       default: null
   required:
     - video_id
     - reader
-    - agent_step
+    - reader_step
