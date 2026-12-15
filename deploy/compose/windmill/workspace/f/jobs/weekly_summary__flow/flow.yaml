@@ -1,4 +1,4 @@
-summary: This week in short
+summary: Weekly summary
 description: 'Reads what Tube found in the videos of the last days, lets an agent sum it up and saves the answer.'
 value:
   modules:

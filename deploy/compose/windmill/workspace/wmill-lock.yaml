@@ -3,4 +3,4 @@ locks:
   f/jobs/check_videos: 40091f832d6d9292ab9124bf2001f21a53288fdca5ab9067d0e3a717cd83d309
   f/jobs/recent_videos: 4e1b183e586b2bd1e953480bff5dec401155696262aeef17fd814f019532147b
   f/jobs/save_result: 8f3ab9a5fa8c26828a82a1e8aff7e31007c6110488b4f1549eb1cbdce7c88323
-  f/jobs/week_in_short__flow+__flow_hash: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+  f/jobs/weekly_summary__flow+__flow_hash: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a

@@ -26,7 +26,7 @@ cat deploy/compose/windmill/data/secrets/admin_password
 | `f/agents/local_llm` | provider: LM Studio on this machine |
 | `f/agents/weekly_summary` | agent: sums up what creators said |
 | `f/jobs/check_videos` | job: has [Tube](../../../services/tube/README.md) check its channels and read new videos. Scheduled every 30 minutes. Tube refuses a second check while one runs, so that run fails with 409. A run that gets no answer within 2 hours fails, so it cannot block other jobs |
-| `f/jobs/week_in_short` | job: takes the last 7 days from [Tube](../../../services/tube/README.md), asks the agent, saves the answer. Scheduled for Mondays at 7:00, Warsaw time |
+| `f/jobs/weekly_summary` | job: takes the last 7 days from [Tube](../../../services/tube/README.md), asks the agent, saves the answer. Scheduled for Mondays at 7:00, Warsaw time |
 
 To try the job now, open it and press Run. With no videos read in that time it stops after
 the first step and saves nothing.
@@ -42,7 +42,7 @@ change is a new version, and an old one can be restored.
 
 ## Give it a job
 
-1. Copy `f/jobs/week_in_short`, or create a new **Flow** in the folder `jobs`.
+1. Copy `f/jobs/weekly_summary`, or create a new **Flow** in the folder `jobs`.
 2. Add an **AI Agent** step and pick yours under **Saved agents**. The step holds only the
    agent's name, so a later change of the agent reaches every job that uses it.
 3. To save the answer, keep the last step, `f/jobs/save_result`. It finds the agent and its
