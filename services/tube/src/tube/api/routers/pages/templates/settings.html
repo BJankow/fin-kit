@@ -2,13 +2,16 @@
 {% block title %}Settings{% endblock %}
 {% block content %}
 <article>
-  <h3 class="widget-title">Followed channels</h3>
+  <h3 class="widget-title">Add a channel</h3>
   <form id="follow">
     <input name="link" placeholder="https://www.youtube.com/@name" aria-label="Link to a YouTube channel" maxlength="500" required>
     <button>Add</button>
   </form>
   <p class="warn" id="error" role="alert" hidden></p>
   <p class="dim">Its newest videos, up to 15, get their captions at the next check, within 30 minutes, and the local model reads them five minutes later.</p>
+</article>
+<article>
+  <h3 class="widget-title">Followed channels</h3>
   {% if channels %}
   <table>
     <tbody>
