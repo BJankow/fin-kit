@@ -1,6 +1,10 @@
 version: v2
 locks:
   f/jobs/check_videos: 40091f832d6d9292ab9124bf2001f21a53288fdca5ab9067d0e3a717cd83d309
+  f/jobs/model_server_up: 4e5996cc92f1069ccfd7a877908359bd2d8459a9e2db11eac0ca4913381fd301
+  f/jobs/read_videos__flow+__flow_hash: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
   f/jobs/recent_videos: 4e1b183e586b2bd1e953480bff5dec401155696262aeef17fd814f019532147b
+  f/jobs/save_reading: 219b92989a5e12af92af9a0fe7edc729e7582341d46c87039f38c4262e7407bf
   f/jobs/save_result: 8f3ab9a5fa8c26828a82a1e8aff7e31007c6110488b4f1549eb1cbdce7c88323
+  f/jobs/videos_to_read: f9ea3ea158ac402469839055029d1d8dcdead04615f70d8d0fe7d1da8ec4aded
   f/jobs/weekly_summary__flow+__flow_hash: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
