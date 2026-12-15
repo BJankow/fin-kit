@@ -76,6 +76,22 @@ pages:
     columns:
       - size: full
         widgets:
+          - type: monitor
+            title: Local model
+            cache: 1m
+            sites:
+              - title: LM Studio
+                # Glance checks from its container, the browser opens from this machine
+                check-url: http://host.docker.internal:1234/v1/models
+                url: http://172.17.0.1:1234/v1/models
+
+          # the command next to the tile: it is needed after every reboot, and here is where that
+          # shows red. Not in the tile's title, which is a link and cannot be selected to copy
+          - type: html
+            hide-header: true
+            source: |
+              <p>Start after every reboot: <code>lms server start --bind 172.17.0.1 --port 1234</code></p>
+
           # Tube's page. The browser opens it, not Glance: hence its name in Caddy, not tube:8000.
           # not type: iframe, which shows the browser's grey error box when Tube is off;
           # an <object> shows the text inside it instead

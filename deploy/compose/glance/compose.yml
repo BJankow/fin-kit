@@ -10,6 +10,9 @@ services:
     volumes:
       # the directory, not the file: an editor that replaces the file would break the mount
       - ./config:/app/config:ro
+    extra_hosts:
+      # this machine, to show whether the local LLM server outside Docker answers
+      - host.docker.internal:host-gateway
     ports:
       - "127.0.0.1:${GLANCE_PORT}:8080"
     healthcheck:
