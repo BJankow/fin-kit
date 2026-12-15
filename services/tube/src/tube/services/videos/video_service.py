@@ -4,7 +4,7 @@ from tube.repositories.videos import VideoRecord, VideoRepository
 from tube.services.extractions import CheckedInsight, ExtractionService, Reader
 
 from .exceptions import TranscriptMissingError, VideoNotFoundError
-from .schemas import VideoInsight, WaitingVideo
+from .schemas import VideoInsight, VideoTranscript
 
 
 class VideoService:
@@ -66,22 +66,26 @@ class VideoService:
         await self._extraction_service.reread(video_record)
         return (await self._add_extractions([video_record]))[0]
 
-    async def list_waiting(self, fingerprint: str) -> list[WaitingVideo]:
+    async def list_waiting(self, fingerprint: str) -> list[VideoTranscript]:
         """List videos waiting to be read, with their transcripts as text.
 
         :param fingerprint: version of the reader; videos it failed on too often are left out.
         :returns: videos, newest first.
         """
         return [
-            WaitingVideo(
-                id=video_record.id,
-                title=video_record.title,
-                creator_name=video_record.creator_name,
-                published_on=video_record.published_at.date(),
-                transcript=" ".join(line.text for line in video_record.transcript or []),
-            )
+            self._to_video_transcript(video_record)
             for video_record in await self._extraction_service.list_waiting(fingerprint)
         ]
+
+    async def get_transcript(self, video_id: str) -> VideoTranscript:
+        """Give one video with its transcript as text, read or not.
+
+        :param video_id: YouTube video ID.
+        :returns: the video.
+        :raises VideoNotFoundError: when the video is not stored.
+        :raises TranscriptMissingError: when it has no transcript yet.
+        """
+        return self._to_video_transcript(await self._find_with_transcript(video_id))
 
     async def save_extraction(
         self, video_id: str, reader: Reader, model_returned: str, insight_draft: InsightDraft
@@ -111,6 +115,16 @@ class VideoService:
         if video_record is None:
             raise VideoNotFoundError(video_id)
         await self._extraction_service.save_failure(video_record, reader, error)
+
+    @staticmethod
+    def _to_video_transcript(video_record: VideoRecord) -> VideoTranscript:
+        return VideoTranscript(
+            id=video_record.id,
+            title=video_record.title,
+            creator_name=video_record.creator_name,
+            published_on=video_record.published_at.date(),
+            transcript=" ".join(line.text for line in video_record.transcript or []),
+        )
 
     async def _find_with_transcript(self, video_id: str) -> VideoRecord:
         video_record = await self._video_repository.find(video_id)

@@ -21,7 +21,7 @@ from tube.services.channels import (
     CheckRunningError,
 )
 from tube.services.extractions import CheckedInsight, InsightChecker, Reader
-from tube.services.videos import TranscriptMissingError, VideoInsight, VideoNotFoundError, VideoService, WaitingVideo
+from tube.services.videos import TranscriptMissingError, VideoInsight, VideoNotFoundError, VideoService, VideoTranscript
 
 
 class FakeVideoService:
@@ -50,12 +50,17 @@ class FakeVideoService:
             raise self.raises
         return self.video_insights[0]
 
-    async def list_waiting(self, fingerprint: str) -> list[WaitingVideo]:
+    async def list_waiting(self, fingerprint: str) -> list[VideoTranscript]:
         return [
-            WaitingVideo(
+            VideoTranscript(
                 id="video1", title="Title", creator_name="Creator", published_on=date(2026, 11, 28), transcript="Text"
             )
         ]
+
+    async def get_transcript(self, video_id: str) -> VideoTranscript:
+        if self.raises:
+            raise self.raises
+        return (await self.list_waiting(""))[0]
 
     async def save_extraction(
         self, video_id: str, reader: Reader, model_returned: str, insight_draft: InsightDraft
@@ -176,7 +181,7 @@ def test_reread_errors(error: Exception, status: int) -> None:
 reader = {"provider": "local", "model_requested": "qwen-test", "fingerprint": "agent-hash"}
 
 
-def test_waiting_videos_need_the_readers_version() -> None:
+def test_video_transcripts_need_the_readers_version() -> None:
     client = build_client(FakeVideoService([]))
     assert client.get("/api/videos/waiting").status_code == 422
     assert client.get("/api/videos/waiting", params={"fingerprint": "agent-hash"}).json()[0]["transcript"] == "Text"
@@ -189,6 +194,14 @@ def test_extraction_from_a_reader_is_saved(insight_draft: InsightDraft) -> None:
     assert response.status_code == 200
     assert response.json()["insight"]["summary"] == "About purchases."
     assert client.post("/api/videos/video1/failures", json={"reader": reader, "error": "no JSON"}).status_code == 204
+
+
+@pytest.mark.parametrize(
+    ("error", "status"), [(None, 200), (VideoNotFoundError(), 404), (TranscriptMissingError(), 409)]
+)
+def test_transcript_of_one_video(error: Exception | None, status: int) -> None:
+    response = build_client(FakeVideoService([], raises=error)).get("/api/videos/video1/transcript")
+    assert response.status_code == status
 
 
 @pytest.mark.parametrize(("error", "status"), [(VideoNotFoundError(), 404), (TranscriptMissingError(), 409)])

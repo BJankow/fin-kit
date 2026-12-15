@@ -128,6 +128,8 @@ They are described in [models/](src/tube/db/models/) and created by
   its failures count apart from other versions:
   - `GET /api/videos/waiting?fingerprint=...`: videos of followed channels with a transcript
     and no result yet, the transcript as plain text
+  - `GET /api/videos/{video_id}/transcript`: the same for one video, also one already read, to
+    read it again
   - `PUT /api/videos/{video_id}/extraction`: stores the reader's answer as the video's current
     result, after dropping quotes not found in the transcript; answers with what was kept
   - `POST /api/videos/{video_id}/failures`: records a reading with no usable answer; after a few,

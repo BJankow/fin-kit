@@ -4,7 +4,7 @@ from fastapi import APIRouter, Header, Query, status
 
 from tube.clients.llm import ExtractionFailedError, LlmUnavailableError
 from tube.services.extractions import CheckedInsight
-from tube.services.videos import TranscriptMissingError, VideoInsight, VideoNotFoundError, VideoService, WaitingVideo
+from tube.services.videos import TranscriptMissingError, VideoInsight, VideoNotFoundError, VideoService, VideoTranscript
 
 from .exceptions import ReadingFailedHttp, TranscriptMissingHttp, VideoNotFoundHttp
 from .schemas import NewExtraction, NewFailure
@@ -35,7 +35,7 @@ def build_router(video_service: VideoService) -> APIRouter:
         fingerprint: Annotated[
             str, Query(description="Version of the reader. Videos it failed on too often are left out.")
         ],
-    ) -> list[WaitingVideo]:
+    ) -> list[VideoTranscript]:
         """List videos of followed channels that have a transcript and were never read.
 
         \f
@@ -43,6 +43,21 @@ def build_router(video_service: VideoService) -> APIRouter:
         :returns: videos, newest first.
         """
         return await video_service.list_waiting(fingerprint)
+
+    @router.get("/{video_id}/transcript")
+    async def get_transcript(video_id: str) -> VideoTranscript:
+        """Give one video with its transcript as text, also one already read, to read it again.
+
+        \f
+        :param video_id: YouTube video ID.
+        :returns: the video.
+        """
+        try:
+            return await video_service.get_transcript(video_id)
+        except VideoNotFoundError as error:
+            raise VideoNotFoundHttp from error
+        except TranscriptMissingError as error:
+            raise TranscriptMissingHttp from error
 
     @router.put("/{video_id}/extraction")
     async def save_extraction(video_id: str, new_extraction: NewExtraction) -> CheckedInsight:

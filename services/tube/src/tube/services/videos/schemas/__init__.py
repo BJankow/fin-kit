@@ -1,4 +1,4 @@
 from .video_insight import VideoInsight
-from .waiting_video import WaitingVideo
+from .video_transcript import VideoTranscript
 
-__all__ = ["VideoInsight", "WaitingVideo"]
+__all__ = ["VideoInsight", "VideoTranscript"]

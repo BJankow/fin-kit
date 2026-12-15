@@ -3,8 +3,8 @@ from datetime import date
 from pydantic import BaseModel, Field
 
 
-class WaitingVideo(BaseModel):
-    """A video waiting to be read, with what the reader needs."""
+class VideoTranscript(BaseModel):
+    """A video with its transcript as text, for a reader."""
 
     id: str = Field(..., description="YouTube video ID.")
     title: str = Field(..., description="Title of the video.")
