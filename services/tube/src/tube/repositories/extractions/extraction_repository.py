@@ -1,5 +1,3 @@
-from collections import Counter
-
 from sqlalchemy import distinct, func, select, update
 from sqlalchemy.dialects.postgresql import aggregate_order_by, array_agg, distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -8,7 +6,7 @@ from tube.db.models import CreatorRow, ExtractionRow, MentionRow, VideoRow
 from tube.enums import ExtractionStatus, Stance
 from tube.schemas import Insight
 
-from .schemas import CompanyRecord, ExtractionRecord, MentionRecord, Producer
+from .schemas import CompanyRecord, ExtractionRecord, MentionRecord, Producer, StanceCount
 
 
 class ExtractionRepository:
@@ -162,7 +160,9 @@ class ExtractionRepository:
                     videos,
                     func.count(distinct(VideoRow.creator_id)),
                     last_mentioned_at,
-                    array_agg(MentionRow.stance),
+                    # both ordered by mention, so the n-th stance and the n-th channel belong together
+                    array_agg(aggregate_order_by(MentionRow.stance, MentionRow.id)),
+                    array_agg(aggregate_order_by(VideoRow.creator_id, MentionRow.id)),
                 )
                 .join(ExtractionRow, ExtractionRow.id == MentionRow.extraction_id)
                 .join(VideoRow, VideoRow.id == ExtractionRow.video_id)
@@ -178,10 +178,20 @@ class ExtractionRepository:
                     videos=video_count,
                     creators=creator_count,
                     last_mentioned_at=last_at,
-                    stances=Counter(Stance(stance) for stance in stances),
+                    stances=self._count_stances(stances, creator_ids),
                 )
-                for key, name, ticker, video_count, creator_count, last_at, stances in rows
+                for key, name, ticker, video_count, creator_count, last_at, stances, creator_ids in rows
             ]
+
+    @staticmethod
+    def _count_stances(stances: list[str], creator_ids: list[str]) -> dict[Stance, StanceCount]:
+        creators_by_stance: dict[Stance, list[str]] = {}
+        for stance, creator_id in zip(stances, creator_ids, strict=True):
+            creators_by_stance.setdefault(Stance(stance), []).append(creator_id)
+        return {
+            stance: StanceCount(videos=len(creators), creators=len(set(creators)))
+            for stance, creators in creators_by_stance.items()
+        }
 
     @staticmethod
     def _to_record(extraction_row: ExtractionRow) -> ExtractionRecord:

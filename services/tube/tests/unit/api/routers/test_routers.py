@@ -10,7 +10,7 @@ from tube.api.routers import channels, checks, companies, pages, videos
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
 from tube.enums import ExtractionStatus, Stance
 from tube.repositories.creators import CreatorRecord, CreatorSummary
-from tube.repositories.extractions import CompanyRecord, ExtractionRecord, MentionRecord, Producer
+from tube.repositories.extractions import CompanyRecord, ExtractionRecord, MentionRecord, Producer, StanceCount
 from tube.repositories.videos import VideoRecord
 from tube.schemas import InsightDraft
 from tube.services.channels import (
@@ -41,7 +41,7 @@ class FakeVideoService:
                 videos=2,
                 creators=1,
                 last_mentioned_at=datetime(2026, 11, 28, tzinfo=UTC),
-                stances={Stance.BULLISH: 2},
+                stances={Stance.BULLISH: StanceCount(videos=2, creators=1)},
             )
         ]
 
@@ -307,5 +307,5 @@ def test_second_check_is_refused() -> None:
 def test_companies_page_lists_them_with_the_tab_marked() -> None:
     page = build_client(FakeVideoService([])).get("/companies").text
     assert '<a href="/companies/SNT.WA">Synektik &lt;b&gt;</a>' in page
-    assert "2 bullish" in page
+    assert '2 bullish <span class="dim">&middot; 1 channel</span>' in page
     assert '<a href="/companies" aria-current="page">Companies</a>' in page

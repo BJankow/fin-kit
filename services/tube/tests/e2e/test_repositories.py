@@ -12,7 +12,7 @@ from tube.db import Settings
 from tube.db.models import Base
 from tube.enums import Action, Answer, Conviction, ExtractionStatus, HoldingPeriod, Provider, Stance
 from tube.repositories.creators import CreatorRecord, CreatorRepository
-from tube.repositories.extractions import ExtractionRepository, Producer
+from tube.repositories.extractions import ExtractionRepository, Producer, StanceCount
 from tube.repositories.videos import NewVideo, VideoRepository
 from tube.schemas import Company, Insight, Quote, TranscriptLine
 
@@ -172,6 +172,9 @@ def test_companies_count_current_results_and_take_the_newest_name() -> None:
         assert (company_record.key, company_record.name, company_record.ticker) == ("SNT.WA", "Synektik", "SNT.WA")
         assert (company_record.videos, company_record.creators) == (2, 1)
         assert company_record.last_mentioned_at == datetime(2026, 12, 2, tzinfo=UTC)
-        assert company_record.stances == {Stance.BULLISH: 1, Stance.BEARISH: 1}
+        assert company_record.stances == {
+            Stance.BULLISH: StanceCount(videos=1, creators=1),
+            Stance.BEARISH: StanceCount(videos=1, creators=1),
+        }
 
     run_in_own_database(check)

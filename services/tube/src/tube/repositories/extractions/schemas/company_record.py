@@ -4,6 +4,8 @@ from pydantic import BaseModel, Field
 
 from tube.enums import Stance
 
+from .stance_count import StanceCount
+
 
 class CompanyRecord(BaseModel):
     """One company across every current result that mentions it."""
@@ -14,6 +16,6 @@ class CompanyRecord(BaseModel):
     videos: int = Field(..., description="Videos that mention it.")
     creators: int = Field(..., description="Channels that mention it.")
     last_mentioned_at: datetime = Field(..., description="When the newest of those videos was published.")
-    stances: dict[Stance, int] = Field(
-        ..., description="How many mentions take each view; views nobody took are left out."
+    stances: dict[Stance, StanceCount] = Field(
+        ..., description="How many videos, from how many channels, take each view; views nobody took are left out."
     )
