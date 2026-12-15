@@ -28,7 +28,7 @@ def main(limit: int = 20) -> dict[str, Any]:
 
     :param limit: how many companies at most.
     :returns: `companies`, each with its `candidates`, the `symbol` picked when the name leaves no doubt, and
-        `needs_choice` when the model has to pick among the candidates.
+        `needs_choice` when the model has to pick among the candidates or confirm the pick.
     """
     with urllib.request.urlopen(f"http://tube:8000/api/companies/profiles/waiting?limit={limit}", timeout=30) as response:
         waiting = json.load(response)
@@ -38,9 +38,12 @@ def main(limit: int = 20) -> dict[str, Any]:
 def check(company: dict[str, Any]) -> dict[str, Any]:
     """Find a company's possible listings and pick one when only one company matches its name.
 
-    :param company: key, name, ticker and summary, as Tube gives them.
+    :param company: key, name, ticker, summary and the listing confirmed before, as Tube gives them.
     :returns: the company with `candidates`, `symbol` (None when not picked) and `needs_choice`.
     """
+    if company["symbol"]:
+        # a refresh: the listing was confirmed before, only its numbers are fetched again
+        return {**company, "candidates": [], "needs_choice": False}
     candidates = search(company["name"], company["ticker"])
     matching = [candidate for candidate in candidates if same_company(company["name"], candidate["name"])]
     # a misheard name finds nothing whole; its beginning often still finds the company
@@ -53,14 +56,32 @@ def check(company: dict[str, Any]) -> dict[str, Any]:
     matching_companies = {" ".join(words(candidate["name"])) for candidate in matching}
     symbol = None
     if len(matching_companies) == 1:
-        symbol = home_listing(matching, company["ticker"])["symbol"]
+        listing = home_listing(matching, company["ticker"])
+        if listing["exchange"] in SECONDARY_EXCHANGES:
+            # only listings abroad found: the name the stock data itself uses usually finds the home one
+            candidates = merge(candidates, search_once(listing["name"]))
+            matching = [candidate for candidate in candidates if words(candidate["name"]) == words(listing["name"])]
+            listing = home_listing(matching, company["ticker"])
+        symbol = listing["symbol"]
     return {
         **company,
         "candidates": candidates,
         "symbol": symbol,
-        # even with nothing found the checker gets a turn: a misheard name finds nothing until respelled
-        "needs_choice": symbol is None,
+        # even with nothing found the checker gets a turn: a misheard name finds nothing until respelled.
+        # A name match the reader's ticker does not back may be a namesake ("Synectis" found Synectics plc,
+        # not Synektik): the checker then compares what the video says the company does with the listing's
+        "needs_choice": symbol is None or not ticker_agrees(symbol, company["ticker"]),
     }
+
+
+def ticker_agrees(symbol: str, ticker: str | None) -> bool:
+    """Say whether the reader's ticker guess backs a listing found by name.
+
+    :param symbol: the listing's symbol on Yahoo Finance, such as XTB.WA.
+    :param ticker: the reader's guess, or None.
+    :returns: True when both are the same before any exchange suffix.
+    """
+    return bool(ticker) and symbol.upper().split(".")[0] == (ticker or "").upper().split(".")[0]
 
 
 def home_listing(listings: list[dict[str, str]], ticker: str | None) -> dict[str, str]:
@@ -83,8 +104,9 @@ def search(name: str, ticker: str | None) -> list[dict[str, str]]:
     :param ticker: the reader's guess, or None.
     :returns: listed shares and funds, in Yahoo's order, each once.
     """
-    # Yahoo finds "cyber_Folks" but not "Cyber Folks": a company's own spelling may join its words
-    queries = [name, name.replace(" ", "_"), name.replace(" ", ""), ticker]
+    # Yahoo finds "cyber_Folks" but not "Cyber Folks" or "Cyber-Folks": a company's own spelling may join its words
+    spaced = re.sub(r"[\s-]+", " ", name)
+    queries = [name, spaced.replace(" ", "_"), spaced.replace(" ", ""), ticker]
     return merge(*(search_once(query) for query in dict.fromkeys(query for query in queries if query)))
 
 
