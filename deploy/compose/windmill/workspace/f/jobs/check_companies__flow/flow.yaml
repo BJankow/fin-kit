@@ -1,0 +1,70 @@
+summary: Check companies
+description: 'Confirms each company the videos mention against Yahoo Finance and saves its profile in Tube. A model picks a listing only when the name leaves a doubt, and only among the listings found. Skipped while nothing waits.'
+value:
+  modules:
+    - id: companies
+      summary: Companies to check, with their listings
+      value:
+        type: script
+        path: f/jobs/companies_to_check
+        input_transforms:
+          limit:
+            type: javascript
+            expr: flow_input.limit
+      stop_after_if:
+        expr: result.companies.length === 0
+        skip_if_stopped: true
+    - id: each
+      summary: One company at a time
+      value:
+        type: forloopflow
+        iterator:
+          type: javascript
+          expr: results.companies.companies
+        skip_failures: true
+        parallel: false
+        modules:
+          - id: checker
+            summary: Pick a listing, when the name leaves a doubt
+            continue_on_error: true
+            skip_if:
+              expr: '!flow_input.iter.value.needs_choice'
+            value:
+              type: script
+              path: f/agents/company_checker
+              input_transforms:
+                server:
+                  type: static
+                  value: '$res:f/models/local_llm'
+                model:
+                  type: javascript
+                  expr: flow_input.model
+                company:
+                  type: javascript
+                  expr: flow_input.iter.value
+          - id: save
+            summary: Save the profile in Tube
+            value:
+              type: script
+              path: f/jobs/save_company_profile
+              input_transforms:
+                company:
+                  type: javascript
+                  expr: flow_input.iter.value
+                checker_step:
+                  type: javascript
+                  expr: 'flow_input.iter.value.needs_choice ? results.checker : null'
+schema:
+  $schema: 'https://json-schema.org/draft/2020-12/schema'
+  type: object
+  properties:
+    limit:
+      type: integer
+      description: How many companies at most.
+      default: 20
+    model:
+      type: string
+      description: Model that picks a listing when the name leaves a doubt.
+      default: qwen/qwen3.8-27b
+  required:
+    - model

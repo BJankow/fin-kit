@@ -1,0 +1,13 @@
+summary: Companies for a profile, with their possible stock listings
+description: ''
+lock: '!inline f/jobs/companies_to_check.script.lock'
+kind: script
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties:
+    limit:
+      type: integer
+      description: ''
+      default: 20
+  required: []

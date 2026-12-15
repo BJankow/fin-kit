@@ -1,0 +1,18 @@
+summary: Save a company's stock market profile in Tube
+description: ''
+lock: '!inline f/jobs/save_company_profile.script.lock'
+kind: script
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties:
+    checker_step:
+      type: object
+      description: ''
+      default: null
+    company:
+      type: object
+      description: ''
+      default: null
+  required:
+    - company

@@ -1,0 +1,31 @@
+summary: Pick which stock listing a creator meant
+description: ''
+lock: '!inline f/agents/company_checker.script.lock'
+kind: script
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties:
+    company:
+      type: object
+      description: ''
+      default: null
+    model:
+      type: string
+      description: ''
+      default: null
+      originalType: string
+    reasoning_effort:
+      type: string
+      description: ''
+      default: none
+      originalType: string
+    server:
+      type: object
+      description: ''
+      default: null
+      format: resource-customai
+  required:
+    - server
+    - model
+    - company
