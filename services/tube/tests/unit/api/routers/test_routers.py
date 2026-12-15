@@ -8,10 +8,17 @@ from fastapi.testclient import TestClient
 
 from tube.api.routers import channels, checks, companies, pages, videos
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
-from tube.enums import CompanyOrder, ExtractionStatus, Period, Stance
+from tube.enums import CompanyOrder, ExtractionStatus, Period, ProfileStatus, Stance
 from tube.repositories.company_profiles import CompanyProfile, CompanyProfileRecord, CompanyToProfile
 from tube.repositories.creators import CreatorRecord, CreatorSummary
-from tube.repositories.extractions import CompanyRecord, ExtractionRecord, MentionRecord, Producer, StanceCount
+from tube.repositories.extractions import (
+    CompanyRecord,
+    ExtractionRecord,
+    MentionRecord,
+    Producer,
+    StanceCount,
+    UnconfirmedCompany,
+)
 from tube.repositories.videos import VideoRecord
 from tube.schemas import InsightDraft
 from tube.services.channels import (
@@ -62,7 +69,20 @@ class FakeVideoService:
             stances={Stance.BULLISH: StanceCount(videos=2, creators=1)},
             profile=self.company_profile,
         )
-        return CompanyList(companies=[company_record], unconfirmed=3)
+        unconfirmed = [
+            UnconfirmedCompany(
+                key="synectik", name="Synectik <i>", ticker="SYN", videos=2, status=None, checked_at=None
+            ),
+            UnconfirmedCompany(
+                key="orlen",
+                name="Orlen",
+                ticker=None,
+                videos=1,
+                status=ProfileStatus.NOT_FOUND,
+                checked_at=datetime(2026, 12, 14, tzinfo=UTC),
+            ),
+        ]
+        return CompanyList(companies=[company_record], unconfirmed=unconfirmed)
 
     async def list_waiting(self, fingerprint: str) -> list[VideoTranscript]:
         return [
@@ -405,8 +425,10 @@ def test_a_confirmed_company_shows_the_listing_and_its_source() -> None:
     assert "Yahoo Finance</a>, fetched 15 Dec 2026" in page
 
 
-def test_the_page_says_how_many_unconfirmed_companies_are_left_out() -> None:
-    assert (
-        "3 companies left out: not confirmed by stock market data yet"
-        in build_client(FakeVideoService([])).get("/companies").text
-    )
+def test_the_page_lists_the_unconfirmed_companies_it_left_out() -> None:
+    page = build_client(FakeVideoService([])).get("/companies").text
+    assert '<details class="left-out">' in page
+    assert "2 companies left out: not confirmed by stock market data" in page
+    assert "Synectik &lt;i&gt;" in page
+    assert "not checked yet" in page
+    assert "no listing found, 14 Dec" in page

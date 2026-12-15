@@ -49,7 +49,9 @@ The fields are in [schemas/](src/tube/schemas/) and their allowed values in
 The fields a reader fills in are [InsightDraft](src/tube/schemas/insight_draft.py) and its parts.
 Tube serves them at `GET /api/videos/extraction-schema` and checks every answer against them.
 Their order matters: a model writes top to bottom, so quotes come before the opinion that rests
-on them, and the reason for the score before the score.
+on them, and the reason for the score before the score. A company's name comes twice: first as the
+transcript spells it (automatic captions mishear names), then the official name the reader
+repairs it to, which is what stock market data is searched for.
 
 The model and the instructions are not here: they belong to the reader, in Windmill's
 `f/agents/video_reader` ([Windmill](../../deploy/compose/windmill/README.md)). Change the form,
@@ -88,7 +90,8 @@ They are described in [models/](src/tube/db/models/) and created by
 - `GET /companies`: the Companies tab, every company mentioned that a stock listing confirmed,
   under the listing's name and ticker; mentions whose different spellings one listing confirmed
   count as one company. A name no listing confirmed is not counted, like a quote not found in
-  the transcript; a line under the list says how many were left out. Each
+  the transcript; a closed box under the list says how many were left out and opens to list them,
+  each with its name as written and whether it waits for a check or matched no listing. Each
   opinion says how many videos take it and from how many channels, since five bullish videos
   from one creator are one voice. A field above the list finds a company by name or ticker.
   Under the field, a row picks which videos count: from the last month, 3 months (the default:
@@ -128,8 +131,9 @@ They are described in [models/](src/tube/db/models/) and created by
     the video stops waiting for that reader
 - For a company checker, such as Windmill's `f/jobs/check_companies`, which looks each company up
   on Yahoo Finance:
-  - `GET /api/companies/profiles/waiting?limit=...`: companies with no profile or one older than
-    a month, with what the newest video says about each, the most mentioned first
+  - `GET /api/companies/profiles/waiting?limit=...`: companies with no profile, one older than a
+    month, or no listing found for a week (a misheard name a later reading may spell right), with
+    what the newest video says about each, the most mentioned first
   - `PUT /api/companies/{company_key}/profile`: stores the listing's profile, or `not_found` when
     no listing matched; the company then stays out of the Companies tab until checked again
 - `/docs`: all of it, to try in a browser

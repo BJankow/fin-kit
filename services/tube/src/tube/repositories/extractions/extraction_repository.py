@@ -8,7 +8,7 @@ from tube.db.models import CompanyProfileRow, CreatorRow, ExtractionRow, Mention
 from tube.enums import ExtractionStatus, ProfileStatus, Stance
 from tube.schemas import Insight
 
-from .schemas import CompanyRecord, ExtractionRecord, MentionRecord, Producer, StanceCount
+from .schemas import CompanyRecord, ExtractionRecord, MentionRecord, Producer, StanceCount, UnconfirmedCompany
 
 
 class ExtractionRepository:
@@ -198,25 +198,46 @@ class ExtractionRepository:
                 for key, name, ticker, summary, video_count, creator_count, last_at, stances, creator_ids in rows
             ]
 
-    async def count_unconfirmed(self, published_after: datetime | None = None) -> int:
-        """Count companies that current results mention but no stock listing confirmed, or none checked yet.
+    async def list_unconfirmed(self, published_after: datetime | None = None) -> list[UnconfirmedCompany]:
+        """List companies that current results mention but no stock listing confirmed, or none checked yet.
 
         :param published_after: counts only videos published after it; None counts them all.
-        :returns: how many.
+        :returns: the companies, the most mentioned first.
         """
+        newest_first = VideoRow.published_at.desc()
+        videos = func.count(distinct(VideoRow.id))
         async with self._async_sessionmaker() as session:
-            count = await session.scalar(
-                select(func.count(distinct(MentionRow.company_key)))
+            rows = await session.execute(
+                select(
+                    MentionRow.company_key,
+                    array_agg(aggregate_order_by(MentionRow.name, newest_first))[1],
+                    array_agg(aggregate_order_by(MentionRow.ticker, newest_first))[1],
+                    videos,
+                    CompanyProfileRow.status,
+                    CompanyProfileRow.fetched_at,
+                )
                 .join(ExtractionRow, ExtractionRow.id == MentionRow.extraction_id)
                 .join(VideoRow, VideoRow.id == ExtractionRow.video_id)
-                .outerjoin(CompanyProfileRow, self._confirms(CompanyProfileRow))
+                .outerjoin(CompanyProfileRow, CompanyProfileRow.company_key == MentionRow.company_key)
                 .where(
                     ExtractionRow.is_current,
                     self._published_after(published_after),
-                    CompanyProfileRow.company_key.is_(None),
+                    or_(CompanyProfileRow.company_key.is_(None), CompanyProfileRow.status != ProfileStatus.FOUND),
                 )
+                .group_by(MentionRow.company_key, CompanyProfileRow.status, CompanyProfileRow.fetched_at)
+                .order_by(videos.desc(), MentionRow.company_key)
             )
-            return count or 0
+            return [
+                UnconfirmedCompany(
+                    key=key,
+                    name=name,
+                    ticker=ticker,
+                    videos=video_count,
+                    status=None if status is None else ProfileStatus(status),
+                    checked_at=checked_at,
+                )
+                for key, name, ticker, video_count, status, checked_at in rows
+            ]
 
     @staticmethod
     def _confirms(company_profile_row: type[CompanyProfileRow]) -> ColumnElement[bool]:

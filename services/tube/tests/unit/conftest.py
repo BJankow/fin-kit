@@ -48,6 +48,7 @@ def _build_video_record(video_id: str = "video1", *, with_transcript: bool = Tru
 
 def _build_company_draft(name: str, ticker: str | None, quotes: list[str]) -> CompanyDraft:
     return CompanyDraft(
+        name_as_heard=name.lower(),
         name=name,
         ticker=ticker,
         quotes=quotes,

@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by, array_agg, distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -53,16 +53,26 @@ class CompanyProfileRepository:
                 if row.symbol
             }
 
-    async def list_waiting(self, fetched_before: datetime, limit: int) -> list[CompanyToProfile]:
-        """List companies that current results mention, with no profile or one fetched before a moment.
+    async def list_waiting(
+        self, found_before: datetime, not_found_before: datetime, limit: int
+    ) -> list[CompanyToProfile]:
+        """List companies that current results mention, with no profile or an old one.
 
-        :param fetched_before: a profile fetched before it is old.
+        :param found_before: a profile of a listing found, fetched before it, is old.
+        :param not_found_before: a "no listing found", fetched before it, is old.
         :param limit: how many at most.
         :returns: the companies, the most mentioned first.
         """
         newest_first = VideoRow.published_at.desc()
         has_fresh_profile = exists().where(
-            CompanyProfileRow.company_key == MentionRow.company_key, CompanyProfileRow.fetched_at >= fetched_before
+            CompanyProfileRow.company_key == MentionRow.company_key,
+            or_(
+                and_(CompanyProfileRow.status == ProfileStatus.FOUND, CompanyProfileRow.fetched_at >= found_before),
+                and_(
+                    CompanyProfileRow.status == ProfileStatus.NOT_FOUND,
+                    CompanyProfileRow.fetched_at >= not_found_before,
+                ),
+            ),
         )
         async with self._async_sessionmaker() as session:
             rows = await session.execute(

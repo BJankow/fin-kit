@@ -81,7 +81,7 @@ class VideoService:
             companies=sorted(
                 company_records, key=_SORT_KEYS[company_order], reverse=company_order != CompanyOrder.NAME
             ),
-            unconfirmed=await self._extraction_repository.count_unconfirmed(published_after),
+            unconfirmed=await self._extraction_repository.list_unconfirmed(published_after),
         )
 
     async def list_waiting(self, fingerprint: str) -> list[VideoTranscript]:

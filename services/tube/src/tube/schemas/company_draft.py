@@ -8,8 +8,20 @@ from .risk_draft import RiskDraft
 class CompanyDraft(BaseModel):
     """A company as the LLM returns it. Evidence comes first, the judgement last."""
 
+    name_as_heard: str = Field(
+        ...,
+        description=(
+            "The name exactly as the transcript first spells it, misspellings included: automatic captions often "
+            "mishear names."
+        ),
+    )
     name: str = Field(
-        ..., description="Usual name of the company, fund or cryptocurrency, in its base form and spelled correctly."
+        ...,
+        description=(
+            "The official name of the company, fund or cryptocurrency, in its base form, as it is listed on a stock "
+            "exchange. Repair the spelling of name_as_heard; when unsure, write the most likely name: stock market "
+            "data checks it later."
+        ),
     )
     ticker: str | None = Field(
         ...,

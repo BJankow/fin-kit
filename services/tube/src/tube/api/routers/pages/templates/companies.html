@@ -80,7 +80,25 @@
   {% elif find %}<p class="dim">No company matches "{{ find }}".</p>
   {% elif period == "all" %}<p class="dim">No company mentioned yet.</p>
   {% else %}<p class="dim">No company mentioned in videos from the last {{ period_labels[period] }}.</p>{% endif %}
-  {% if unconfirmed %}<p class="dim">{{ unconfirmed }} compan{{ "ies" if unconfirmed != 1 else "y" }} left out: not confirmed by stock market data yet. A name that matches no listing is not counted, like a quote not found in the transcript.</p>{% endif %}
+  {% if unconfirmed %}
+  <details class="left-out">
+    <summary>{{ unconfirmed | length }} compan{{ "ies" if unconfirmed | length != 1 else "y" }} left out: not confirmed by stock market data <span class="toggle"></span></summary>
+    <p class="dim">A name that matches no stock listing is not counted, like a quote not found in the transcript. Windmill's check_companies looks each one up on Yahoo Finance every hour; one with no listing found is tried again after a week.</p>
+    <table>
+      <thead><tr><th>Name as the reader wrote it</th><th>Ticker guessed</th><th>Videos</th><th>Check</th></tr></thead>
+      <tbody>
+      {% for company in unconfirmed %}
+      <tr>
+        <td class="name">{{ company.name }}</td>
+        <td class="dim">{{ company.ticker or "" }}</td>
+        <td>{{ company.videos }}</td>
+        <td class="dim">{% if company.status == "not_found" %}no listing found, {{ company.checked_at.strftime("%d %b") }}{% else %}not checked yet{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endif %}
 </article>
 <script>
   // typing filters at once; the links then carry the words, so a new period or sort keeps them

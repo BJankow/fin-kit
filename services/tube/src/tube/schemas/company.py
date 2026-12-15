@@ -9,7 +9,10 @@ from .risk import Risk
 class Company(BaseModel):
     """What one video says about one company, fund or cryptocurrency."""
 
-    name: str = Field(..., description="Its usual name.")
+    name_as_heard: str | None = Field(
+        default=None, description="Its name as the transcript spells it. Null in results read before it was asked."
+    )
+    name: str = Field(..., description="Its official name, as the reader repaired it.")
     ticker: str | None = Field(..., description="Yahoo Finance symbol. Null when not known.")
     quotes: list[Quote] = Field(..., description="Quotes the rest rests on; never empty.")
     key_points: list[str] = Field(..., description="What was said, one fact each.")

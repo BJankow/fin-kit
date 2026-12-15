@@ -4,6 +4,8 @@ from tube.repositories.company_profiles import CompanyProfile, CompanyProfileRep
 
 # companies change slowly; a month keeps sector and market value close without asking every hour
 _PROFILE_LIFETIME = timedelta(days=30)
+# a miss is more often a misheard name a later reading spells right, so it is tried again sooner
+_NOT_FOUND_LIFETIME = timedelta(days=7)
 
 
 class CompanyProfileService:
@@ -17,12 +19,15 @@ class CompanyProfileService:
         self._company_profile_repository = company_profile_repository
 
     async def list_waiting(self, limit: int) -> list[CompanyToProfile]:
-        """List companies with no profile, or one older than a month.
+        """List companies with no profile, one older than a month, or no listing found for a week.
 
         :param limit: how many at most.
         :returns: the companies, the most mentioned first.
         """
-        return await self._company_profile_repository.list_waiting(datetime.now(UTC) - _PROFILE_LIFETIME, limit)
+        now = datetime.now(UTC)
+        return await self._company_profile_repository.list_waiting(
+            found_before=now - _PROFILE_LIFETIME, not_found_before=now - _NOT_FOUND_LIFETIME, limit=limit
+        )
 
     async def save(self, company_key: str, company_profile: CompanyProfile) -> None:
         """Store a company's profile, replacing the one before.

@@ -6,7 +6,7 @@ import pytest
 
 from tube.enums import CompanyOrder, ProfileStatus, Stance
 from tube.repositories.company_profiles import CompanyProfileRecord, CompanyProfileRepository
-from tube.repositories.extractions import CompanyRecord, ExtractionRepository, StanceCount
+from tube.repositories.extractions import CompanyRecord, ExtractionRepository, StanceCount, UnconfirmedCompany
 from tube.repositories.videos import VideoRepository
 from tube.services.extractions import ExtractionService
 from tube.services.videos import VideoService
@@ -57,8 +57,8 @@ class FakeExtractionRepository:
             _build_company("ACP.WA", videos=1, bullish=1, bearish=0, day=2),
         ]
 
-    async def count_unconfirmed(self, published_after: datetime | None = None) -> int:
-        return 4
+    async def list_unconfirmed(self, published_after: datetime | None = None) -> list[UnconfirmedCompany]:
+        return [UnconfirmedCompany(key="x", name="X", ticker=None, videos=1, status=None, checked_at=None)]
 
 
 class FakeCompanyProfileRepository:
@@ -94,7 +94,7 @@ def test_a_company_shows_its_listings_name_and_ticker() -> None:
     company_list = asyncio.run(_build_video_service().list_companies())
     assert {company.shown_name for company in company_list.companies} >= {"Praised S.A.", "asseco Poland S.A."}
     assert {company.shown_ticker for company in company_list.companies} == {"PRA.WA", "DIS.WA", "ACP.WA"}
-    assert company_list.unconfirmed == 4
+    assert [company.name for company in company_list.unconfirmed] == ["X"]
 
 
 def test_every_word_must_be_in_the_name_or_ticker() -> None:
