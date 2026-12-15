@@ -1,5 +1,5 @@
 from tube.clients.youtube import YoutubeClient
-from tube.repositories.creators import CreatorRecord, CreatorRepository
+from tube.repositories.creators import CreatorRecord, CreatorRepository, CreatorSummary
 
 from .exceptions import ChannelNotFollowedError
 
@@ -23,10 +23,17 @@ class ChannelService:
         """
         return await self._creator_repository.list_followed()
 
+    async def list_summaries(self) -> list[CreatorSummary]:
+        """List the channels worth browsing, with numbers about their videos.
+
+        :returns: the followed channels first, then the removed ones that left videos.
+        """
+        return await self._creator_repository.list_summaries()
+
     async def follow(self, channel_link: str) -> CreatorRecord:
         """Follow a channel.
 
-        .. note:: Its newest videos are read at the next check, which costs money.
+        .. note:: Its newest videos get their captions at the next check, and Windmill's reader reads them after.
 
         :param channel_link: link to the channel, its @name or its ID.
         :returns: the channel.

@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from tube.api.routers import channels, checks, companies, pages, videos
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
 from tube.enums import ExtractionStatus, Stance
-from tube.repositories.creators import CreatorRecord
+from tube.repositories.creators import CreatorRecord, CreatorSummary
 from tube.repositories.extractions import CompanyRecord, ExtractionRecord, MentionRecord, Producer
 from tube.repositories.videos import VideoRecord
 from tube.schemas import InsightDraft
@@ -91,6 +91,23 @@ class FakeChannelService:
 
     async def list_followed(self) -> list[CreatorRecord]:
         return self.followed
+
+    async def list_summaries(self) -> list[CreatorSummary]:
+        return [
+            CreatorSummary(
+                id=creator_record.id,
+                name=creator_record.name,
+                is_followed=True,
+                videos=3,
+                last_published_at=datetime(2026, 11, 28, tzinfo=UTC),
+                average_watch_score=6.5,
+            )
+            for creator_record in self.followed
+        ] + [
+            CreatorSummary(
+                id="UC0", name="Gone", is_followed=False, videos=1, last_published_at=None, average_watch_score=None
+            )
+        ]
 
     async def follow(self, channel_link: str) -> CreatorRecord:
         if self.raises:
@@ -216,11 +233,24 @@ def test_channels_are_added_and_removed() -> None:
     assert client.post("/api/channels", json=link, headers={"X-Tube-Action": "follow"}).status_code == 201
     assert client.delete("/api/channels/UC1").status_code == 204
     assert client.get("/api/channels").json() == [{"id": "UC2", "name": "@new"}]
-    assert 'data-unfollow="UC2"' in client.get("/channels").text
+    assert 'data-unfollow="UC2"' in client.get("/settings").text
 
 
-def test_channel_name_is_escaped_on_its_page() -> None:
-    assert "Creator &lt;b&gt;" in build_client(FakeVideoService([])).get("/channels").text
+@pytest.mark.parametrize("path", ["/channels", "/settings"])
+def test_channel_name_is_escaped(path: str) -> None:
+    assert "Creator &lt;b&gt;" in build_client(FakeVideoService([])).get(path).text
+
+
+def test_channels_page_is_for_browsing_and_settings_for_changing() -> None:
+    client = build_client(FakeVideoService([]))
+    channels_page = client.get("/channels").text
+    assert "<td>6.5</td>" in channels_page
+    assert "removed" in channels_page
+    assert "data-unfollow" not in channels_page
+    settings_page = client.get("/settings").text
+    assert 'id="follow"' in settings_page
+    assert "costs money" not in settings_page
+    assert '<a class="end" href="/settings" aria-current="page">' in settings_page
 
 
 def test_channel_page_lists_only_its_videos_with_the_tab_marked(video_insight: VideoInsight) -> None:

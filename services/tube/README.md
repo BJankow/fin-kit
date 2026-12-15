@@ -11,7 +11,7 @@ Tube's form for each video; Tube checks the answer against the transcript and st
 
 ## Follow a channel
 
-On the Insights page, open the Channels tab, paste a link such as
+On the Insights page, open the Settings tab, paste a link such as
 `https://www.youtube.com/@zawodinwestor` and click Add. The list is saved in the database.
 
 - A new channel's newest videos, up to 15, are found at the next check and then read.
@@ -87,9 +87,12 @@ They are described in [models/](src/tube/db/models/) and created by
   (a red dot when outdated or built from uncommitted code)
 - `GET /companies`: the Companies tab, every company mentioned, the most mentioned first
 - `GET /companies/{company_key}`: everything said about one company, as a page
-- `GET /channels`: the Channels tab, to add and remove channels; a channel's name opens its page
+- `GET /channels`: the Channels tab, to browse: every followed channel, and removed ones that left
+  videos, with how many videos, the newest and their average watch score; a name opens its page
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the
   channel's name in a video's dim line opens it too
+- `GET /settings`: the Settings tab, to add and remove channels, and a link to Glance's Status
+  page, which stays in Glance so it answers when Tube does not
 - `GET /api/channels`, `POST /api/channels`, `DELETE /api/channels/{channel_id}`: the same,
   as JSON
 - `GET /api/videos`: the newest videos with their results

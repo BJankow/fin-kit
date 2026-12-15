@@ -53,12 +53,12 @@ def build_router(video_service: VideoService, channel_service: ChannelService) -
 
     @router.get("/channels")
     async def show_channels(request: Request) -> HTMLResponse:
-        """Show the followed channels, with a form to add one.
+        """Show the channels to browse, each with numbers about its videos.
 
         :param request: the request.
         :returns: the page.
         """
-        channels = await channel_service.list_followed()
+        channels = await channel_service.list_summaries()
         return templates.TemplateResponse(request, "channels.html", {"channels": channels})
 
     @router.get("/channels/{channel_id}")
@@ -73,5 +73,15 @@ def build_router(video_service: VideoService, channel_service: ChannelService) -
         return templates.TemplateResponse(
             request, "insights.html", {"videos": videos, "channel_id": channel_id}, 200 if videos else 404
         )
+
+    @router.get("/settings")
+    async def show_settings(request: Request) -> HTMLResponse:
+        """Show the followed channels, with a form to add one and buttons to remove them.
+
+        :param request: the request.
+        :returns: the page.
+        """
+        channels = await channel_service.list_followed()
+        return templates.TemplateResponse(request, "settings.html", {"channels": channels})
 
     return router

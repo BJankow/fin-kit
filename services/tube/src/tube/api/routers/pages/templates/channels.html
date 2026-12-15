@@ -1,61 +1,22 @@
 {% extends "base.html" %}
 {% block title %}Channels{% endblock %}
 {% block content %}
+<h3 class="widget-title">Channels</h3>
+{% if channels %}
 <article>
-  <form id="follow">
-    <input name="link" placeholder="https://www.youtube.com/@name" aria-label="Link to a YouTube channel" maxlength="500" required>
-    <button>Add</button>
-  </form>
-  <p class="warn" id="error" role="alert" hidden></p>
-  <p class="dim">Its newest videos, up to 15, are read at the next check, within 30 minutes, and each reading costs money.</p>
-  {% if channels %}
   <table>
+    <thead><tr><th>Channel</th><th>Videos</th><th>Newest</th><th>Average score</th></tr></thead>
     <tbody>
     {% for channel in channels %}
-    <tr>
-      <td class="name"><a href="/channels/{{ channel.id }}">{{ channel.name }}</a></td>
-      <td style="text-align: right"><button data-unfollow="{{ channel.id }}" data-name="{{ channel.name }}">Remove</button></td>
+    <tr{% if not channel.is_followed %} class="dim"{% endif %}>
+      <td class="name"><a href="/channels/{{ channel.id }}">{{ channel.name }}</a>{% if not channel.is_followed %} <span class="dim">removed</span>{% endif %}</td>
+      <td>{{ channel.videos }}</td>
+      <td>{{ channel.last_published_at.strftime("%d %b") if channel.last_published_at else "" }}</td>
+      <td>{{ "%.1f" | format(channel.average_watch_score) if channel.average_watch_score is not none else "" }}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
-  <p class="dim">Removing a channel keeps its videos and what was read from them.</p>
-  {% else %}<p>No channels yet.</p>{% endif %}
 </article>
-<script>
-  const error = document.getElementById("error");
-
-  async function send(button, url, options) {
-    button.disabled = true;
-    error.hidden = true;
-    try {
-      const response = await fetch(url, options);
-      if (response.ok) return location.reload();
-      const { detail } = await response.json();
-      error.textContent = typeof detail === "string" ? detail : "This does not look like a link to a channel.";
-    } catch {
-      error.textContent = "Tube did not answer. Is it still running?";
-    }
-    error.hidden = false;
-    button.disabled = false;
-  }
-
-  document.getElementById("follow").addEventListener("submit", (event) => {
-    event.preventDefault();
-    const form = event.target;
-    send(form.querySelector("button"), "/api/channels", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Tube-Action": "follow" },
-      body: JSON.stringify({ link: form.link.value }),
-    });
-  });
-
-  for (const button of document.querySelectorAll("[data-unfollow]")) {
-    button.addEventListener("click", () => {
-      if (confirm(`Stop following ${button.dataset.name}?`)) {
-        send(button, `/api/channels/${button.dataset.unfollow}`, { method: "DELETE" });
-      }
-    });
-  }
-</script>
+{% else %}<p class="dim">No channels yet. Add one in <a href="/settings">Settings</a>.</p>{% endif %}
 {% endblock %}
