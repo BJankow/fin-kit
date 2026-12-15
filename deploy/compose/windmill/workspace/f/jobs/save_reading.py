@@ -40,7 +40,10 @@ def save_failure(video_id: str, reader: dict[str, Any], error: str) -> dict[str,
     :param error: what went wrong.
     :returns: what was recorded.
     """
-    call_tube("POST", f"videos/{video_id}/failures", {"reader": reader, "error": error})
+    try:
+        call_tube("POST", f"videos/{video_id}/failures", {"reader": reader, "error": error})
+    except urllib.error.HTTPError as http_error:
+        raise RuntimeError(f"Tube answered {http_error.code}: {http_error.read().decode()}") from http_error
     return {"saved": "failure", "error": error}
 
 

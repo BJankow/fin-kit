@@ -18,6 +18,9 @@ def main(reader: str, model: str, provider: str = "local", video_id: str = "", l
     :param limit: at most this many waiting videos.
     :returns: `reader` for Tube, and `videos`, each with its ID and the message for the reader.
     """
+    if not model:
+        # a flow started through the API gets no defaults, so its model input arrives empty
+        raise ValueError("No model given: pass the flow's input `model`")
     # what shapes an answer: the script's version (prompt and settings), the model and Tube's form;
     # a change to any of them is a new reader, whose failures count afresh
     script_hash = call_windmill(f"scripts/get/p/{reader}")["hash"]

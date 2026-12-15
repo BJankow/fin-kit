@@ -96,4 +96,5 @@ schema:
       type: string
       description: Model the reader uses, as LM Studio spells it
       default: qwen/qwen3.8-27b
-  required: []
+  required:
+    - model

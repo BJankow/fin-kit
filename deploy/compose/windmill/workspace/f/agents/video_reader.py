@@ -56,7 +56,7 @@ class customai(TypedDict):  # lower case: Windmill finds the resource type by th
 
 
 def main(
-    server: customai, message: str, model: str = "qwen/qwen3.8-27b", reasoning_effort: str = "none", max_tokens: int = 16000
+    server: customai, message: str, model: str, reasoning_effort: str = "none", max_tokens: int = 16000
 ) -> dict[str, Any]:
     """Have the model read one video and answer in Tube's form.
 

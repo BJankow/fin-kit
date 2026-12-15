@@ -19,7 +19,7 @@ schema:
     model:
       type: string
       description: ''
-      default: qwen/qwen3.8-27b
+      default: null
       originalType: string
     reasoning_effort:
       type: string
@@ -33,3 +33,4 @@ schema:
   required:
     - server
     - message
+    - model
