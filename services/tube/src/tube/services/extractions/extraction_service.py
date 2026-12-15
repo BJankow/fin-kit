@@ -6,6 +6,7 @@ from tube.repositories.extractions import ExtractionRepository, Producer
 from tube.repositories.videos import VideoRecord, VideoRepository
 
 from .insight_checker import InsightChecker
+from .schemas import ReadCount
 
 logger = Logger(__name__)
 
@@ -39,11 +40,13 @@ class ExtractionService:
         # a rerun asked for over HTTP and the watcher must not read the same video twice at once
         self._lock = asyncio.Lock()
 
-    async def read_new(self) -> None:
+    async def read_new(self) -> ReadCount:
         """Read every video of a followed channel that has a transcript and was never read. Outdated results are left alone.
 
+        :returns: how many were read and how many failed.
         :raises LlmUnavailableError: when the LLM could not be asked; the rest waits for the next time.
         """
+        read_count = ReadCount(read=0, failed=0)
         async with self._lock:
             for video_record in await self._video_repository.list_never_read(
                 self._producer.fingerprint, self._max_failures
@@ -55,6 +58,10 @@ class ExtractionService:
                     await self._read(video_record)
                 except ExtractionFailedError as error:
                     logger.warning("Could not read %s: %s", video_record.id, error)
+                    read_count.failed += 1
+                else:
+                    read_count.read += 1
+        return read_count
 
     async def reread(self, video_record: VideoRecord) -> None:
         """Read a video again. The new result becomes the current one, the old one stays stored.

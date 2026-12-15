@@ -1,14 +1,12 @@
-import asyncio
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager, suppress
-from datetime import timedelta
+from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import APIRouter, FastAPI
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from youtube_transcript_api import YouTubeTranscriptApi
 
-from tube.api.routers import channels, companies, pages, videos
+from tube.api.routers import channels, checks, companies, pages, videos
 from tube.clients.llm import ExtractionConfig, build_llm_client
 from tube.clients.llm import Settings as LlmSettings
 from tube.clients.youtube import YoutubeClient
@@ -28,7 +26,7 @@ def build_app(settings: Settings, db_settings: DbSettings, llm_settings: LlmSett
     :param settings: settings of the service.
     :param db_settings: connection to Postgres.
     :param llm_settings: access to the LLM providers.
-    :returns: the app; it starts watching the channels when it starts.
+    :returns: the app.
     """
     engine = create_async_engine(db_settings.url, pool_pre_ping=True)
     sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
@@ -61,17 +59,12 @@ def build_app(settings: Settings, db_settings: DbSettings, llm_settings: LlmSett
         creator_repository=creator_repository,
         video_repository=video_repository,
         extraction_service=extraction_service,
-        poll_interval=timedelta(minutes=settings.poll_minutes),
     )
-    channel_service = ChannelService(youtube_client, creator_repository, channel_watcher)
+    channel_service = ChannelService(youtube_client, creator_repository)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
-        watching = asyncio.create_task(channel_watcher.run())
         yield
-        watching.cancel()
-        with suppress(asyncio.CancelledError):
-            await watching
         await http_client.aclose()
         await llm_client.close()
         await engine.dispose()
@@ -80,6 +73,7 @@ def build_app(settings: Settings, db_settings: DbSettings, llm_settings: LlmSett
     api_router = APIRouter(prefix="/api")
     api_router.include_router(videos.build_router(video_service))
     api_router.include_router(channels.build_router(channel_service))
+    api_router.include_router(checks.build_router(channel_watcher))
     api_router.include_router(companies.build_router(video_service))
 
     @api_router.get("/health", tags=["health"])

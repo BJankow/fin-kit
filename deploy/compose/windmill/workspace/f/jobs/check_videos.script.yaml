@@ -1,0 +1,9 @@
+summary: Check Tube's channels and read new videos
+description: ''
+lock: '!inline f/jobs/check_videos.script.lock'
+kind: script
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties: {}
+  required: []

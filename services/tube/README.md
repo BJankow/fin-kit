@@ -11,14 +11,16 @@ of [Glance](../../deploy/compose/glance/README.md).
 On the Insights page, click "channels" at the top, paste a link such as
 `https://www.youtube.com/@zawodinwestor` and click Add. The list is saved in the database.
 
-- A new channel's newest videos, up to 15, are read right away, and each reading
+- A new channel's newest videos, up to 15, are read at the next check, and each reading
   [costs money](#cost).
 - Removing a channel keeps its videos and results, but nothing more is read from it. A
   video being read at that moment is still finished.
 
 ## How it works
 
-Every 30 minutes, for each followed channel:
+Tube has no timer of its own. Windmill's job `f/jobs/check_videos` asks it for a check every
+30 minutes ([Windmill](../../deploy/compose/windmill/README.md)), so each check shows there among
+the runs, with what it did or why it failed. A check, for each followed channel:
 
 1. It reads the channel's feed and saves the new videos. Shorts are skipped.
 2. It downloads the captions, Polish or English. A video without captions is tried again
@@ -114,6 +116,8 @@ They are described in [models/](src/tube/db/models/) and created by
   as JSON
 - `GET /api/videos`: the newest videos with their results
 - `GET /api/companies/{company_key}/mentions`: the same as the company page, as JSON
+- `POST /api/checks`: checks every channel once and reads the new videos; answers when done.
+  Refused with 409 while another check runs, and 502 when the LLM cannot be asked
 - `POST /api/videos/{video_id}/extractions`: reads a video again
 - `/docs`: all of it, to try in a browser
 

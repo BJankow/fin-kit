@@ -1,25 +1,20 @@
 from tube.clients.youtube import YoutubeClient
 from tube.repositories.creators import CreatorRecord, CreatorRepository
 
-from .channel_watcher import ChannelWatcher
 from .exceptions import ChannelNotFollowedError
 
 
 class ChannelService:
     """Keeps the list of followed channels."""
 
-    def __init__(
-        self, youtube_client: YoutubeClient, creator_repository: CreatorRepository, channel_watcher: ChannelWatcher
-    ) -> None:
+    def __init__(self, youtube_client: YoutubeClient, creator_repository: CreatorRepository) -> None:
         """Create the service.
 
         :param youtube_client: finds a channel by its link.
         :param creator_repository: holds the list.
-        :param channel_watcher: checks a new channel right away.
         """
         self._youtube_client = youtube_client
         self._creator_repository = creator_repository
-        self._channel_watcher = channel_watcher
 
     async def list_followed(self) -> list[CreatorRecord]:
         """List the followed channels.
@@ -31,7 +26,7 @@ class ChannelService:
     async def follow(self, channel_link: str) -> CreatorRecord:
         """Follow a channel.
 
-        .. note:: Its newest videos are read soon after, which costs money.
+        .. note:: Its newest videos are read at the next check, which costs money.
 
         :param channel_link: link to the channel, its @name or its ID.
         :returns: the channel.
@@ -42,7 +37,6 @@ class ChannelService:
         channel_feed = await self._youtube_client.fetch_feed(channel_id)
         creator_record = CreatorRecord(id=channel_id, name=channel_feed.name)
         await self._creator_repository.follow(creator_record)
-        self._channel_watcher.check_soon()
         return creator_record
 
     async def unfollow(self, channel_id: str) -> None:

@@ -6,14 +6,20 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from tube.api.routers import channels, companies, pages, videos
-from tube.clients.llm import InsightDraft
+from tube.api.routers import channels, checks, companies, pages, videos
+from tube.clients.llm import InsightDraft, LlmUnavailableError
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
 from tube.enums import ExtractionStatus
 from tube.repositories.creators import CreatorRecord
 from tube.repositories.extractions import ExtractionRecord, MentionRecord, Producer
 from tube.repositories.videos import VideoRecord
-from tube.services.channels import ChannelNotFollowedError, ChannelService
+from tube.services.channels import (
+    ChannelNotFollowedError,
+    ChannelService,
+    ChannelWatcher,
+    CheckReport,
+    CheckRunningError,
+)
 from tube.services.extractions import InsightChecker
 from tube.services.videos import TranscriptMissingError, VideoInsight, VideoNotFoundError, VideoService
 
@@ -158,3 +164,32 @@ def test_follow_errors(error: Exception, status: int) -> None:
 def test_unfollow_unknown_channel() -> None:
     client = build_client(FakeVideoService([]), FakeChannelService(raises=ChannelNotFollowedError()))
     assert client.delete("/api/channels/UC9").status_code == 404
+
+
+class FakeChannelWatcher:
+    def __init__(self, raises: Exception | None = None) -> None:
+        self.raises = raises
+
+    async def check_once(self) -> CheckReport:
+        if self.raises:
+            raise self.raises
+        return CheckReport(channels=2, new_videos=1, transcripts=1, read=1, failed=0)
+
+
+def build_checks_client(fake_channel_watcher: FakeChannelWatcher) -> TestClient:
+    app = FastAPI()
+    app.include_router(checks.build_router(cast(ChannelWatcher, fake_channel_watcher)), prefix="/api")
+    return TestClient(app)
+
+
+def test_check_needs_the_header_and_reports() -> None:
+    client = build_checks_client(FakeChannelWatcher())
+    assert client.post("/api/checks").status_code == 422
+    response = client.post("/api/checks", headers={"X-Tube-Action": "check"})
+    assert response.json() == {"channels": 2, "new_videos": 1, "transcripts": 1, "read": 1, "failed": 0}
+
+
+@pytest.mark.parametrize(("error", "status"), [(CheckRunningError(), 409), (LlmUnavailableError("off"), 502)])
+def test_check_errors(error: Exception, status: int) -> None:
+    client = build_checks_client(FakeChannelWatcher(raises=error))
+    assert client.post("/api/checks", headers={"X-Tube-Action": "check"}).status_code == status
