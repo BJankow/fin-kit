@@ -170,6 +170,7 @@ def test_companies_count_current_results_and_take_the_newest_name() -> None:
 
         [company_record] = await extractions.list_companies()
         assert (company_record.key, company_record.name, company_record.ticker) == ("SNT.WA", "Synektik", "SNT.WA")
+        assert company_record.summary == "current"
         assert (company_record.videos, company_record.creators) == (2, 1)
         assert company_record.last_mentioned_at == datetime(2026, 12, 2, tzinfo=UTC)
         assert company_record.stances == {

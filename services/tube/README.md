@@ -92,7 +92,9 @@ They are described in [models/](src/tube/db/models/) and created by
   an old opinion is not a current one), year or all time (`?period=`). A column's name sorts by
   it, its triangle gold while in use (`?order=`): best opinion (the default: bullish videos minus
   bearish ones), most videos, latest or name. An ⓘ by each column name explains it and its sort;
-  one by each company shows how its numbers add up. The links keep the search words (`?find=`)
+  one by each company shows what the newest video says about it, and one in each Opinions cell how
+  its score adds up. Bullish and bearish always show, 0 included, so the two compare at a glance.
+  The links keep the search words (`?find=`)
 - `GET /companies/{company_key}`: everything said about one company, as a page
 - `GET /channels`: the Channels tab, to browse: every followed channel, and removed ones that left
   videos, with how many videos, the newest and their average watch score; a name opens its page

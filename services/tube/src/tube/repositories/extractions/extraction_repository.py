@@ -160,6 +160,7 @@ class ExtractionRepository:
                     # the newest spelling: captions misspell names, and later readings may correct them
                     array_agg(aggregate_order_by(MentionRow.name, newest_first))[1],
                     array_agg(aggregate_order_by(MentionRow.ticker, newest_first))[1],
+                    array_agg(aggregate_order_by(MentionRow.summary, newest_first))[1],
                     videos,
                     func.count(distinct(VideoRow.creator_id)),
                     last_mentioned_at,
@@ -181,12 +182,13 @@ class ExtractionRepository:
                     key=key,
                     name=name,
                     ticker=ticker,
+                    summary=summary,
                     videos=video_count,
                     creators=creator_count,
                     last_mentioned_at=last_at,
                     stances=self._count_stances(stances, creator_ids),
                 )
-                for key, name, ticker, video_count, creator_count, last_at, stances, creator_ids in rows
+                for key, name, ticker, summary, video_count, creator_count, last_at, stances, creator_ids in rows
             ]
 
     @staticmethod

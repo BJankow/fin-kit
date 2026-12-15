@@ -20,6 +20,7 @@ def _build_company(name: str, videos: int, bullish: int, bearish: int, day: int)
         key=name.upper(),
         name=name,
         ticker=f"{name[:3].upper()}.WA",
+        summary="",
         videos=videos,
         creators=1,
         last_mentioned_at=datetime(2026, 12, day, tzinfo=UTC),

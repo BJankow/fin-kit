@@ -41,6 +41,7 @@ class FakeVideoService:
                 key="SNT.WA",
                 name="Synektik <b>",
                 ticker="SNT.WA",
+                summary="Bought more <i>.",
                 videos=2,
                 creators=1,
                 last_mentioned_at=datetime(2026, 11, 28, tzinfo=UTC),
@@ -316,7 +317,9 @@ def test_companies_page_lists_them_with_the_tab_marked() -> None:
     assert 'data-find="synektik &lt;b&gt; snt.wa snt.wa"' in page
     assert 'id="find" type="search"' in page
     assert 'aria-label="About Opinions"' in page
-    assert "Best opinion: 2 bullish &minus; 0 bearish = 2" in page
+    assert "Score 2: 2 bullish &minus; 0 bearish" in page
+    assert '<span class="tag none">0 bearish</span>' in page
+    assert "Bought more &lt;i&gt;." in page
 
 
 def test_companies_page_marks_its_defaults_and_keeps_the_other_choices_in_links() -> None:
