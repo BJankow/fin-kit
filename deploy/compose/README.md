@@ -58,7 +58,7 @@ not.
 
 Tube and the agents in Windmill also need LM Studio, which runs outside Docker and is started
 by hand after every reboot: see [Use a local model](tube/README.md#use-a-local-model). The tile
-"Local model" on Insights turns red when the containers cannot reach it.
+"Local model" on the Status page turns red when the containers cannot reach it.
 
 Then open <http://fin-kit.localhost>. To follow YouTube channels, add them on its
 [Insights page](../../services/tube/README.md#follow-a-channel). Agents and their schedules are in
