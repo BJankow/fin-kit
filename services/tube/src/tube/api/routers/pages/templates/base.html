@@ -94,6 +94,8 @@
   <a href="/companies" {% if path.startswith("/companies") %}aria-current="page"{% endif %}>Companies</a>
   <a href="/channels" {% if path.startswith("/channels") %}aria-current="page"{% endif %}>Channels</a>
   <a href="/settings" {% if path == "/settings" %}aria-current="page"{% endif %}>Settings</a>
+  {# a new tab: inside Glance the docs would be squeezed into Tube's box #}
+  <a href="/docs" target="_blank" rel="noopener" title="Tube's API, for development">API &#8599;</a>
 </nav>
 {% block content %}{% endblock %}
 </body>

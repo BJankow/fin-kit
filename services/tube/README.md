@@ -97,6 +97,7 @@ They are described in [models/](src/tube/db/models/) and created by
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the
   channel's name in a video's dim line opens it too
 - `GET /settings`: the Settings tab, to add and remove channels
+- `GET /docs`: the API's documentation, which FastAPI writes; the API link after the tabs opens it
 - `GET /api/channels`, `POST /api/channels`, `DELETE /api/channels/{channel_id}`: the same,
   as JSON
 - `GET /api/videos`: the newest videos with their results
