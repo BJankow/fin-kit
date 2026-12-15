@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by, array_agg, distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import aliased
 
 from tube.db.models import CompanyProfileRow, ExtractionRow, MentionRow, VideoRow
 from tube.enums import ProfileStatus
@@ -61,9 +62,11 @@ class CompanyProfileRepository:
         :param found_before: a profile of a listing found, fetched before it, is old.
         :param not_found_before: a "no listing found", fetched before it, is old.
         :param limit: how many at most.
-        :returns: the companies, the most mentioned first.
+        :returns: the companies, the most mentioned first, each with the listing confirmed before, if any.
         """
         newest_first = VideoRow.published_at.desc()
+        # its own name, so the fresh-profile check below still correlates with the mention, not with this
+        confirmed = aliased(CompanyProfileRow)
         has_fresh_profile = exists().where(
             CompanyProfileRow.company_key == MentionRow.company_key,
             or_(
@@ -81,15 +84,21 @@ class CompanyProfileRepository:
                     array_agg(aggregate_order_by(MentionRow.name, newest_first))[1],
                     array_agg(aggregate_order_by(MentionRow.ticker, newest_first))[1],
                     array_agg(aggregate_order_by(MentionRow.summary, newest_first))[1],
+                    confirmed.symbol,
                 )
                 .join(ExtractionRow, ExtractionRow.id == MentionRow.extraction_id)
                 .join(VideoRow, VideoRow.id == ExtractionRow.video_id)
+                # one profile per company at most: the key is the profile's primary key
+                .outerjoin(
+                    confirmed,
+                    and_(confirmed.company_key == MentionRow.company_key, confirmed.status == ProfileStatus.FOUND),
+                )
                 .where(ExtractionRow.is_current, ~has_fresh_profile)
-                .group_by(MentionRow.company_key)
+                .group_by(MentionRow.company_key, confirmed.symbol)
                 .order_by(func.count().desc(), MentionRow.company_key)
                 .limit(limit)
             )
             return [
-                CompanyToProfile(key=key, name=name, ticker=ticker, summary=summary)
-                for key, name, ticker, summary in rows
+                CompanyToProfile(key=key, name=name, ticker=ticker, summary=summary, symbol=symbol)
+                for key, name, ticker, summary, symbol in rows
             ]

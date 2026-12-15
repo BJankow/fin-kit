@@ -133,7 +133,8 @@ They are described in [models/](src/tube/db/models/) and created by
   on Yahoo Finance:
   - `GET /api/companies/profiles/waiting?limit=...`: companies with no profile, one older than a
     month, or no listing found for a week (a misheard name a later reading may spell right), with
-    what the newest video says about each, the most mentioned first
+    what the newest video says about each and the listing confirmed before, if any, so a refresh
+    skips the search; the most mentioned first
   - `PUT /api/companies/{company_key}/profile`: stores the listing's profile, or `not_found` when
     no listing matched; the company then stays out of the Companies tab until checked again
 - `/docs`: all of it, to try in a browser

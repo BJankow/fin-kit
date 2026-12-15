@@ -128,7 +128,9 @@ class FakeCompanyProfileService:
         self.saved: dict[str, CompanyProfile] = {}
 
     async def list_waiting(self, limit: int) -> list[CompanyToProfile]:
-        return [CompanyToProfile(key="SYN", name="Synektik", ticker="SYN", summary="Bought more.")][:limit]
+        return [CompanyToProfile(key="SYN", name="Synektik", ticker="SYN", summary="Bought more.", symbol="SNT.WA")][
+            :limit
+        ]
 
     async def save(self, company_key: str, company_profile: CompanyProfile) -> None:
         self.saved[company_key] = company_profile
@@ -406,7 +408,7 @@ def test_profiles_are_listed_for_a_fetcher_and_saved() -> None:
     fake_company_profile_service = FakeCompanyProfileService()
     client = build_client(FakeVideoService([]), fake_company_profile_service=fake_company_profile_service)
     assert client.get("/api/companies/profiles/waiting").json() == [
-        {"key": "SYN", "name": "Synektik", "ticker": "SYN", "summary": "Bought more."}
+        {"key": "SYN", "name": "Synektik", "ticker": "SYN", "summary": "Bought more.", "symbol": "SNT.WA"}
     ]
     assert client.put("/api/companies/SYN/profile", json=synektik_profile).status_code == 204
     assert fake_company_profile_service.saved["SYN"].symbol == "SNT.WA"
