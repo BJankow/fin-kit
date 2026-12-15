@@ -29,8 +29,8 @@ class FakeVideoService:
         self.video_insights = video_insights
         self.raises = raises
 
-    async def list_recent(self, limit: int) -> list[VideoInsight]:
-        return self.video_insights[:limit]
+    async def list_recent(self, limit: int, creator_id: str | None = None) -> list[VideoInsight]:
+        return [video for video in self.video_insights if creator_id is None or video.creator_id == creator_id][:limit]
 
     async def list_companies(self) -> list[CompanyRecord]:
         return [
@@ -113,6 +113,7 @@ def video_insight(
     return VideoInsight(
         id=video_record.id,
         title=video_record.title,
+        creator_id=video_record.creator_id,
         creator_name=video_record.creator_name,
         published_at=video_record.published_at,
         has_transcript=True,
@@ -220,6 +221,17 @@ def test_channels_are_added_and_removed() -> None:
 
 def test_channel_name_is_escaped_on_its_page() -> None:
     assert "Creator &lt;b&gt;" in build_client(FakeVideoService([])).get("/channels").text
+
+
+def test_channel_page_lists_only_its_videos_with_the_tab_marked(video_insight: VideoInsight) -> None:
+    client = build_client(FakeVideoService([video_insight]))
+    page = client.get("/channels/UC1").text
+    assert "Newest videos of" in page
+    assert "watch?v=video1" in page
+    assert '<a href="/channels" aria-current="page">' in page
+    assert 'href="/channels/UC1"' in client.get("/").text
+    assert 'href="/channels/UC1"' in client.get("/channels").text
+    assert client.get("/channels/UC9").status_code == 404
 
 
 @pytest.mark.parametrize(("error", "status"), [(ChannelNotFoundError(), 404), (YoutubeUnavailableError(), 502)])

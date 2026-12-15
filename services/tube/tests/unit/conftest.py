@@ -39,6 +39,7 @@ def _build_video_record(video_id: str = "video1", *, with_transcript: bool = Tru
     return VideoRecord(
         id=video_id,
         title="Title <b>bold</b>",
+        creator_id="UC1",
         creator_name="Creator",
         published_at=datetime(2026, 11, 28, tzinfo=UTC),
         transcript=transcript if with_transcript else None,

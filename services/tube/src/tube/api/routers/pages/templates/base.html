@@ -61,6 +61,7 @@
   .co.bullish::before { content: "\25B2"; } .co.bearish::before { content: "\25BC"; }
   .co.neutral::before { content: "\25CF"; color: var(--dim); } .co.unclear::before { content: "\25CB"; color: var(--dim); }
   .meta { color: var(--dim); font-size: 12px; margin-top: 2px; }
+  .meta .channel { text-decoration: none; } .meta .channel:hover { text-decoration: underline; }
   .meta > summary { list-style: none; font-size: 12px; } .meta > summary::-webkit-details-marker { display: none; }
   .sep { margin: 0 7px; }
   .toggle::before { content: "more \25BE"; } .meta[open] .toggle::before { content: "less \25B4"; }
@@ -86,7 +87,7 @@
 <nav>
   <a href="/" {% if path == "/" %}aria-current="page"{% endif %}>Newest</a>
   <a href="/companies" {% if path.startswith("/companies") %}aria-current="page"{% endif %}>Companies</a>
-  <a href="/channels" {% if path == "/channels" %}aria-current="page"{% endif %}>Channels</a>
+  <a href="/channels" {% if path.startswith("/channels") %}aria-current="page"{% endif %}>Channels</a>
 </nav>
 {% block content %}{% endblock %}
 </body>

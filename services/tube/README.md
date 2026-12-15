@@ -87,7 +87,9 @@ They are described in [models/](src/tube/db/models/) and created by
   (a red dot when outdated or built from uncommitted code)
 - `GET /companies`: the Companies tab, every company mentioned, the most mentioned first
 - `GET /companies/{company_key}`: everything said about one company, as a page
-- `GET /channels`: the Channels tab, to add and remove channels
+- `GET /channels`: the Channels tab, to add and remove channels; a channel's name opens its page
+- `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the
+  channel's name in a video's dim line opens it too
 - `GET /api/channels`, `POST /api/channels`, `DELETE /api/channels/{channel_id}`: the same,
   as JSON
 - `GET /api/videos`: the newest videos with their results

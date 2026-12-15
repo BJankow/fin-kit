@@ -93,13 +93,17 @@ class VideoRepository:
             .order_by(VideoRow.published_at.desc())
         )
 
-    async def list_recent(self, limit: int) -> list[VideoRecord]:
+    async def list_recent(self, limit: int, creator_id: str | None = None) -> list[VideoRecord]:
         """List the newest videos.
 
         :param limit: how many at most.
+        :param creator_id: YouTube channel ID to list only its videos; None lists every channel's.
         :returns: the videos, newest first.
         """
-        return await self._list(self._select().order_by(VideoRow.published_at.desc()).limit(limit))
+        statement = self._select().order_by(VideoRow.published_at.desc()).limit(limit)
+        if creator_id is not None:
+            statement = statement.where(VideoRow.creator_id == creator_id)
+        return await self._list(statement)
 
     async def find(self, video_id: str) -> VideoRecord | None:
         """Find one video.
@@ -138,6 +142,7 @@ class VideoRepository:
         return VideoRecord(
             id=video_row.id,
             title=video_row.title,
+            creator_id=video_row.creator_id,
             creator_name=creator_name,
             published_at=video_row.published_at,
             transcript=None

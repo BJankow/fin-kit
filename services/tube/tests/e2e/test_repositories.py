@@ -139,6 +139,8 @@ def test_removed_channel_keeps_its_videos_but_nothing_more_is_read() -> None:
         assert not await creators.unfollow("UC1")
         assert await waiting() == [0, 0, 0, False]
         assert len(await videos.list_recent(10)) == 2
+        assert len(await videos.list_recent(10, "UC1")) == 2
+        assert await videos.list_recent(10, "UC9") == []
 
         await creators.follow(creator_record)
         assert await waiting() == [1, 1, 1, True]

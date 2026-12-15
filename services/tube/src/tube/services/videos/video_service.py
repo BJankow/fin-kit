@@ -26,13 +26,14 @@ class VideoService:
         self._extraction_repository = extraction_repository
         self._extraction_service = extraction_service
 
-    async def list_recent(self, limit: int) -> list[VideoInsight]:
+    async def list_recent(self, limit: int, creator_id: str | None = None) -> list[VideoInsight]:
         """List the newest videos with their results.
 
         :param limit: how many at most.
+        :param creator_id: YouTube channel ID to list only its videos; None lists every channel's.
         :returns: videos, newest first.
         """
-        return await self._add_extractions(await self._video_repository.list_recent(limit))
+        return await self._add_extractions(await self._video_repository.list_recent(limit, creator_id))
 
     async def list_mentions(self, company_key: str) -> list[MentionRecord]:
         """List everything said about a company.
@@ -128,6 +129,7 @@ class VideoService:
                 VideoInsight(
                     id=video_record.id,
                     title=video_record.title,
+                    creator_id=video_record.creator_id,
                     creator_name=video_record.creator_name,
                     published_at=video_record.published_at,
                     has_transcript=video_record.transcript is not None,

@@ -49,6 +49,7 @@ class FakeVideoRepository:
             VideoRecord(
                 id=new_video.id,
                 title=new_video.title,
+                creator_id=creator_id,
                 creator_name=creator_name,
                 published_at=new_video.published_at,
                 transcript=None,

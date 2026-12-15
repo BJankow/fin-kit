@@ -13,7 +13,7 @@
     <tbody>
     {% for channel in channels %}
     <tr>
-      <td class="name"><a href="https://www.youtube.com/channel/{{ channel.id }}" target="_blank" rel="noopener">{{ channel.name }}</a></td>
+      <td class="name"><a href="/channels/{{ channel.id }}">{{ channel.name }}</a></td>
       <td style="text-align: right"><button data-unfollow="{{ channel.id }}" data-name="{{ channel.name }}">Remove</button></td>
     </tr>
     {% endfor %}

@@ -61,4 +61,17 @@ def build_router(video_service: VideoService, channel_service: ChannelService) -
         channels = await channel_service.list_followed()
         return templates.TemplateResponse(request, "channels.html", {"channels": channels})
 
+    @router.get("/channels/{channel_id}")
+    async def show_channel(request: Request, channel_id: str) -> HTMLResponse:
+        """Show one channel's newest videos, as the Newest tab shows every channel's.
+
+        :param request: the request.
+        :param channel_id: YouTube channel ID.
+        :returns: the page.
+        """
+        videos = await video_service.list_recent(limit=30, creator_id=channel_id)
+        return templates.TemplateResponse(
+            request, "insights.html", {"videos": videos, "channel_id": channel_id}, 200 if videos else 404
+        )
+
     return router

@@ -1,7 +1,11 @@
 {% extends "base.html" %}
 {% import "macros.html" as macros %}
 {% block content %}
+{% if channel_id %}
+<h3 class="widget-title">Newest videos of {% if videos %}<a href="https://www.youtube.com/channel/{{ channel_id }}" target="_blank" rel="noopener">{{ videos[0].creator_name }}</a>{% else %}this channel{% endif %}</h3>
+{% else %}
 <h3 class="widget-title">Newest videos</h3>
+{% endif %}
 <section class="list">
 {% for video in videos %}
 {% set extraction = video.extraction %}
@@ -37,7 +41,7 @@
     {% endif %}
   </div>
   {% endif %}
-  {% set meta %}{{ video.published_at.strftime("%d %b") }}<span class="sep">&bull;</span>{{ video.creator_name }}{% endset %}
+  {% set meta %}{{ video.published_at.strftime("%d %b") }}<span class="sep">&bull;</span><a class="channel" href="/channels/{{ video.creator_id }}">{{ video.creator_name }}</a>{% endset %}
   {% if insight %}
   <details class="meta">
     <summary>{{ meta }}<span class="sep">&bull;</span><span class="toggle"></span>
@@ -89,7 +93,7 @@
   {% endif %}
   </div>
 </div>
-{% else %}<p class="dim">No videos yet. <a href="/channels">Add a channel</a>, and its newest videos show up here after the next check, within 30 minutes.</p>
+{% else %}{% if channel_id %}<p class="dim">No videos from this channel yet.</p>{% else %}<p class="dim">No videos yet. <a href="/channels">Add a channel</a>, and its newest videos show up here after the next check, within 30 minutes.</p>{% endif %}
 {% endfor %}
 </section>
 <script>
