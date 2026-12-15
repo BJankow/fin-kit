@@ -1,0 +1,25 @@
+summary: Save what an agent read in Tube
+description: ''
+lock: '!inline f/jobs/save_reading.script.lock'
+kind: script
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties:
+    video_id:
+      type: string
+      description: ''
+      default: null
+      originalType: string
+    reader:
+      type: object
+      description: ''
+      default: null
+    agent_step:
+      type: object
+      description: ''
+      default: null
+  required:
+    - video_id
+    - reader
+    - agent_step

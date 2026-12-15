@@ -25,6 +25,8 @@ cat deploy/compose/windmill/data/secrets/admin_password
 |---|---|
 | `f/agents/local_llm` | provider: LM Studio on this machine |
 | `f/agents/weekly_summary` | agent: sums up what creators said |
+| `f/agents/video_reader` | agent: reads one video's transcript and answers in the JSON fields Tube checks. Its schema and prompt were copied from Tube's `InsightDraft` and `instructions.md` |
+| `f/jobs/read_videos` | job: hands the agent the videos waiting in [Tube](../../../services/tube/README.md), one at a time, and saves each answer there. Tube drops quotes it cannot find in the transcript. Skipped (not failed) while the model server is down or nothing waits. Not scheduled yet; to try it on one video, give its `video_id` |
 | `f/jobs/check_videos` | job: has [Tube](../../../services/tube/README.md) check its channels and read new videos. Scheduled every 30 minutes. Tube refuses a second check while one runs, so that run fails with 409. A run that gets no answer within 2 hours fails, so it cannot block other jobs |
 | `f/jobs/weekly_summary` | job: takes the last 7 days from [Tube](../../../services/tube/README.md), asks the agent, saves the answer. Scheduled for Mondays at 7:00, Warsaw time |
 

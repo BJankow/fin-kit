@@ -1,0 +1,24 @@
+summary: Videos for an agent to read
+description: ''
+lock: '!inline f/jobs/videos_to_read.script.lock'
+kind: script
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties:
+    agent:
+      type: string
+      description: ''
+      default: null
+      originalType: string
+    video_id:
+      type: string
+      description: ''
+      default: ''
+      originalType: string
+    limit:
+      type: integer
+      description: ''
+      default: 1
+  required:
+    - agent

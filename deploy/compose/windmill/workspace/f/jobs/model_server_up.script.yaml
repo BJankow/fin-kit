@@ -1,0 +1,15 @@
+summary: Is the model server up?
+description: ''
+lock: '!inline f/jobs/model_server_up.script.lock'
+kind: script
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties:
+    server:
+      type: object
+      description: ''
+      default: null
+      format: resource-customai
+  required:
+    - server
