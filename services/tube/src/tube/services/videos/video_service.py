@@ -1,3 +1,6 @@
+from datetime import UTC, datetime
+
+from tube.enums import Period
 from tube.repositories.extractions import CompanyRecord, ExtractionRepository, MentionRecord
 from tube.repositories.videos import VideoRecord, VideoRepository
 from tube.schemas import InsightDraft
@@ -45,12 +48,14 @@ class VideoService:
             company_key.upper()
         ) or await self._extraction_repository.list_mentions(company_key.casefold())
 
-    async def list_companies(self) -> list[CompanyRecord]:
+    async def list_companies(self, period: Period = Period.ALL) -> list[CompanyRecord]:
         """List every company mentioned in a current result.
 
+        :param period: counts only videos published within it, up to now.
         :returns: companies, the most mentioned first.
         """
-        return await self._extraction_repository.list_companies()
+        published_after = None if period.length is None else datetime.now(UTC) - period.length
+        return await self._extraction_repository.list_companies(published_after)
 
     async def list_waiting(self, fingerprint: str) -> list[VideoTranscript]:
         """List videos waiting to be read, with their transcripts as text.

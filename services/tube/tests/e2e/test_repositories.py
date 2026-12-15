@@ -176,5 +176,7 @@ def test_companies_count_current_results_and_take_the_newest_name() -> None:
             Stance.BULLISH: StanceCount(videos=1, creators=1),
             Stance.BEARISH: StanceCount(videos=1, creators=1),
         }
+        [recent_record] = await extractions.list_companies(published_after=datetime(2026, 12, 1, 12, tzinfo=UTC))
+        assert recent_record.stances == {Stance.BEARISH: StanceCount(videos=1, creators=1)}
 
     run_in_own_database(check)

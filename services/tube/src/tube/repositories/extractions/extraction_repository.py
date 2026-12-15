@@ -1,4 +1,6 @@
-from sqlalchemy import distinct, func, select, update
+from datetime import datetime
+
+from sqlalchemy import distinct, func, select, true, update
 from sqlalchemy.dialects.postgresql import aggregate_order_by, array_agg, distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -142,9 +144,10 @@ class ExtractionRepository:
                 for video_row, creator_name, result in rows
             ]
 
-    async def list_companies(self) -> list[CompanyRecord]:
+    async def list_companies(self, published_after: datetime | None = None) -> list[CompanyRecord]:
         """List every company that current results mention.
 
+        :param published_after: counts only videos published after it; None counts them all.
         :returns: companies, the most mentioned first, then the most recently mentioned.
         """
         newest_first = VideoRow.published_at.desc()
@@ -166,7 +169,10 @@ class ExtractionRepository:
                 )
                 .join(ExtractionRow, ExtractionRow.id == MentionRow.extraction_id)
                 .join(VideoRow, VideoRow.id == ExtractionRow.video_id)
-                .where(ExtractionRow.is_current)
+                .where(
+                    ExtractionRow.is_current,
+                    true() if published_after is None else VideoRow.published_at > published_after,
+                )
                 .group_by(MentionRow.company_key)
                 .order_by(videos.desc(), last_mentioned_at.desc())
             )

@@ -19,3 +19,12 @@ class CompanyRecord(BaseModel):
     stances: dict[Stance, StanceCount] = Field(
         ..., description="How many videos, from how many channels, take each view; views nobody took are left out."
     )
+
+    @property
+    def balance(self) -> int:
+        """Net view, for listing the best opinions first.
+
+        :returns: bullish videos minus bearish ones.
+        """
+        bullish, bearish = self.stances.get(Stance.BULLISH), self.stances.get(Stance.BEARISH)
+        return (bullish.videos if bullish else 0) - (bearish.videos if bearish else 0)
