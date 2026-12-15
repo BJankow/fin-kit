@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Header, Query, status
 
@@ -7,6 +7,7 @@ from tube.services.extractions import CheckedInsight
 from tube.services.videos import TranscriptMissingError, VideoInsight, VideoNotFoundError, VideoService, VideoTranscript
 
 from .exceptions import ReadingFailedHttp, TranscriptMissingHttp, VideoNotFoundHttp
+from .extraction_schema import build_extraction_schema
 from .schemas import NewExtraction, NewFailure
 
 
@@ -29,6 +30,15 @@ def build_router(video_service: VideoService) -> APIRouter:
         :returns: videos, newest first.
         """
         return await video_service.list_recent(limit)
+
+    @router.get("/extraction-schema")
+    async def get_extraction_schema() -> dict[str, Any]:
+        """Give the JSON schema a reader fills in for one video, its fields in the order to write them.
+
+        \f
+        :returns: the schema that saving an extraction checks the answer against.
+        """
+        return build_extraction_schema()
 
     @router.get("/waiting")
     async def list_waiting(

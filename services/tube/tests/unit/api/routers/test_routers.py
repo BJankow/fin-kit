@@ -181,7 +181,13 @@ def test_reread_errors(error: Exception, status: int) -> None:
 reader = {"provider": "local", "model_requested": "qwen-test", "fingerprint": "agent-hash"}
 
 
-def test_video_transcripts_need_the_readers_version() -> None:
+def test_extraction_schema_keeps_the_field_order_and_forbids_extra_fields() -> None:
+    schema = build_client(FakeVideoService([])).get("/api/videos/extraction-schema").json()
+    assert list(schema["properties"]) == list(InsightDraft.model_fields)
+    assert schema["additionalProperties"] is False
+
+
+def test_waiting_videos_need_the_readers_version() -> None:
     client = build_client(FakeVideoService([]))
     assert client.get("/api/videos/waiting").status_code == 422
     assert client.get("/api/videos/waiting", params={"fingerprint": "agent-hash"}).json()[0]["transcript"] == "Text"

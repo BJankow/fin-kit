@@ -126,6 +126,9 @@ They are described in [models/](src/tube/db/models/) and created by
 - `POST /api/videos/{video_id}/extractions`: reads a video again
 - For a reader outside Tube, such as a Windmill agent. `fingerprint` is the reader's version;
   its failures count apart from other versions:
+  - `GET /api/videos/extraction-schema`: the JSON schema the reader fills in, its fields in the
+    order to write them (evidence before verdicts). A reader passes it to the model as is: a copy
+    stored in Windmill would come back with its fields sorted
   - `GET /api/videos/waiting?fingerprint=...`: videos of followed channels with a transcript
     and no result yet, the transcript as plain text
   - `GET /api/videos/{video_id}/transcript`: the same for one video, also one already read, to
