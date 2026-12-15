@@ -87,7 +87,7 @@ They are described in [models/](src/tube/db/models/) and created by
   (a red dot when outdated or built from uncommitted code)
 - `GET /companies`: the Companies tab, every company mentioned, the most mentioned first; each
   opinion says how many videos take it and from how many channels, since five bullish videos
-  from one creator are one voice
+  from one creator are one voice. A field above the list finds a company by name or ticker
 - `GET /companies/{company_key}`: everything said about one company, as a page
 - `GET /channels`: the Channels tab, to browse: every followed channel, and removed ones that left
   videos, with how many videos, the newest and their average watch score; a name opens its page

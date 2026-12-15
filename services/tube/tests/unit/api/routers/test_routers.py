@@ -309,3 +309,5 @@ def test_companies_page_lists_them_with_the_tab_marked() -> None:
     assert '<a href="/companies/SNT.WA">Synektik &lt;b&gt;</a>' in page
     assert '2 bullish <span class="dim">&middot; 1 channel</span>' in page
     assert '<a href="/companies" aria-current="page">Companies</a>' in page
+    assert 'data-find="synektik &lt;b&gt; snt.wa snt.wa"' in page
+    assert 'id="find" type="search"' in page
