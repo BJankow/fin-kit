@@ -3,7 +3,7 @@
 import json
 import urllib.error
 import urllib.request
-from typing import Any
+from typing import Any, TypedDict
 
 INSTRUCTIONS = """\
 A creator talked about a company in a video. A search on Yahoo Finance found the listings below.
@@ -14,6 +14,13 @@ Pick the listing of the company the creator meant.
 - When the company has several listings, prefer its home exchange.
 - Write the reason first, then the symbol.
 """
+
+
+class customai(TypedDict):  # lower case: Windmill finds the resource type by this name
+    """The model server, filled by Windmill from a resource."""
+
+    base_url: str
+    api_key: str
 
 
 def main(server: customai, model: str, company: dict[str, Any], reasoning_effort: str = "none") -> dict[str, Any]:
