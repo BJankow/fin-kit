@@ -38,11 +38,10 @@
   .widget-title { color: var(--dim); font-size: 13px; font-weight: 400; text-transform: uppercase; letter-spacing: .05em; margin: 4px 0 10px; }
   .list { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 16px 20px; }
   .item + .item { margin-top: 18px; }
-  /* how a result was made, behind an icon at the right: it matters only when checking a result */
-  .item { position: relative; padding-right: 28px; }
-  .info { position: absolute; top: 3px; right: 0; color: var(--dim); line-height: 0; }
+  /* how a result was made, behind an icon after "more": it matters only when checking a result */
+  .info { display: inline-block; margin-left: 10px; vertical-align: -2px; color: var(--dim); line-height: 0; }
   .info.warn { color: var(--bad); }
-  .info > .pop { left: auto; right: 0; width: min(320px, 80vw); line-height: 1.5; overflow-wrap: anywhere; }
+  .info > .pop { width: min(320px, 80vw); line-height: 1.5; overflow-wrap: anywhere; }
   .title { color: var(--main); font-size: 15px; text-decoration: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .title:hover { color: var(--main); text-decoration: underline; text-decoration-color: currentColor; }
   .companies { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 2px; font-size: 13px; }
@@ -50,8 +49,8 @@
   .meta { color: var(--dim); font-size: 12px; margin-top: 2px; }
   .meta > summary { list-style: none; font-size: 12px; } .meta > summary::-webkit-details-marker { display: none; }
   .sep { margin: 0 7px; }
-  .toggle::before { content: "more"; } .meta[open] .toggle::before { content: "less"; }
-  .toggle { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  .toggle::before { content: "more \25BE"; } .meta[open] .toggle::before { content: "less \25B4"; }
+  .toggle { color: var(--text); } .meta > summary:hover .toggle { color: var(--main); }
   .more { margin: 8px 0 4px; padding-left: 14px; border-left: 1px solid var(--line); color: var(--text); font-size: 13px; }
   /* resting on a title or company shows more of it */
   .peek { position: relative; cursor: default; } .peek:focus { outline: none; }

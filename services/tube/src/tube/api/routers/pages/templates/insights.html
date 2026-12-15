@@ -7,17 +7,6 @@
 {% set extraction = video.extraction %}
 {% set insight = extraction.insight if extraction else none %}
 <div class="item">
-  {% if insight %}
-  <span class="peek info{% if video.is_outdated or extraction.producer.has_uncommitted_changes %} warn{% endif %}" tabindex="0" aria-label="How this was read">
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v5M8 4.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-    <span class="pop">
-      <span class="name">{{ extraction.model_returned }} ({{ extraction.producer.provider }})</span>
-      <span>commit {{ extraction.producer.git_commit[:7] }}</span>
-      <span>version {{ extraction.producer.fingerprint }}</span>
-      <span>{{ extraction.rejected_quotes | length }} of {{ extraction.quotes_total }} quotes rejected</span>
-    </span>
-  </span>
-  {% endif %}
   <div class="peek">
     <a class="title" href="https://www.youtube.com/watch?v={{ video.id }}" target="_blank" rel="noopener">{{ video.title }}</a>
     {% if insight %}<div class="pop">{{ insight.summary }}</div>{% endif %}
@@ -47,7 +36,17 @@
     <summary>{{ meta }}<span class="sep">&bull;</span>{{ insight.watch_score }}/10
       {%- if video.is_outdated %}<span class="sep">&bull;</span><span class="warn">outdated</span>{% endif %}
       {%- if extraction.producer.has_uncommitted_changes %}<span class="sep">&bull;</span><span class="warn">uncommitted</span>{% endif %}
-      <span class="sep">&bull;</span><span class="toggle"></span></summary>
+      <span class="sep">&bull;</span><span class="toggle"></span>
+    <span class="peek info{% if video.is_outdated or extraction.producer.has_uncommitted_changes %} warn{% endif %}" tabindex="0" aria-label="How this was read">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v5M8 4.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span class="pop">
+        <span class="name">{{ extraction.model_returned }} ({{ extraction.producer.provider }})</span>
+        <span>commit {{ extraction.producer.git_commit[:7] }}</span>
+        <span>version {{ extraction.producer.fingerprint }}</span>
+        <span>{{ extraction.rejected_quotes | length }} of {{ extraction.quotes_total }} quotes rejected</span>
+      </span>
+    </span>
+    </summary>
     <div class="more">
       <p class="dim">Worth watching {{ insight.watch_score }}/10: {{ insight.watch_score_reason }}</p>
       <p>{{ insight.summary }}</p>
@@ -86,4 +85,8 @@
 {% else %}<p class="dim">No videos yet. <a href="/channels">Add a channel</a>, and its newest videos show up here after the next check, within 30 minutes.</p>
 {% endfor %}
 </section>
+<script>
+  // the icon sits in the line that opens "more"; a click on it shows its details, not the table
+  for (const info of document.querySelectorAll(".info")) info.addEventListener("click", (event) => event.preventDefault());
+</script>
 {% endblock %}
