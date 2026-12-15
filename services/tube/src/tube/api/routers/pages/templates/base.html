@@ -34,37 +34,33 @@
   nav { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
   nav a { color: var(--dim); text-decoration: none; padding: 8px 0; border-bottom: 2px solid transparent; margin-bottom: -1px; }
   nav a[aria-current] { color: var(--bright); border-color: var(--main); }
-  /* a video folded: title, then when | summary | companies; the rest opens on hover, focus or "details" */
-  .card { padding: 8px 12px; margin-bottom: 6px; }
-  .card details { margin-top: 2px; } .card details > summary { font-size: 11px; }
-  .card .more { margin-top: 8px; }
-  .head { display: flex; gap: 8px; align-items: center; margin-bottom: 2px; }
-  .card h2 { flex: 1; min-width: 0; margin: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .chip.score { color: var(--dim); }
-  .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* how a result was made, behind an icon: it matters only when checking a result */
-  .chip.model { border: 0; padding: 2px; color: var(--dim); line-height: 0; }
-  .chip.model.warn { color: var(--bad); }
-  .chip.model .pop { line-height: 1.5; overflow-wrap: anywhere; }
-  .row { display: grid; grid-template-columns: 190px minmax(0, 1fr) auto; gap: 16px; align-items: center; font-size: 13px; }
-  .row > p { margin: 0; }
-  .clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; cursor: default; }
-  .clip:hover, .clip:focus { -webkit-line-clamp: unset; outline: none; }
-  .chips { display: flex; gap: 6px; }
-  .chip-name { display: inline-block; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
-  .chip { position: relative; border: 1px solid var(--line); border-radius: 3px; padding: 0 6px; font-size: 12px; cursor: default; color: var(--bright); }
-  .chip.bullish { color: var(--main); } .chip.bearish { color: var(--bad); }
-  .chip:hover, .chip:focus { border-color: currentColor; outline: none; }
-  .pop { display: none; position: absolute; z-index: 1; right: 0; top: calc(100% + 4px); width: 320px; padding: 10px; background: var(--bg);
-         border: 1px solid var(--line); border-radius: 5px; color: var(--text); font-size: 12px; white-space: normal; }
+  /* the video list follows Glance's own lists: one panel, gold titles, one dim line under each */
+  .widget-title { color: var(--dim); font-size: 13px; font-weight: 400; text-transform: uppercase; letter-spacing: .05em; margin: 4px 0 10px; }
+  .list { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 16px 20px; }
+  .item + .item { margin-top: 18px; }
+  .title { color: var(--main); font-size: 15px; text-decoration: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .title:hover { color: var(--main); text-decoration: underline; text-decoration-color: currentColor; }
+  .companies { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 2px; font-size: 13px; }
+  .co { color: var(--text); } .co.bullish { color: var(--main); } .co.bearish { color: var(--bad); }
+  .meta { color: var(--dim); font-size: 12px; margin-top: 2px; }
+  .meta > summary { list-style: none; font-size: 12px; } .meta > summary::-webkit-details-marker { display: none; }
+  .sep { margin: 0 7px; }
+  .toggle::before { content: "more"; } .meta[open] .toggle::before { content: "less"; }
+  .toggle { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  .more { margin: 8px 0 4px; padding-left: 14px; border-left: 1px solid var(--line); color: var(--text); font-size: 13px; }
+  /* resting on a title or company shows more of it */
+  .peek { position: relative; cursor: default; } .peek:focus { outline: none; }
+  .co:focus { text-decoration: underline; }
+  .pop { visibility: hidden; opacity: 0; transition: opacity .15s, visibility 0s .15s; position: absolute; z-index: 1; left: 0; top: calc(100% + 4px);
+         width: min(560px, 90vw); padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 5px;
+         color: var(--text); font-size: 13px; white-space: normal; }
+  .co .pop { width: min(340px, 80vw); }
   .pop > * { display: block; margin-bottom: 4px; } .pop .tag { display: inline-block; }
-  .chip:hover .pop, .chip:focus .pop { display: block; }
-  @media (max-width: 800px) {
-    .row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-    .chips { flex-wrap: wrap; }
-    .pop { left: 0; right: auto; width: min(320px, 80vw); }
-    .chip.model .pop { left: auto; right: 0; }
-  }
+  /* hover opens only after the pointer rests, so passing over the page stays calm;
+     a click or Tab is already intent, so focus opens at once */
+  .peek:hover > .pop { visibility: visible; opacity: 1; transition-delay: .5s; }
+  .peek:focus > .pop, .peek:focus-within > .pop { visibility: visible; opacity: 1; transition-delay: 0s; }
+  @media (prefers-reduced-motion: reduce) { .pop { transition-duration: 0s; } }
 </style>
 </head>
 <body>

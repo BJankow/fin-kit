@@ -109,9 +109,9 @@ They are described in [models/](src/tube/db/models/) and created by
 
 ## API
 
-- `GET /`: the Newest tab shown in Glance: one compact card per video. Hovering the summary or a
-  company shows the rest, "details" opens the full table, and the icon by the title shows how
-  the result was made (red when outdated or built from uncommitted code)
+- `GET /`: the Newest tab shown in Glance, a list in the style of Glance's own: per video the
+  title, the companies coloured by opinion and one dim line. Resting on the title or a company
+  shows more, and "more" opens the full table and how the result was made
 - `GET /companies`: the Companies tab, every company mentioned, the most mentioned first
 - `GET /companies/{company_key}`: everything said about one company, as a page
 - `GET /channels`: the Channels tab, to add and remove channels

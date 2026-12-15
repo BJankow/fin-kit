@@ -1,88 +1,79 @@
 {% extends "base.html" %}
 {% import "macros.html" as macros %}
 {% block content %}
+<h3 class="widget-title">Newest videos</h3>
+<section class="list">
 {% for video in videos %}
 {% set extraction = video.extraction %}
 {% set insight = extraction.insight if extraction else none %}
-<article class="card">
-  <div class="head">
-    <h2><a href="https://www.youtube.com/watch?v={{ video.id }}" target="_blank" rel="noopener" title="{{ video.title }}">{{ video.title }}</a></h2>
-    {% if insight %}
-    <div class="chip score" tabindex="0" aria-label="Worth watching">{{ insight.watch_score }}/10
-      <div class="pop"><span class="name">Worth watching {{ insight.watch_score }}/10</span><span>{{ insight.watch_score_reason }}</span></div>
-    </div>
-    {% set warned = video.is_outdated or extraction.producer.has_uncommitted_changes %}
-    <div class="chip model{% if warned %} warn{% endif %}" tabindex="0" aria-label="How this was read">
-      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v5M8 4.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-      <div class="pop">
-        {% if video.is_outdated %}<span><span class="tag warn">outdated, rerun?</span></span>{% endif %}
-        {% if extraction.producer.has_uncommitted_changes %}<span><span class="tag warn">uncommitted changes</span></span>{% endif %}
-        <span class="name">{{ extraction.model_returned }} ({{ extraction.producer.provider }})</span>
-        <span>commit {{ extraction.producer.git_commit[:7] }}</span>
-        <span>version {{ extraction.producer.fingerprint }}</span>
-        <span>{{ extraction.rejected_quotes | length }} of {{ extraction.quotes_total }} quotes rejected</span>
-      </div>
-    </div>
+<div class="item">
+  <div class="peek">
+    <a class="title" href="https://www.youtube.com/watch?v={{ video.id }}" target="_blank" rel="noopener">{{ video.title }}</a>
+    {% if insight %}<div class="pop">{{ insight.summary }}</div>{% endif %}
+  </div>
+  {% if insight and insight.companies %}
+  <div class="companies">
+    {% for company in insight.companies[:4] %}
+    <span class="peek co {{ company.stance }}" tabindex="0">{{ company.name }}
+      <span class="pop">
+        <span class="name">{{ company.name }}</span> <span class="dim">{{ company.ticker or "" }}</span>
+        {{ macros.opinion(company) }}
+        <span>{{ company.summary }}</span>
+        {% if company.risks %}<span class="dim">Risks: {{ company.risks | map(attribute="text") | join("; ") }}</span>{% endif %}
+      </span>
+    </span>
+    {% endfor %}
+    {% if insight.companies | length > 4 %}
+    <span class="peek co" tabindex="0">+{{ insight.companies | length - 4 }}
+      <span class="pop">{% for company in insight.companies[4:] %}<span><span class="{{ company.stance }}">{{ company.name }}</span> <span class="dim">{{ company.stance }}</span></span>{% endfor %}</span>
+    </span>
     {% endif %}
   </div>
-  <div class="row">
-    <div class="dim meta" title="{{ video.creator_name }}">{{ video.published_at.strftime("%d %b") }} · {{ video.creator_name }}</div>
-    {% if insight %}
-    <p class="clip" tabindex="0">{{ insight.summary }}</p>
-    <div class="chips">
-      {% for company in insight.companies[:3] %}
-      <div class="chip {{ company.stance }}" tabindex="0"><span class="chip-name">{{ company.name }}</span>
-        <div class="pop">
-          <span class="name">{{ company.name }}</span> <span class="dim">{{ company.ticker or "" }}</span>
-          {{ macros.opinion(company) }}
-          <span class="pop-text">{{ company.summary }}</span>
-          {% if company.risks %}<span class="dim">Risks: {{ company.risks | map(attribute="text") | join("; ") }}</span>{% endif %}
-        </div>
-      </div>
-      {% else %}<span class="dim">no companies</span>{% endfor %}
-      {% if insight.companies | length > 3 %}
-      <div class="chip" tabindex="0">+{{ insight.companies | length - 3 }}
-        <div class="pop">{% for company in insight.companies[3:] %}<span><span class="{{ company.stance }}">{{ company.name }}</span> <span class="dim">{{ company.stance }}</span></span>{% endfor %}</div>
-      </div>
-      {% endif %}
-    </div>
-    {% elif extraction %}<p class="warn">Reading failed: {{ extraction.error }}</p>
-    {% elif video.has_transcript %}<p class="dim">Waiting to be read.</p>
-    {% else %}<p class="dim">Waiting for the captions.</p>{% endif %}
-  </div>
+  {% endif %}
+  {% set meta %}{{ video.published_at.strftime("%d %b") }}<span class="sep">&bull;</span>{{ video.creator_name }}{% endset %}
   {% if insight %}
-  <details>
-    <summary>details</summary>
+  <details class="meta">
+    <summary>{{ meta }}<span class="sep">&bull;</span>{{ insight.watch_score }}/10
+      {%- if video.is_outdated %}<span class="sep">&bull;</span><span class="warn">outdated</span>{% endif %}
+      {%- if extraction.producer.has_uncommitted_changes %}<span class="sep">&bull;</span><span class="warn">uncommitted</span>{% endif %}
+      <span class="sep">&bull;</span><span class="toggle"></span></summary>
     <div class="more">
-        <p class="dim">Worth watching {{ insight.watch_score }}/10: {{ insight.watch_score_reason }}</p>
-        <p>{{ insight.summary }}</p>
-        {% if insight.companies %}
-        <div class="table"><table>
-          <thead><tr><th>Company</th><th>Opinion</th><th>Summary</th><th>Risks named</th></tr></thead>
-          <tbody>
-          {% for company in insight.companies %}
-          <tr>
-            <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.name }}</a><div class="dim">{{ company.ticker or "" }}</div></td>
-            <td>{{ macros.opinion(company) }}</td>
-            <td>{{ macros.details(video.id, company) }}</td>
-            <td>{{ macros.risks(video.id, company) }}</td>
-          </tr>
-          {% endfor %}
-          </tbody>
-        </table></div>
-        {% endif %}
-        {% if insight.other_topics %}
-        <details><summary>other topics: {{ insight.other_topics | map(attribute="topic") | join(", ") }}</summary>
-          {% for other_topic in insight.other_topics %}
-          <p><span class="name">{{ other_topic.topic }}.</span> {{ other_topic.summary }}</p>
-          {{ macros.quote_link(video.id, other_topic.quote) }}
-          {% endfor %}
-        </details>
-        {% endif %}
+      <p class="dim">Worth watching {{ insight.watch_score }}/10: {{ insight.watch_score_reason }}</p>
+      <p>{{ insight.summary }}</p>
+      {% if insight.companies %}
+      <div class="table"><table>
+        <thead><tr><th>Company</th><th>Opinion</th><th>Summary</th><th>Risks named</th></tr></thead>
+        <tbody>
+        {% for company in insight.companies %}
+        <tr>
+          <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.name }}</a><div class="dim">{{ company.ticker or "" }}</div></td>
+          <td>{{ macros.opinion(company) }}</td>
+          <td>{{ macros.details(video.id, company) }}</td>
+          <td>{{ macros.risks(video.id, company) }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% endif %}
+      {% if insight.other_topics %}
+      <details><summary>other topics: {{ insight.other_topics | map(attribute="topic") | join(", ") }}</summary>
+        {% for other_topic in insight.other_topics %}
+        <p><span class="name">{{ other_topic.topic }}.</span> {{ other_topic.summary }}</p>
+        {{ macros.quote_link(video.id, other_topic.quote) }}
+        {% endfor %}
+      </details>
+      {% endif %}
+      <p class="dim">Read by {{ extraction.model_returned }} ({{ extraction.producer.provider }}), commit {{ extraction.producer.git_commit[:7] }}, version {{ extraction.producer.fingerprint }}, {{ extraction.rejected_quotes | length }} of {{ extraction.quotes_total }} quotes rejected</p>
     </div>
   </details>
+  {% else %}
+  <div class="meta">{{ meta }}<span class="sep">&bull;</span>
+    {%- if extraction %}<span class="warn">reading failed: {{ extraction.error }}</span>
+    {%- elif video.has_transcript %}waiting to be read
+    {%- else %}waiting for the captions{% endif %}</div>
   {% endif %}
-</article>
+</div>
 {% else %}<p class="dim">No videos yet. <a href="/channels">Add a channel</a>, and its newest videos show up here after the next check, within 30 minutes.</p>
 {% endfor %}
+</section>
 {% endblock %}
