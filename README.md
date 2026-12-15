@@ -23,10 +23,11 @@ What gets built, and in what order: [Development plan](docs/development-plan.md)
   `fin-kit.localhost`, instead of by port
 - [Glance](deploy/compose/glance/README.md) - the panel: exchange rates, prices, news
   and Tube's page
-- [Tube](services/tube/README.md) - reads new YouTube videos: companies, opinions, risks
-  and a "worth watching" score; [run by Compose](deploy/compose/tube/README.md)
-- [Windmill](deploy/compose/windmill/README.md) - where agents are defined (provider, model,
-  prompt) and their jobs scheduled
+- [Tube](services/tube/README.md) - follows YouTube channels and keeps what was read from
+  each video: companies, opinions, risks and a "worth watching" score;
+  [run by Compose](deploy/compose/tube/README.md)
+- [Windmill](deploy/compose/windmill/README.md) - the only caller of models: agents and readers
+  (provider, model, prompt) and their scheduled jobs
 - [Database](deploy/compose/database/README.md) - PostgreSQL for all modules
 - Ask - not written yet; chat over saved transcripts and posts, with cited answers
 - Brokers - not written yet; which brokers sell a given stock or ETF

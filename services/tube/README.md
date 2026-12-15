@@ -2,31 +2,35 @@
 
 Back to [README](../../README.md).
 
-Follows YouTube channels and writes down, for each new video, which companies the creator
-talked about and what they said. The result is JSON in Postgres, shown on the Insights page
-of [Glance](../../deploy/compose/glance/README.md).
+Follows YouTube channels and keeps, for each new video, which companies the creator talked
+about and what they said. The result is JSON in Postgres, shown on the Insights page of
+[Glance](../../deploy/compose/glance/README.md).
+
+Tube calls no model. A reader outside it, Windmill's job `f/jobs/read_videos`, fills in
+Tube's form for each video; Tube checks the answer against the transcript and stores it.
 
 ## Follow a channel
 
 On the Insights page, open the Channels tab, paste a link such as
 `https://www.youtube.com/@zawodinwestor` and click Add. The list is saved in the database.
 
-- A new channel's newest videos, up to 15, are read at the next check, and each reading
-  [costs money](#cost).
+- A new channel's newest videos, up to 15, are found at the next check and then read.
 - Removing a channel keeps its videos and results, but nothing more is read from it. A
-  video being read at that moment is still finished.
+  video already handed to a reader is still saved.
 
 ## How it works
 
-Tube has no timer of its own. Windmill's job `f/jobs/check_videos` asks it for a check every
-30 minutes ([Windmill](../../deploy/compose/windmill/README.md)), so each check shows there among
-the runs, with what it did or why it failed. A check, for each followed channel:
+Tube has no timer of its own and calls no model. Two jobs in
+[Windmill](../../deploy/compose/windmill/README.md) drive it, so each step shows there among the
+runs, with what it did or why it failed:
 
-1. It reads the channel's feed and saves the new videos. Shorts are skipped.
-2. It downloads the captions, Polish or English. A video without captions is tried again
-   for 7 days.
-3. An LLM reads the transcript and fills in the JSON.
-4. Code looks up every quote in the transcript and takes the timestamp from there. A quote
+1. `f/jobs/check_videos`, every 30 minutes, has Tube read each followed channel's feed and
+   save the new videos. Shorts are skipped.
+2. In the same check Tube downloads their captions, Polish or English. A video without
+   captions is tried again for 7 days.
+3. `f/jobs/read_videos` takes the videos waiting in Tube, has a model fill in
+   [Tube's form](#the-form) for each one, and sends the answers back.
+4. Tube looks up every quote in the transcript and takes the timestamp from there. A quote
    it cannot find is rejected, and a company left without quotes is dropped with it.
 5. The result is saved.
 
@@ -40,62 +44,28 @@ topics in short, a summary and a "worth watching" score from 1 to 10.
 The fields are in [schemas/](src/tube/schemas/) and their allowed values in
 [enums/](src/tube/enums/).
 
-## Change the model or the instructions
+## The form
 
-Everything that shapes a result is tracked in git, in
-[extraction_config/](src/tube/clients/llm/extraction_config/):
+The fields a reader fills in are [InsightDraft](src/tube/schemas/insight_draft.py) and its parts.
+Tube serves them at `GET /api/videos/extraction-schema` and checks every answer against them.
+Their order matters: a model writes top to bottom, so quotes come before the opinion that rests
+on them, and the reason for the score before the score.
 
-- [model.toml](src/tube/clients/llm/extraction_config/model.toml): the provider, the model,
-  its settings and the language of summaries
-- [instructions.md](src/tube/clients/llm/extraction_config/instructions.md): what the LLM is
-  told
-- [schemas/](src/tube/clients/llm/schemas/): the JSON fields the LLM fills in. Their order
-  matters: quotes come first, so the opinion rests on them.
-
-Change it, commit, then [build](../../deploy/compose/tube/README.md#build) and start again.
-
-### Providers
-
-Write one of these as `provider` in model.toml. Only the chosen one needs its key, as a file
-in `deploy/compose/tube/data/secrets/`; Tube does not start without it.
-
-| `provider` | Key file | `model`, for example | Tried here |
-|---|---|---|---|
-| `local` | none | `qwen/qwen3.8-27b` | yes, with LM Studio |
-| `openrouter` | `openrouter_api_key` | `qwen/qwen3.8-27b` | no |
-| `openai` | `openai_api_key` | the name from OpenAI's list | no |
-| `gemini` | `gemini_api_key` | the name from Google's list | no |
-| `claude` | `anthropic_api_key` | `claude-opus-5-5` | no |
-
-- `local` is any server on this machine that speaks OpenAI's format. Its address is
-  `LOCAL_LLM_URL`; how to start one is in
-  [Tube in Compose](../../deploy/compose/tube/README.md#use-a-local-model).
-- `effort` must be one the model has. Claude has no `none` or `minimal`, and Gemini 3 and 4
-  cannot turn thinking off. For a model that thinks, raise `max_tokens` too, for example to
-  64000, because thinking counts.
+The model and the instructions are not here: they belong to the reader, in Windmill's
+`f/agents/video_reader` ([Windmill](../../deploy/compose/windmill/README.md)). Change the form,
+commit, then [build](../../deploy/compose/tube/README.md#build) and start again.
 
 ## Which version produced a result
 
 Each result records the provider, the model asked for, the model that answered, the commit Tube was built
-from, whether there were uncommitted changes, and a fingerprint: a hash of the provider, the
-model, its settings, the instructions and the JSON fields.
+from, whether there were uncommitted changes, and a fingerprint: the reader's version (for
+`video_reader`, its script version and the model), then `schema:` and a hash of the form, which
+Tube adds itself.
 
-A result is outdated when its fingerprint differs from the current one. The commit alone
-cannot say this, because it also changes when only a README does. Insights marks outdated
-results, but nothing is read again by itself, because that costs money. To read one video
-again:
-
-```bash
-curl -X POST -H 'X-Tube-Action: reread' http://localhost:8091/api/videos/<video-id>/extractions
-```
-
-The new result is shown from then on. The old one stays in the database.
-
-## Cost
-
-A local model is free. Claude Opus 5.5 is estimated at $0.15 to $0.20 per video, from list
-prices and the length of the first transcripts, not from a bill. Other models were not
-estimated. A new channel starts with up to 15 videos.
+A result is outdated when its form differs from the one Tube serves now. So is every result
+made before Tube stopped calling the model. Insights marks outdated results, but nothing is
+read again by itself. To read one video again, run `f/jobs/read_videos` in Windmill with its
+`video_id`. The new result is shown from then on. The old one stays in the database.
 
 ## Tables
 
@@ -121,10 +91,9 @@ They are described in [models/](src/tube/db/models/) and created by
   as JSON
 - `GET /api/videos`: the newest videos with their results
 - `GET /api/companies/{company_key}/mentions`: the same as the company page, as JSON
-- `POST /api/checks`: checks every channel once and reads the new videos; answers when done.
-  Refused with 409 while another check runs, and 502 when the LLM cannot be asked
-- `POST /api/videos/{video_id}/extractions`: reads a video again
-- For a reader outside Tube, such as a Windmill agent. `fingerprint` is the reader's version;
+- `POST /api/checks`: checks every channel once and downloads the new captions; answers when
+  done. Refused with 409 while another check runs
+- For a reader, such as Windmill's `f/jobs/read_videos`. `fingerprint` is the reader's version;
   its failures count apart from other versions:
   - `GET /api/videos/extraction-schema`: the JSON schema the reader fills in, its fields in the
     order to write them (evidence before verdicts). A reader passes it to the model as is: a copy
@@ -153,11 +122,9 @@ real database are in [Development](../../docs/development.md#end-to-end-tests).
 
 ## Good to know
 
-- When the LLM cannot be reached or refuses the key, videos wait for the next check and
-  nothing is lost. A video whose answer was unusable 3 times is left alone until the model,
-  instructions or fields change.
-- There is no fallback to another model. If the model declines a video, that is saved as a
-  failure, so a result never comes from a model git does not name.
-- Captions are automatic, so names can be misspelled in quotes. The LLM corrects the name
+- While the model server is off, `f/jobs/read_videos` is skipped and the videos wait; nothing
+  is lost. A video whose answer was unusable 3 times is left alone until the reader or the
+  form changes.
+- Captions are automatic, so names can be misspelled in quotes. The reader corrects the name
   and fills in the ticker itself, and nothing checks the ticker yet. The local model guessed
   most of them wrong, and a company with two tickers shows up as two companies.

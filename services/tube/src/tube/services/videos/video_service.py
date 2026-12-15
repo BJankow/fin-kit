@@ -15,19 +15,16 @@ class VideoService:
         video_repository: VideoRepository,
         extraction_repository: ExtractionRepository,
         extraction_service: ExtractionService,
-        fingerprint: str,
     ) -> None:
         """Create the service.
 
         :param video_repository: holds the videos.
         :param extraction_repository: holds the results.
-        :param extraction_service: reads a video again on request.
-        :param fingerprint: current version of what shapes a result.
+        :param extraction_service: stores what readers found and says which results are outdated.
         """
         self._video_repository = video_repository
         self._extraction_repository = extraction_repository
         self._extraction_service = extraction_service
-        self._fingerprint = fingerprint
 
     async def list_recent(self, limit: int) -> list[VideoInsight]:
         """List the newest videos with their results.
@@ -53,18 +50,6 @@ class VideoService:
         :returns: companies, the most mentioned first.
         """
         return await self._extraction_repository.list_companies()
-
-    async def reread(self, video_id: str) -> VideoInsight:
-        """Have the LLM read a video again.
-
-        :param video_id: YouTube video ID.
-        :returns: the video with its new result.
-        :raises VideoNotFoundError: when the video is not stored.
-        :raises TranscriptMissingError: when it has no transcript yet.
-        """
-        video_record = await self._find_with_transcript(video_id)
-        await self._extraction_service.reread(video_record)
-        return (await self._add_extractions([video_record]))[0]
 
     async def list_waiting(self, fingerprint: str) -> list[VideoTranscript]:
         """List videos waiting to be read, with their transcripts as text.
@@ -147,7 +132,7 @@ class VideoService:
                     published_at=video_record.published_at,
                     has_transcript=video_record.transcript is not None,
                     extraction=extraction,
-                    is_outdated=extraction is not None and extraction.producer.fingerprint != self._fingerprint,
+                    is_outdated=extraction is not None and self._extraction_service.is_outdated(extraction.producer),
                 )
             )
         return video_insights

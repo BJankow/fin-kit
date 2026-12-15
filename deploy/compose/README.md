@@ -13,19 +13,7 @@ command runs from the repo root.
    (umask 077; f=deploy/compose/database/data/secrets/db_password; test -f "$f" || openssl rand -hex 32 | tr -d '\n' > "$f")
    ```
 
-2. Give Tube an LLM to read videos with. Which one is set in git, in
-   [model.toml](../../services/tube/src/tube/clients/llm/extraction_config/model.toml):
-
-   - **A local one:** start it as in [Tube in Compose](tube/README.md#use-a-local-model).
-   - **OpenRouter, OpenAI, Gemini or Claude:** save its key. The command asks for it and does
-     not show it. This is for OpenRouter; the other file names are in
-     [Tube](../../services/tube/README.md#providers). Reading videos then costs money.
-
-     ```bash
-     (umask 077; printf 'API key: '; read -rs key; printf %s "$key" > deploy/compose/tube/data/secrets/openrouter_api_key)
-     ```
-
-3. Create Windmill's passwords: yours, the one for its own database and the one for the
+2. Create Windmill's passwords: yours, the one for its own database and the one for the
    agents' answers. Existing ones are left alone:
 
    ```bash
@@ -35,7 +23,7 @@ command runs from the repo root.
     test -f database_url || printf 'postgres://windmill:%s@database/windmill?sslmode=disable' "$(openssl rand -hex 32)" > database_url)
    ```
 
-4. If `id -u` or `id -g` does not print 1000, write your numbers to
+3. If `id -u` or `id -g` does not print 1000, write your numbers to
    `deploy/compose/.env`, because the password files are readable by their owner only:
 
    ```
@@ -56,8 +44,8 @@ docker compose -f deploy/compose/compose.yml up -d --build
 `--build` builds Tube's image again when its code has changed, and takes a moment when it has
 not.
 
-Tube and the agents in Windmill also need LM Studio, which runs outside Docker and is started
-by hand after every reboot: see [Use a local model](tube/README.md#use-a-local-model). The tile
+The jobs in Windmill that read videos need LM Studio, which runs outside Docker and is started
+by hand after every reboot: see [The model server](windmill/README.md#the-model-server). The tile
 "Local model" on the Status page turns red when the containers cannot reach it.
 
 Then open <http://fin-kit.localhost>. To follow YouTube channels, add them on its

@@ -1,13 +1,11 @@
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Header, Query, status
+from fastapi import APIRouter, Query, status
 
-from tube.clients.llm import ExtractionFailedError, LlmUnavailableError
-from tube.services.extractions import CheckedInsight
+from tube.services.extractions import CheckedInsight, build_extraction_schema
 from tube.services.videos import TranscriptMissingError, VideoInsight, VideoNotFoundError, VideoService, VideoTranscript
 
-from .exceptions import ReadingFailedHttp, TranscriptMissingHttp, VideoNotFoundHttp
-from .extraction_schema import build_extraction_schema
+from .exceptions import TranscriptMissingHttp, VideoNotFoundHttp
 from .schemas import NewExtraction, NewFailure
 
 
@@ -99,29 +97,5 @@ def build_router(video_service: VideoService) -> APIRouter:
             await video_service.save_failure(video_id, new_failure.reader, new_failure.error)
         except VideoNotFoundError as error:
             raise VideoNotFoundHttp from error
-
-    @router.post("/{video_id}/extractions")
-    async def reread_video(
-        video_id: str,
-        x_tube_action: Annotated[
-            Literal["reread"],
-            Header(description="Must be sent. A page from another site cannot, so it cannot spend your credit."),
-        ],
-    ) -> VideoInsight:
-        """Have the LLM read a video again. Takes a minute or two and costs money.
-
-        \f
-        :param video_id: YouTube video ID.
-        :param x_tube_action: proof that the request does not come from another site.
-        :returns: the video with its new result.
-        """
-        try:
-            return await video_service.reread(video_id)
-        except VideoNotFoundError as error:
-            raise VideoNotFoundHttp from error
-        except TranscriptMissingError as error:
-            raise TranscriptMissingHttp from error
-        except (LlmUnavailableError, ExtractionFailedError) as error:
-            raise ReadingFailedHttp(str(error)) from error
 
     return router

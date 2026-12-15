@@ -3,7 +3,6 @@ from datetime import UTC, datetime
 
 import pytest
 
-from tube.clients.llm import ExtractionConfig
 from tube.enums import Action, Answer, Conviction, HoldingPeriod, Provider, Stance
 from tube.repositories.extractions import Producer
 from tube.repositories.videos import VideoRecord
@@ -77,17 +76,4 @@ def insight_draft() -> InsightDraft:
         summary="About purchases.",
         watch_score_reason="Little beyond this.",
         watch_score=4,
-    )
-
-
-@pytest.fixture
-def extraction_config() -> ExtractionConfig:
-    """Not the tracked one: the tests must not depend on which model is chosen today."""
-    return ExtractionConfig(
-        provider=Provider.CLAUDE,
-        model="model-test",
-        effort="low",
-        max_tokens=1000,
-        summary_language="English",
-        instructions="Read it.",
     )

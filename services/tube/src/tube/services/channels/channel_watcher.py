@@ -5,7 +5,6 @@ from tube.clients.youtube import ChannelNotFoundError, YoutubeClient, YoutubeUna
 from tube.logger import Logger
 from tube.repositories.creators import CreatorRepository
 from tube.repositories.videos import NewVideo, VideoRepository
-from tube.services.extractions import ExtractionService
 
 from .exceptions import CheckRunningError
 from .schemas import CheckReport
@@ -14,10 +13,10 @@ logger = Logger(__name__)
 
 
 class ChannelWatcher:
-    """Finds new videos, downloads their captions and has them read, once per call.
+    """Finds new videos and downloads their captions, once per call.
 
     It has no timer of its own: Windmill's job f/jobs/check_videos decides when, so every check
-    shows up among its runs.
+    shows up among its runs. Reading them is a reader's job, such as Windmill's f/jobs/read_videos.
     """
 
     _keep_trying_captions = timedelta(days=7)
@@ -27,7 +26,6 @@ class ChannelWatcher:
         youtube_client: YoutubeClient,
         creator_repository: CreatorRepository,
         video_repository: VideoRepository,
-        extraction_service: ExtractionService,
         caption_pause: timedelta = timedelta(seconds=5),
     ) -> None:
         """Create the watcher.
@@ -35,23 +33,19 @@ class ChannelWatcher:
         :param youtube_client: reads the feeds and captions.
         :param creator_repository: holds the list of followed channels.
         :param video_repository: holds the videos.
-        :param extraction_service: has them read.
         :param caption_pause: time between two caption downloads, so YouTube does not block us.
         """
         self._youtube_client = youtube_client
         self._creator_repository = creator_repository
         self._video_repository = video_repository
-        self._extraction_service = extraction_service
         self._caption_pause = caption_pause
         self._lock = asyncio.Lock()
 
     async def check_once(self) -> CheckReport:
-        """Check every followed channel once and read what is new.
+        """Check every followed channel once and download the captions of what is new.
 
         :returns: what the check did.
         :raises CheckRunningError: when another check is still running.
-        :raises LlmUnavailableError: when the LLM could not be asked. Feeds and captions were checked
-            by then, and the videos wait for the next check.
         """
         # refused, not queued: a second caller waiting here would only repeat the same check
         if self._lock.locked():
@@ -62,14 +56,7 @@ class ChannelWatcher:
             for creator_record in creator_records:
                 new_videos += await self._find_videos(creator_record.id)
             transcripts = await self._download_transcripts()
-            read_count = await self._extraction_service.read_new()
-        return CheckReport(
-            channels=len(creator_records),
-            new_videos=new_videos,
-            transcripts=transcripts,
-            read=read_count.read,
-            failed=read_count.failed,
-        )
+        return CheckReport(channels=len(creator_records), new_videos=new_videos, transcripts=transcripts)
 
     async def _find_videos(self, channel_id: str) -> int:
         try:

@@ -25,9 +25,9 @@ cat deploy/compose/windmill/data/secrets/admin_password
 |---|---|
 | `f/models/local_llm` | provider: LM Studio on this machine |
 | `f/agents/weekly_summary` | agent: sums up what creators said |
-| `f/agents/video_reader` | script, not an agent: reads one video's transcript with a model and fills in the form Tube serves at `/api/videos/extraction-schema`. The prompt is in its code, copied from Tube's `instructions.md`; the model is an input. It is a script because Windmill stores an agent's output schema with its fields sorted by length, and the model then writes the score before its reason |
+| `f/agents/video_reader` | script, not an agent: reads one video's transcript with a model and fills in the form Tube serves at `/api/videos/extraction-schema`. The prompt is in its code; the model is an input, so each job can pick its own. It is a script because Windmill stores an agent's output schema with its fields sorted by length, and the model then writes the score before its reason |
 | `f/jobs/read_videos` | job: hands `video_reader` the videos waiting in [Tube](../../../services/tube/README.md), one at a time, and saves each answer there. Tube drops quotes it cannot find in the transcript. Skipped (not failed) while the model server is down or nothing waits. Not scheduled yet; to try it on one video, give its `video_id`. Started through the API it gets none of the defaults the form shows, so pass `model` too |
-| `f/jobs/check_videos` | job: has [Tube](../../../services/tube/README.md) check its channels and read new videos. Scheduled every 30 minutes. Tube refuses a second check while one runs, so that run fails with 409. A run that gets no answer within 2 hours fails, so it cannot block other jobs |
+| `f/jobs/check_videos` | job: has [Tube](../../../services/tube/README.md) check its channels for new videos and download their captions; reading them is `read_videos`'s job. Scheduled every 30 minutes. Tube refuses a second check while one runs, so that run fails with 409. A run that gets no answer within 2 hours fails, so it cannot block other jobs |
 | `f/jobs/weekly_summary` | job: takes the last 7 days from [Tube](../../../services/tube/README.md), asks the agent, saves the answer. Scheduled for Mondays at 7:00, Warsaw time |
 
 To try the job now, open it and press Run. With no videos read in that time it stops after
@@ -53,13 +53,13 @@ change is a new version, and an old one can be restored.
 
 ## Add a provider
 
-In **Resources** add one of these types in the folder `agents`, with its API key:
+In **Resources** add one of these types in the folder `models`, with its API key:
 `openrouter`, `openai`, `googleai` or `anthropic`. Agents can then pick it. Calls to them
-cost money. These keys are separate from Tube's.
+cost money.
 
-The local one needs LM Studio running, see
-[Use a local model](../tube/README.md#use-a-local-model). If it is off when a job starts, the
-job fails and is shown in red under **Runs**.
+The local one needs LM Studio running, see [The model server](#the-model-server). If it is off
+when a job starts, an agent's job fails and is shown in red under **Runs**; `read_videos` is
+skipped instead.
 
 Windmill refuses LLM servers on private addresses unless they are listed. To use another one,
 such as Ollama, change `WINDMILL_LOCAL_LLM` in `deploy/compose/.env`.
@@ -87,6 +87,27 @@ resource is **not**: let the form save it as a variable, and read the diff befor
 
 It works one way. `windmill-setup` fills only a fresh Windmill from `workspace/`, so it
 never undoes what you changed in Windmill; editing the files changes nothing there.
+
+## The model server
+
+The agents and `read_videos` use LM Studio, which runs on this machine outside Docker and is
+reached through `f/models/local_llm`. Start its server after every reboot:
+
+```bash
+lms server start --bind 172.17.0.1 --port 1234
+```
+
+- `172.17.0.1` is this machine as containers see it (`ip addr show docker0`). On the default
+  `127.0.0.1` the containers cannot reach the server, and `0.0.0.0` would open it to the whole
+  network. The server has no password, so every container on this machine can use it.
+- No model has to be loaded by hand. With "Just-in-time model loading" on in LM Studio's server
+  settings, it loads the model a request names, with the context length saved for that model,
+  so each job can use its own. Those settings live in LM Studio, not in git.
+- The context must hold the instructions, the transcript and the answer, up to `max_tokens`
+  16000 for `video_reader`.
+- `qwen/qwen3.8-27b` fills a 24 GB graphics card while it is loaded. `lms unload --all` frees it.
+- The tile "Local model" on Glance's Status page turns red when the containers cannot reach the
+  server.
 
 ## Good to know
 

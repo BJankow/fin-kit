@@ -7,11 +7,7 @@ x-tube: &tube
     - path: .env
       required: false
   volumes:
-    - ./data/secrets:/run/secrets:ro
     - ../database/data/secrets:/run/database-secrets:ro
-  extra_hosts:
-    # this machine, for a local LLM server running outside Docker
-    - host.docker.internal:host-gateway
 
 services:
   tube-migration:

@@ -9,7 +9,6 @@ from tube.repositories.creators import CreatorRecord, CreatorRepository
 from tube.repositories.videos import NewVideo, VideoRecord, VideoRepository
 from tube.schemas import TranscriptLine
 from tube.services.channels import ChannelService, ChannelWatcher, CheckReport, CheckRunningError
-from tube.services.extractions import ExtractionService, ReadCount
 
 
 class FakeYoutubeClient:
@@ -27,8 +26,13 @@ class FakeYoutubeClient:
 class FakeCreatorRepository:
     def __init__(self, followed: list[CreatorRecord]) -> None:
         self.followed = followed
+        self.started = asyncio.Event()
+        self.may_finish = asyncio.Event()
+        self.may_finish.set()
 
     async def list_followed(self) -> list[CreatorRecord]:
+        self.started.set()
+        await self.may_finish.wait()
         return self.followed
 
     async def follow(self, creator_record: CreatorRecord) -> None:
@@ -60,27 +64,14 @@ class FakeVideoRepository:
         self.transcripts[video_id] = transcript
 
 
-class FakeExtractionService:
-    def __init__(self) -> None:
-        self.started = asyncio.Event()
-        self.may_finish = asyncio.Event()
-        self.may_finish.set()
-
-    async def read_new(self) -> ReadCount:
-        self.started.set()
-        await self.may_finish.wait()
-        return ReadCount(read=1, failed=1)
-
-
 def _build_channel_watcher(
-    followed: list[CreatorRecord], fake_extraction_service: FakeExtractionService
+    fake_creator_repository: FakeCreatorRepository,
 ) -> tuple[ChannelWatcher, FakeVideoRepository]:
     fake_video_repository = FakeVideoRepository()
     channel_watcher = ChannelWatcher(
         cast(YoutubeClient, FakeYoutubeClient()),
-        cast(CreatorRepository, FakeCreatorRepository(followed)),
+        cast(CreatorRepository, fake_creator_repository),
         cast(VideoRepository, fake_video_repository),
-        cast(ExtractionService, fake_extraction_service),
         caption_pause=timedelta(0),
     )
     return channel_watcher, fake_video_repository
@@ -88,26 +79,26 @@ def _build_channel_watcher(
 
 def test_check_reports_what_it_did() -> None:
     channel_watcher, fake_video_repository = _build_channel_watcher(
-        [CreatorRecord(id="UC1", name="One"), CreatorRecord(id="UC2", name="Two")], FakeExtractionService()
+        FakeCreatorRepository([CreatorRecord(id="UC1", name="One"), CreatorRecord(id="UC2", name="Two")])
     )
 
     check_report = asyncio.run(channel_watcher.check_once())
 
-    assert check_report == CheckReport(channels=2, new_videos=2, transcripts=2, read=1, failed=1)
+    assert check_report == CheckReport(channels=2, new_videos=2, transcripts=2)
     assert set(fake_video_repository.transcripts) == {"video of UC1", "video of UC2"}
 
 
 def test_second_check_is_refused_while_one_runs() -> None:
     async def run() -> None:
-        fake_extraction_service = FakeExtractionService()
-        fake_extraction_service.may_finish.clear()
-        channel_watcher, _ = _build_channel_watcher([], fake_extraction_service)
+        fake_creator_repository = FakeCreatorRepository([])
+        fake_creator_repository.may_finish.clear()
+        channel_watcher, _ = _build_channel_watcher(fake_creator_repository)
         first = asyncio.create_task(channel_watcher.check_once())
         async with asyncio.timeout(5):
-            await fake_extraction_service.started.wait()
+            await fake_creator_repository.started.wait()
             with pytest.raises(CheckRunningError):
                 await channel_watcher.check_once()
-            fake_extraction_service.may_finish.set()
+            fake_creator_repository.may_finish.set()
             await first
         # free again once the first is done
         await channel_watcher.check_once()

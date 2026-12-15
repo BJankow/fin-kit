@@ -7,7 +7,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from tube.api.routers import channels, checks, companies, pages, videos
-from tube.clients.llm import LlmUnavailableError
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
 from tube.enums import ExtractionStatus, Stance
 from tube.repositories.creators import CreatorRecord
@@ -45,11 +44,6 @@ class FakeVideoService:
                 stances={Stance.BULLISH: 2},
             )
         ]
-
-    async def reread(self, video_id: str) -> VideoInsight:
-        if self.raises:
-            raise self.raises
-        return self.video_insights[0]
 
     async def list_waiting(self, fingerprint: str) -> list[VideoTranscript]:
         return [
@@ -167,18 +161,6 @@ def test_company_page(video_insight: VideoInsight) -> None:
     assert client.get("/api/companies/SNT.WA/mentions").json()[0]["company"]["name"] == "Synektik"
 
 
-def test_reread_needs_the_header(video_insight: VideoInsight) -> None:
-    client = build_client(FakeVideoService([video_insight]))
-    assert client.post("/api/videos/video1/extractions").status_code == 422
-    assert client.post("/api/videos/video1/extractions", headers={"X-Tube-Action": "reread"}).status_code == 200
-
-
-@pytest.mark.parametrize(("error", "status"), [(VideoNotFoundError(), 404), (TranscriptMissingError(), 409)])
-def test_reread_errors(error: Exception, status: int) -> None:
-    client = build_client(FakeVideoService([], raises=error))
-    assert client.post("/api/videos/video1/extractions", headers={"X-Tube-Action": "reread"}).status_code == status
-
-
 reader = {"provider": "local", "model_requested": "qwen-test", "fingerprint": "agent-hash"}
 
 
@@ -256,7 +238,7 @@ class FakeChannelWatcher:
     async def check_once(self) -> CheckReport:
         if self.raises:
             raise self.raises
-        return CheckReport(channels=2, new_videos=1, transcripts=1, read=1, failed=0)
+        return CheckReport(channels=2, new_videos=1, transcripts=1)
 
 
 def build_checks_client(fake_channel_watcher: FakeChannelWatcher) -> TestClient:
@@ -269,13 +251,12 @@ def test_check_needs_the_header_and_reports() -> None:
     client = build_checks_client(FakeChannelWatcher())
     assert client.post("/api/checks").status_code == 422
     response = client.post("/api/checks", headers={"X-Tube-Action": "check"})
-    assert response.json() == {"channels": 2, "new_videos": 1, "transcripts": 1, "read": 1, "failed": 0}
+    assert response.json() == {"channels": 2, "new_videos": 1, "transcripts": 1}
 
 
-@pytest.mark.parametrize(("error", "status"), [(CheckRunningError(), 409), (LlmUnavailableError("off"), 502)])
-def test_check_errors(error: Exception, status: int) -> None:
-    client = build_checks_client(FakeChannelWatcher(raises=error))
-    assert client.post("/api/checks", headers={"X-Tube-Action": "check"}).status_code == status
+def test_second_check_is_refused() -> None:
+    client = build_checks_client(FakeChannelWatcher(raises=CheckRunningError()))
+    assert client.post("/api/checks", headers={"X-Tube-Action": "check"}).status_code == 409
 
 
 def test_companies_page_lists_them_with_the_tab_marked() -> None:

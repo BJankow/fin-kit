@@ -2,10 +2,9 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header
 
-from tube.clients.llm import LlmUnavailableError
 from tube.services.channels import ChannelWatcher, CheckReport, CheckRunningError
 
-from .exceptions import CheckRunningHttp, LlmUnavailableHttp
+from .exceptions import CheckRunningHttp
 
 
 def build_router(channel_watcher: ChannelWatcher) -> APIRouter:
@@ -20,10 +19,10 @@ def build_router(channel_watcher: ChannelWatcher) -> APIRouter:
     async def check_channels(
         x_tube_action: Annotated[
             Literal["check"],
-            Header(description="Must be sent. A page from another site cannot, so it cannot spend your credit."),
+            Header(description="Must be sent. A page from another site cannot, so it cannot set off checks."),
         ],
     ) -> CheckReport:
-        """Check every followed channel once and read the new videos. Answers when done, which can take long.
+        """Check every followed channel once and download the new captions. Answers when done, which can take long.
 
         \f
         :param x_tube_action: proof that the request does not come from another site.
@@ -33,7 +32,5 @@ def build_router(channel_watcher: ChannelWatcher) -> APIRouter:
             return await channel_watcher.check_once()
         except CheckRunningError as error:
             raise CheckRunningHttp from error
-        except LlmUnavailableError as error:
-            raise LlmUnavailableHttp(str(error)) from error
 
     return router
