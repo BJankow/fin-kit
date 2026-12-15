@@ -250,7 +250,7 @@ def test_channels_page_is_for_browsing_and_settings_for_changing() -> None:
     settings_page = client.get("/settings").text
     assert 'id="follow"' in settings_page
     assert "costs money" not in settings_page
-    assert '<a class="end" href="/settings" aria-current="page">' in settings_page
+    assert '<a href="/settings" aria-current="page">' in settings_page
 
 
 def test_channel_page_lists_only_its_videos_with_the_tab_marked(video_insight: VideoInsight) -> None:
