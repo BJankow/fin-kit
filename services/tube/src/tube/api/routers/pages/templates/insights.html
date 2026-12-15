@@ -8,6 +8,12 @@
 {% set insight = extraction.insight if extraction else none %}
 {% set companies = insight.companies | sort(attribute="prominence", reverse=true) if insight else [] %}
 <div class="item">
+  {# the title links to the same video; the picture is only a second, bigger target for the pointer #}
+  <a class="thumb" href="https://www.youtube.com/watch?v={{ video.id }}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
+    <img src="https://i.ytimg.com/vi/{{ video.id }}/mqdefault.jpg" alt="" loading="lazy">
+    {% if insight %}<span class="badge{% if insight.watch_score >= 7 %} high{% elif insight.watch_score <= 4 %} low{% endif %}">{{ insight.watch_score }}</span>{% endif %}
+  </a>
+  <div class="body">
   <div class="peek">
     <a class="title" href="https://www.youtube.com/watch?v={{ video.id }}" target="_blank" rel="noopener">{{ video.title }}</a>
     {% if insight %}<div class="pop">{{ insight.summary }}</div>{% endif %}
@@ -34,17 +40,16 @@
   {% set meta %}{{ video.published_at.strftime("%d %b") }}<span class="sep">&bull;</span>{{ video.creator_name }}{% endset %}
   {% if insight %}
   <details class="meta">
-    <summary>{{ meta }}<span class="sep">&bull;</span>{{ insight.watch_score }}/10
-      {%- if video.is_outdated %}<span class="sep">&bull;</span><span class="warn">outdated</span>{% endif %}
-      {%- if extraction.producer.has_uncommitted_changes %}<span class="sep">&bull;</span><span class="warn">uncommitted</span>{% endif %}
-      <span class="sep">&bull;</span><span class="toggle"></span>
+    <summary>{{ meta }}<span class="sep">&bull;</span><span class="toggle"></span>
     <span class="peek info{% if video.is_outdated or extraction.producer.has_uncommitted_changes %} warn{% endif %}" tabindex="0" aria-label="How this was read">
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v5M8 4.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       <span class="pop">
         <span class="name">{{ extraction.model_returned }} ({{ extraction.producer.provider }})</span>
-        <span>commit {{ extraction.producer.git_commit[:7] }}</span>
+        {% if video.is_outdated %}<span class="warn">outdated: read with an older form</span>{% endif %}
+        {% if extraction.producer.has_uncommitted_changes %}<span class="warn">saved by a build with uncommitted changes</span>{% endif %}
         <span>version {{ extraction.producer.fingerprint }}</span>
         <span>{{ extraction.rejected_quotes | length }} of {{ extraction.quotes_total }} quotes rejected</span>
+        <span class="dim">checked and saved by Tube {{ extraction.producer.git_commit[:7] }}</span>
       </span>
     </span>
     </summary>
@@ -82,6 +87,7 @@
     {%- elif video.has_transcript %}waiting to be read
     {%- else %}waiting for the captions{% endif %}</div>
   {% endif %}
+  </div>
 </div>
 {% else %}<p class="dim">No videos yet. <a href="/channels">Add a channel</a>, and its newest videos show up here after the next check, within 30 minutes.</p>
 {% endfor %}

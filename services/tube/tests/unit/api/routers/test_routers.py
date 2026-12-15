@@ -149,8 +149,11 @@ def test_page_shows_company_source_and_version(video_insight: VideoInsight) -> N
     assert "watch?v=video1&amp;t=10s" in page
     assert 'aria-label="How this was read"' in page
     assert "claude-real (claude)" in page
-    assert "commit abcdef1" in page
-    assert '<span class="warn">outdated</span>' in page
+    assert "saved by Tube abcdef1" in page
+    assert "outdated: read with an older form" in page
+    assert "https://i.ytimg.com/vi/video1/mqdefault.jpg" in page
+    assert '<span class="badge low">4</span>' in page
+    assert 'class="peek co bullish"' in page
     assert "Title &lt;b&gt;bold&lt;/b&gt;" in page
 
 

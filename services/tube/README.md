@@ -80,10 +80,11 @@ They are described in [models/](src/tube/db/models/) and created by
 ## API
 
 - `GET /`: the Newest tab shown in Glance, a list in the style of Glance's own: per video the
-  title, the companies coloured by opinion (the creator's strongest words first, then the most
+  YouTube thumbnail with the watch score in its corner (gold from 7, dim up to 4), the title, the
+  companies with an arrow for the creator's opinion (the strongest words first, then the most
   quoted) and one dim line. Resting on the title or a company
   shows more, "more" opens the full table, and the icon at the right shows how the result was made
-  (red when outdated or built from uncommitted code)
+  (a red dot when outdated or built from uncommitted code)
 - `GET /companies`: the Companies tab, every company mentioned, the most mentioned first
 - `GET /companies/{company_key}`: everything said about one company, as a page
 - `GET /channels`: the Channels tab, to add and remove channels
