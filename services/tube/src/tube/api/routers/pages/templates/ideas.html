@@ -6,13 +6,35 @@
 {% set signal_labels = {"cheaper_than_praised": "cheaper than when praised", "opinion_turning": "opinion turning", "ran_up_since_praised": "ran up since praised"} %}
 {% set flag_labels = {"one_voice": "one voice", "pays_creator": "pays the creator", "big_swings": "big swings"} %}
 {% set horizon_labels = {"short": "weeks", "medium": "months", "long": "years"} %}
+{#- each line: (term, text); an empty term makes a dim note -#}
 {% set columns = [
-  ("Company", "Confirmed by a stock listing. The ⓘ shows its price since a week before the first video counted, each video's day marked in the colour of its view, and each video with its price that day."),
-  ("Views", "How many videos take each view, and from how many channels."),
-  ("Since praised", "Newest close ÷ praised price − 1. The praised price is the average close on the days of its bullish videos (a weekend video takes Friday's). Both adjusted for splits and dividends. The ⓘ in each row shows its numbers."),
-  ("Signal", "Cheaper than when praised: more bullish videos than bearish, and since praised −5% or lower; cheaper now, or an idea that failed. Ran up since praised: the same, +5% or higher; part of the idea may be in the price already. Opinion turning: each video scores bullish +1, neutral 0, bearish −1; the newest scores at least 0.5 below the average of those before it. The ⓘ in each row shows each check with its numbers."),
-  ("Horizon", "How long creators said they mean to hold it, the one said most often: weeks, months or years."),
-  ("Risks", "From the data: one voice (only one channel says so), pays the creator (the company sponsors a channel that talks about it), big swings (beta above 1.5: it moves half again as much as the market). Then the risks named in the videos."),
+  ("Company", [
+    ("", "Confirmed by a stock listing."),
+    ("ⓘ", "its price line since a week before the first video counted, a dot per video in the colour of its view, and each video with its price that day."),
+  ]),
+  ("Views", [
+    ("", "How many videos take each view, and from how many channels. Point at a view for its videos."),
+  ]),
+  ("Since praised", [
+    ("Since praised", "= newest close ÷ praised price − 1"),
+    ("Praised price", "= average close on the days of its bullish videos; a weekend video takes Friday's."),
+    ("", "Both adjusted for splits and dividends. The ⓘ in each row shows its numbers."),
+  ]),
+  ("Signal", [
+    ("Cheaper than when praised", "more bullish videos than bearish, and since praised −5% or lower. A bargain, or an idea that failed."),
+    ("Ran up since praised", "the same, +5% or higher. Part of the idea may be in the price already."),
+    ("Opinion turning", "the newest video is less bullish than those before it: its score at least 0.5 below their average."),
+    ("", "Score: bullish +1, neutral 0, bearish −1. The ⓘ in each row shows each check with its numbers."),
+  ]),
+  ("Horizon", [
+    ("", "How long creators said they mean to hold it, the one said most often: weeks, months or years."),
+  ]),
+  ("Risks", [
+    ("One voice", "only one channel says so."),
+    ("Pays the creator", "the company sponsors a channel that talks about it."),
+    ("Big swings", "beta above 1.5: it moves half again as much as the market."),
+    ("", "Then how many risks the videos named; point at it for the list."),
+  ]),
 ] %}
 {% set info_icon %}<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v5M8 4.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>{% endset %}
 <article>
@@ -24,7 +46,7 @@
   <table>
     <thead><tr>
       {% for heading, meaning in columns %}
-      <th>{{ heading }}<span class="peek info" tabindex="0" aria-label="About {{ heading }}">{{ info_icon }}<span class="pop{% if loop.last %} end{% endif %}"><span>{{ meaning }}</span></span></span></th>
+      <th>{{ heading }}<span class="peek info" tabindex="0" aria-label="About {{ heading }}">{{ info_icon }}<span class="pop{% if loop.last %} end{% endif %}">{% for term, text in meaning %}<span{% if not term %} class="dim"{% endif %}>{% if term %}<b>{{ term }}</b>{{ "" if text.startswith("=") else ":" }} {% endif %}{{ text }}</span>{% endfor %}</span></span></th>
       {% endfor %}
     </tr></thead>
     <tbody>
