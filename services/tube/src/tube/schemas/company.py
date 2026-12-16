@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 from tube.enums import Action, Answer, Conviction, HoldingPeriod, Stance
 
@@ -25,6 +25,8 @@ class Company(BaseModel):
     conviction: Conviction = Field(..., description="How strongly the creator speaks.")
     stance: Stance = Field(..., description="The creator's view.")
 
+    # in the API's answers too, so a client can find the company's listing by it
+    @computed_field(description="Name the same company has in every video: the ticker, or the lower-case name.")
     @property
     def key(self) -> str:
         """Name the same company has in every video.

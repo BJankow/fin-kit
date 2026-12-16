@@ -132,6 +132,7 @@ class FakeVideoService:
                 creator_name=video.creator_name,
                 published_at=video.published_at,
                 company=company,
+                listing=video.listings.get(company.key),
             )
             for video in self.video_insights
             if video.extraction and video.extraction.insight
@@ -278,7 +279,9 @@ def test_company_page(video_insight: VideoInsight) -> None:
     client = build_client(FakeVideoService([video_insight]))
     assert "Bought more." in client.get("/companies/SNT.WA").text
     assert client.get("/companies/NONE").status_code == 404
-    assert client.get("/api/companies/SNT.WA/mentions").json()[0]["company"]["name"] == "Synektik"
+    mention = client.get("/api/companies/SNT.WA/mentions").json()[0]
+    assert (mention["company"]["name"], mention["company"]["key"]) == ("Synektik", "SNT.WA")
+    assert mention["listing"]["name"] == "Synektik Spolka Akcyjna"
 
 
 reader = {"provider": "local", "model_requested": "qwen-test", "fingerprint": "agent-hash"}

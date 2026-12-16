@@ -120,8 +120,11 @@ They are described in [models/](src/tube/db/models/) and created by
 - `GET /docs`: the API's documentation, which FastAPI writes; the API link after the tabs opens it
 - `GET /api/channels`, `POST /api/channels`, `DELETE /api/channels/{channel_id}`: the same,
   as JSON
-- `GET /api/videos`: the newest videos with their results
-- `GET /api/companies/{company_key}/mentions`: the same as the company page, as JSON
+- `GET /api/videos`: the newest videos with their results, as the reader wrote them; each company
+  carries its `key`, and `listings` gives the stock listing that confirmed each key (keys with none
+  are left out), `spellings` the reader's misspellings with the listing's name the pages show
+- `GET /api/companies/{company_key}/mentions`: the same as the company page, as JSON: each mention
+  as the reader wrote it, with the `listing` that confirmed the company, or null
 - `POST /api/checks`: checks every channel once and downloads the new captions; answers when
   done. Refused with 409 while another check runs
 - For a reader, such as Windmill's `f/jobs/read_videos`. `fingerprint` is the reader's version;

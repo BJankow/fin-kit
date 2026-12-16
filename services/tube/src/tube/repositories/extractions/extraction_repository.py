@@ -3,9 +3,11 @@ from datetime import datetime
 from sqlalchemy import ColumnElement, and_, distinct, func, or_, select, true, update
 from sqlalchemy.dialects.postgresql import aggregate_order_by, array_agg, distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import aliased
 
 from tube.db.models import CompanyProfileRow, CreatorRow, ExtractionRow, MentionRow, VideoRow
 from tube.enums import ExtractionStatus, ProfileStatus, Stance
+from tube.repositories.company_profiles import CompanyProfileRecord
 from tube.schemas import Insight
 
 from .schemas import (
@@ -133,12 +135,15 @@ class ExtractionRepository:
         keys_of_listing = select(CompanyProfileRow.company_key).where(
             CompanyProfileRow.symbol == company_key, CompanyProfileRow.status == ProfileStatus.FOUND
         )
+        # its own name, so the subquery above does not correlate with it
+        listing_row = aliased(CompanyProfileRow)
         async with self._async_sessionmaker() as session:
             rows = await session.execute(
-                select(VideoRow, CreatorRow.name, ExtractionRow.result, MentionRow.company_key)
+                select(VideoRow, CreatorRow.name, ExtractionRow.result, MentionRow.company_key, listing_row)
                 .join(ExtractionRow, ExtractionRow.video_id == VideoRow.id)
                 .join(MentionRow, MentionRow.extraction_id == ExtractionRow.id)
                 .join(CreatorRow, CreatorRow.id == VideoRow.creator_id)
+                .outerjoin(listing_row, self._confirms(listing_row))
                 .where(
                     ExtractionRow.is_current,
                     or_(MentionRow.company_key == company_key, MentionRow.company_key.in_(keys_of_listing)),
@@ -154,8 +159,13 @@ class ExtractionRepository:
                     company=next(
                         company for company in Insight.model_validate(result).companies if company.key == mention_key
                     ),
+                    listing=(
+                        CompanyProfileRecord.model_validate(company_profile_row, from_attributes=True)
+                        if company_profile_row
+                        else None
+                    ),
                 )
-                for video_row, creator_name, result, mention_key in rows
+                for video_row, creator_name, result, mention_key, company_profile_row in rows
             ]
 
     async def list_opinions(self, published_after: datetime | None = None) -> dict[str, list[OpinionRecord]]:
