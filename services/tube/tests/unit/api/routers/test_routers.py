@@ -172,6 +172,9 @@ class FakeIdeaService:
                 prices=prices,
                 call_prices={"video1": prices[0]},
                 marks={prices[0].day: Stance.BULLISH},
+                praised_price=120.0,
+                newest_score=1,
+                older_score=None,
                 change_since_praised=-1 / 6,
                 signals=[Signal.CHEAPER_THAN_PRAISED],
                 horizon=HoldingPeriod.LONG,
@@ -558,3 +561,4 @@ def test_ideas_page_shows_the_change_since_praised_its_signal_and_its_risks() ->
     assert '<circle class="bullish"' in page
     assert "Why I buy &lt;b&gt;" in page
     assert 'aria-label="Bullish videos about' in page
+    assert "100.00 ÷ 120.00 \u2212 1 = -16.7%" in page

@@ -20,6 +20,17 @@ class Idea(BaseModel):
     marks: dict[date, Stance] = Field(
         ..., description="The trading days of its opinions' prices, each with the view taken; the strongest on a tie."
     )
+    praised_price: float | None = Field(
+        ...,
+        description="The average adjusted close on the days of its bullish videos. Null without a bullish video with "
+        "a price.",
+    )
+    newest_score: int | None = Field(
+        ..., description="The newest video's view as a score: bullish 1, neutral 0, bearish -1. Null without a video."
+    )
+    older_score: float | None = Field(
+        ..., description="The average score of the videos before the newest. Null with fewer than two videos."
+    )
     change_since_praised: float | None = Field(
         ...,
         description="The newest close against the average close at its bullish videos, as a fraction, from prices "

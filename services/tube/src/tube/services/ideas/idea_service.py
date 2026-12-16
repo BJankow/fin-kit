@@ -61,7 +61,9 @@ class IdeaService:
             for opinion in company_record.opinions
             if opinion.stance == Stance.BULLISH and opinion.video_id in call_prices
         ]
-        change = prices[-1].adjusted_close / mean(bullish_calls) - 1 if prices and bullish_calls else None
+        praised_price = mean(bullish_calls) if bullish_calls else None
+        change = prices[-1].adjusted_close / praised_price - 1 if prices and praised_price else None
+        newest_score, older_score = _scores(company_record.opinions)
         return Idea(
             company=company_record,
             prices=prices,
@@ -72,8 +74,11 @@ class IdeaService:
                 for opinion in reversed(company_record.opinions)
                 if opinion.video_id in call_prices
             },
+            praised_price=praised_price,
+            newest_score=newest_score,
+            older_score=older_score,
             change_since_praised=change,
-            signals=_signals(company_record, change),
+            signals=_signals(company_record, change, newest_score, older_score),
             horizon=_horizon(company_record.opinions),
             flags=_flags(company_record),
         )
@@ -84,16 +89,23 @@ def _close_on(prices: list[DailyPrice], opinion: OpinionRecord) -> DailyPrice | 
     return before[-1] if before else None
 
 
-def _signals(company_record: CompanyRecord, change: float | None) -> list[Signal]:
+def _scores(opinions: list[OpinionRecord]) -> tuple[int | None, float | None]:
+    newest_first = sorted(opinions, key=lambda opinion: opinion.published_at, reverse=True)
+    if not newest_first:
+        return None, None
+    newest, *older = (_STANCE_SCORE.get(opinion.stance, 0) for opinion in newest_first)
+    return newest, mean(older) if older else None
+
+
+def _signals(
+    company_record: CompanyRecord, change: float | None, newest_score: int | None, older_score: float | None
+) -> list[Signal]:
     signals = []
     if company_record.balance > 0 and change is not None and change <= -_MOVE:
         signals.append(Signal.CHEAPER_THAN_PRAISED)
-    newest_first = sorted(company_record.opinions, key=lambda opinion: opinion.published_at, reverse=True)
-    if len(newest_first) >= 2:
-        newest, *older = (_STANCE_SCORE.get(opinion.stance, 0) for opinion in newest_first)
-        # half a step: one neutral after bullish ones turns, one bearish among many bullish ones too
-        if newest <= mean(older) - 0.5:
-            signals.append(Signal.OPINION_TURNING)
+    # half a step: one neutral after bullish ones turns, one bearish among many bullish ones too
+    if newest_score is not None and older_score is not None and newest_score <= older_score - 0.5:
+        signals.append(Signal.OPINION_TURNING)
     if company_record.balance > 0 and change is not None and change >= _MOVE:
         signals.append(Signal.RAN_UP_SINCE_PRAISED)
     return signals

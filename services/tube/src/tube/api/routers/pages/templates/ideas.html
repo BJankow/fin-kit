@@ -9,8 +9,8 @@
 {% set columns = [
   ("Company", "Confirmed by a stock listing. The ⓘ shows its price since a week before the first video counted, each video's day marked in the colour of its view, and each video with its price that day."),
   ("Views", "How many videos take each view, and from how many channels."),
-  ("Since praised", "The newest close against the average close on the days of its bullish videos, both adjusted for splits and dividends."),
-  ("Signal", "Cheaper than when praised: bullish overall, and 5% or more below the price of its bullish videos; cheaper now, or an idea that failed. Ran up since praised: 5% or more above; part of the idea may be in the price already. Opinion turning: the newest video is less bullish than those before it."),
+  ("Since praised", "Newest close ÷ praised price − 1. The praised price is the average close on the days of its bullish videos (a weekend video takes Friday's). Both adjusted for splits and dividends. The ⓘ in each row shows its numbers."),
+  ("Signal", "Cheaper than when praised: more bullish videos than bearish, and since praised −5% or lower; cheaper now, or an idea that failed. Ran up since praised: the same, +5% or higher; part of the idea may be in the price already. Opinion turning: each video scores bullish +1, neutral 0, bearish −1; the newest scores at least 0.5 below the average of those before it. The ⓘ in each row shows each check with its numbers."),
   ("Horizon", "How long creators said they mean to hold it, the one said most often: weeks, months or years."),
   ("Risks", "From the data: one voice (only one channel says so), pays the creator (the company sponsors a channel that talks about it), big swings (beta above 1.5: it moves half again as much as the market). Then the risks named in the videos."),
 ] %}
@@ -54,9 +54,29 @@
         {%- endfor %}
         <div class="dim">{{ company.creators }} channel{{ "s" if company.creators != 1 }}</div>
       </td>
-      <td class="change">{% if idea.change_since_praised is not none %}{{ "%+.1f" | format(idea.change_since_praised * 100) }}%{% else %}<span class="dim">&ndash;</span>{% endif %}
+      {% set change = idea.change_since_praised %}
+      {% set bullish = company.stances.get("bullish").videos if company.stances.get("bullish") else 0 %}
+      {% set bearish = company.stances.get("bearish").videos if company.stances.get("bearish") else 0 %}
+      <td class="change">{% if change is not none %}{{ "%+.1f" | format(change * 100) }}%
+        <span class="peek info" tabindex="0" aria-label="How the change of {{ company.shown_name }} adds up">{{ info_icon }}
+          <span class="pop">
+            <span>{{ "%.2f" | format(latest.adjusted_close) }} ÷ {{ "%.2f" | format(idea.praised_price) }} − 1 = {{ "%+.1f" | format(change * 100) }}%</span>
+            <span class="dim">Newest close ({{ latest.day.strftime("%d %b") }}) ÷ praised price, the average close on the days of its {{ bullish }} bullish video{{ "s" if bullish != 1 }}; both adjusted for splits and dividends, so they may differ a little from the prices traded.</span>
+          </span>
+        </span>{% else %}<span class="dim">&ndash;</span>{% endif %}
         {% if latest %}<div class="dim">now {{ "%.2f" | format(latest.close) }} {{ currency }}</div>{% endif %}</td>
-      <td>{% for signal in idea.signals %}<span class="tag {{ 'warn' if signal == 'opinion_turning' else ('bullish' if signal == 'cheaper_than_praised' else '') }}">{{ signal_labels[signal] }}</span> {% else %}<span class="dim">&ndash;</span>{% endfor %}</td>
+      <td>{% for signal in idea.signals %}<span class="tag {{ 'warn' if signal == 'opinion_turning' else ('bullish' if signal == 'cheaper_than_praised' else '') }}">{{ signal_labels[signal] }}</span> {% else %}<span class="dim">&ndash;</span>{% endfor %}
+        <span class="peek info" tabindex="0" aria-label="Signal checks of {{ company.shown_name }}">{{ info_icon }}
+          <span class="pop">
+            {% set change_text = "%+.1f%%" | format(change * 100) if change is not none else "no price" %}
+            <span>{{ "✓" if "cheaper_than_praised" in idea.signals else "✗" }} Cheaper than when praised: {{ bullish }} bullish &gt; {{ bearish }} bearish, and {{ change_text }} ≤ −5%</span>
+            <span>{{ "✓" if "ran_up_since_praised" in idea.signals else "✗" }} Ran up since praised: {{ bullish }} bullish &gt; {{ bearish }} bearish, and {{ change_text }} ≥ +5%</span>
+            {% if idea.older_score is not none %}
+            <span>{{ "✓" if "opinion_turning" in idea.signals else "✗" }} Opinion turning: newest {{ "%+d" | format(idea.newest_score) }} ≤ {{ "%+.2f" | format(idea.older_score) }} − 0.5 = {{ "%+.2f" | format(idea.older_score - 0.5) }}</span>
+            <span class="dim">Scores: bullish +1, neutral 0, bearish −1; {{ "%+.2f" | format(idea.older_score) }} is the average of the {{ company.opinions | length - 1 }} video{{ "s" if company.opinions | length != 2 }} before the newest.</span>
+            {% else %}<span>✗ Opinion turning: one video, nothing to compare with</span>{% endif %}
+          </span>
+        </span></td>
       <td>{% if idea.horizon %}{{ horizon_labels[idea.horizon] }}{% else %}<span class="dim">not said</span>{% endif %}</td>
       <td>
         {% for flag in idea.flags %}<span class="tag">{{ flag_labels[flag] }}</span> {% endfor %}

@@ -123,7 +123,8 @@ They are described in [models/](src/tube/db/models/) and created by
   - opinion turning: the newest video scores at least half a step below the older ones' mean
     (bullish 1, neutral 0, bearish -1)
 
-  Signals sort first, the biggest drop first; then the best opinion. Horizon is the holding
+  An ⓘ in each row shows the change and each signal check worked out with its numbers. Signals
+  sort first, the biggest drop first; then the best opinion. Horizon is the holding
   period the bullish and bearish videos state most often. Risks flag one voice (one channel
   only), a creator paid by the company, and big swings (beta above 1.5), next to how many risks
   the videos named. Pointing at a company shows its price line since a week before the first

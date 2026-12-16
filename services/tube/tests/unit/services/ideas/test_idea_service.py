@@ -89,6 +89,7 @@ def test_a_newest_video_less_bullish_turns_the_opinion_and_a_rise_ran_up() -> No
     opinions = [_opinion("a", 1, Stance.BULLISH), _opinion("b", 2, Stance.BULLISH), _opinion("c", 7, Stance.NEUTRAL)]
     (idea,) = _list_ideas([_company("UP", opinions)], {"UP": [100, 100, 100, 110, 110, 110]})
     assert idea.signals == [Signal.OPINION_TURNING, Signal.RAN_UP_SINCE_PRAISED]
+    assert (idea.praised_price, idea.newest_score, idea.older_score) == (100, 0, 1)
 
 
 def test_signals_come_first_the_biggest_drop_first_and_flags_say_one_voice_and_payment() -> None:
