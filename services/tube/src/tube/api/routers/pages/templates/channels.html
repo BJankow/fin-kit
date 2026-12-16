@@ -1,17 +1,21 @@
 {% extends "base.html" %}
+{% import "macros.html" as macros %}
 {% block title %}Channels{% endblock %}
 {% block content %}
 <h3 class="widget-title">Channels</h3>
 {% if channels %}
 <article>
   <table>
-    <thead><tr><th>Channel</th><th>Videos</th><th>Newest</th><th>Average score</th></tr></thead>
+    <thead><tr><th>Channel</th><th>Videos</th><th>Videos from</th><th>Average score</th></tr></thead>
     <tbody>
     {% for channel in channels %}
     <tr{% if not channel.is_followed %} class="dim"{% endif %}>
-      <td class="name"><a href="/channels/{{ channel.id }}">{{ channel.name }}</a>{% if not channel.is_followed %} <span class="dim">removed</span>{% endif %}</td>
+      <td class="name">{{ macros.channel_icon(channel) }}<a href="/channels/{{ channel.id }}">{{ channel.name }}</a>{% if not channel.is_followed %} <span class="dim">removed</span>{% endif %}</td>
       <td>{{ channel.videos }}</td>
-      <td>{{ channel.last_published_at.strftime("%d %b") if channel.last_published_at else "" }}</td>
+      {% set first, last = channel.first_published_at, channel.last_published_at %}
+      {#- the year only when the span crosses one -#}
+      {% set day_format = "%d %b" if first and first.year == last.year else "%d %b %Y" %}
+      <td>{% if first %}{{ first.strftime(day_format) }} &ndash; {{ last.strftime(day_format) }}{% endif %}</td>
       <td>{{ "%.1f" | format(channel.average_watch_score) if channel.average_watch_score is not none else "" }}</td>
     </tr>
     {% endfor %}

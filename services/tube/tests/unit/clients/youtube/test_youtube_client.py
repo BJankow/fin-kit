@@ -29,6 +29,31 @@ def ask[T](respond: Callable[[httpx.Request], httpx.Response], question: Callabl
     return asyncio.run(run())
 
 
+def fetch_icon_url(response: httpx.Response) -> str:
+    return ask(lambda _: response, lambda youtube_client: youtube_client.fetch_icon_url(channel_id))
+
+
+def test_icon_is_read_from_the_channel_page_at_a_small_size() -> None:
+    icon = "https://yt3.googleusercontent.com/abc-_DEF=s900-c-k-c0x00ffffff-no-rj"
+    page = f'<meta property="og:image" content="{icon}">'
+    assert fetch_icon_url(httpx.Response(200, text=page)) == icon.replace("=s900-", "=s88-")
+
+
+@pytest.mark.parametrize(
+    ("response", "error"),
+    [
+        (httpx.Response(404), ChannelNotFoundError),
+        (
+            httpx.Response(200, text='<meta property="og:image" content="https://example.com/x.png">'),
+            YoutubeUnavailableError,
+        ),
+    ],
+)
+def test_icon_missing(response: httpx.Response, error: type[Exception]) -> None:
+    with pytest.raises(error):
+        fetch_icon_url(response)
+
+
 def fetch_feed(response: httpx.Response) -> ChannelFeed:
     return ask(lambda _: response, lambda youtube_client: youtube_client.fetch_feed("UC1"))
 

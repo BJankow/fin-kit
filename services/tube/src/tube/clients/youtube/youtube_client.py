@@ -27,6 +27,9 @@ class YoutubeClient:
     # in the EU YouTube asks about cookies instead of showing the page; yt-dlp sends the same
     _consent_cookie = "SOCS=CAI"
     _canonical_link = re.compile(r'<link rel="canonical" href="https://www\.youtube\.com/channel/(UC[\w-]{22})"')
+    _icon_link = re.compile(r'<meta property="og:image" content="(https://yt3\.googleusercontent\.com/[^"]+)"')
+    # the page gives 900 pixels; a list shows it at a line's height, so 88 is enough also on sharp screens
+    _icon_size = re.compile(r"=s\d+(?=-|$)")
 
     def __init__(self, http_client: httpx.AsyncClient, transcript_api: YouTubeTranscriptApi) -> None:
         """Create the client.
@@ -52,19 +55,38 @@ class YoutubeClient:
             return match["id"]
         # only the path comes from the user, so nothing but YouTube can be requested;
         # browsers copy names such as @zawód already encoded, hence unquote first
-        url = f"https://www.youtube.com/{quote(unquote(match['path']), safe='@/')}"
-        try:
-            response = await self._http_client.get(url, headers={"Cookie": self._consent_cookie}, follow_redirects=True)
-            if response.status_code == httpx.codes.NOT_FOUND:
-                raise ChannelNotFoundError(channel_link)
-            response.raise_for_status()
-        except httpx.HTTPError as error:
-            raise YoutubeUnavailableError(f"page of {channel_link}: {error!r}") from error
-        canonical_link = self._canonical_link.search(response.text)
+        page = await self._fetch_page(quote(unquote(match["path"]), safe="@/"), channel_link)
+        canonical_link = self._canonical_link.search(page)
         if canonical_link is None:
             # the cookie question after all, or an "are you a robot" page
             raise YoutubeUnavailableError(f"page of {channel_link}: no channel ID in it")
         return canonical_link[1]
+
+    async def fetch_icon_url(self, channel_id: str) -> str:
+        """Find the address of a channel's picture.
+
+        :param channel_id: YouTube channel ID.
+        :returns: address of the picture, 88 pixels wide.
+        :raises ChannelNotFoundError: when there is no such channel.
+        :raises YoutubeUnavailableError: when YouTube cannot be asked or its page has no picture.
+        """
+        page = await self._fetch_page(f"channel/{quote(channel_id)}", channel_id)
+        icon_link = self._icon_link.search(page)
+        if icon_link is None:
+            raise YoutubeUnavailableError(f"page of {channel_id}: no picture in it")
+        return self._icon_size.sub("=s88", icon_link[1], count=1)
+
+    async def _fetch_page(self, path: str, channel: str) -> str:
+        try:
+            response = await self._http_client.get(
+                f"https://www.youtube.com/{path}", headers={"Cookie": self._consent_cookie}, follow_redirects=True
+            )
+            if response.status_code == httpx.codes.NOT_FOUND:
+                raise ChannelNotFoundError(channel)
+            response.raise_for_status()
+        except httpx.HTTPError as error:
+            raise YoutubeUnavailableError(f"page of {channel}: {error!r}") from error
+        return response.text
 
     async def fetch_feed(self, channel_id: str) -> ChannelFeed:
         """Fetch a channel's newest videos.

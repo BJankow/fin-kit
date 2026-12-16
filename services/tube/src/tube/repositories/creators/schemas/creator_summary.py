@@ -8,8 +8,10 @@ class CreatorSummary(BaseModel):
 
     id: str = Field(..., description="YouTube channel ID.")
     name: str = Field(..., description="Name of the channel.")
+    icon_url: str | None = Field(..., description="The channel's picture on YouTube; null until fetched.")
     is_followed: bool = Field(..., description="False once removed; its videos and results stay.")
     videos: int = Field(..., description="How many of its videos are stored.")
+    first_published_at: datetime | None = Field(..., description="When its oldest stored video was published.")
     last_published_at: datetime | None = Field(..., description="When its newest stored video was published.")
     average_watch_score: float | None = Field(
         ..., description="Average watch score of its videos' current results. Null when none was read."

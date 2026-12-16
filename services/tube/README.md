@@ -71,7 +71,8 @@ read again by itself. To read one video again, run `f/jobs/read_videos` in Windm
 
 ## Tables
 
-- `creators`: YouTube channels, with `is_followed` false for removed ones
+- `creators`: YouTube channels, with `is_followed` false for removed ones and the address of each
+  channel's picture
 - `videos`: videos and their transcripts
 - `extractions`: every reading of a video, with its version and the whole JSON in `result`
 - `mentions`: one row per company in each reading, for searching by company
@@ -132,10 +133,13 @@ They are described in [models/](src/tube/db/models/) and created by
   videos, as on the Companies tab. It is a list to check, not
   advice
 - `GET /channels`: the Channels tab, to browse: every followed channel, and removed ones that left
-  videos, with how many videos, the newest and their average watch score; a name opens its page
+  videos, each with its picture, how many videos, the span from the oldest to the newest and their
+  average watch score; a name opens its page
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the
   channel's name in a video's dim line opens it too
-- `GET /settings`: the Settings tab, to add and remove channels
+- `GET /settings`: the Settings tab, to add and remove channels. A channel's picture is shown from
+  YouTube's address, which a check looks up again once a day, since it changes with the picture;
+  a new channel's shows after the next check
 - `GET /docs`: the API's documentation, which FastAPI writes; the API link after the tabs opens it
 - `GET /api/channels`, `POST /api/channels`, `DELETE /api/channels/{channel_id}`: the same,
   as JSON
@@ -144,7 +148,8 @@ They are described in [models/](src/tube/db/models/) and created by
   are left out), `spellings` the reader's misspellings with the listing's name the pages show
 - `GET /api/companies/{company_key}/mentions`: the same as the company page, as JSON: each mention
   as the reader wrote it, with the `listing` that confirmed the company, or null
-- `POST /api/checks`: checks every channel once and downloads the new captions; answers when
+- `POST /api/checks`: checks every channel once, downloads the new captions and looks up the
+  pictures not looked up for a day; answers when
   done. Refused with 409 while another check runs
 - For a reader, such as Windmill's `f/jobs/read_videos`. `fingerprint` is the reader's version;
   its failures count apart from other versions:

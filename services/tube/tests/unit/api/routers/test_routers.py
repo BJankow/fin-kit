@@ -210,7 +210,7 @@ class FakeCompanyProfileService:
 class FakeChannelService:
     def __init__(self, raises: Exception | None = None) -> None:
         self.raises = raises
-        self.followed = [CreatorRecord(id="UC1", name="Creator <b>")]
+        self.followed = [CreatorRecord(id="UC1", name="Creator <b>", icon_url="https://yt3.example/icon=s88")]
 
     async def list_followed(self) -> list[CreatorRecord]:
         return self.followed
@@ -220,15 +220,24 @@ class FakeChannelService:
             CreatorSummary(
                 id=creator_record.id,
                 name=creator_record.name,
+                icon_url=creator_record.icon_url,
                 is_followed=True,
                 videos=3,
+                first_published_at=datetime(2026, 9, 29, tzinfo=UTC),
                 last_published_at=datetime(2026, 11, 28, tzinfo=UTC),
                 average_watch_score=6.5,
             )
             for creator_record in self.followed
         ] + [
             CreatorSummary(
-                id="UC0", name="Gone", is_followed=False, videos=1, last_published_at=None, average_watch_score=None
+                id="UC0",
+                name="Gone",
+                icon_url=None,
+                is_followed=False,
+                videos=1,
+                first_published_at=None,
+                last_published_at=None,
+                average_watch_score=None,
             )
         ]
 
@@ -377,7 +386,7 @@ def test_channels_are_added_and_removed() -> None:
     assert client.post("/api/channels", json=link).status_code == 422
     assert client.post("/api/channels", json=link, headers={"X-Tube-Action": "follow"}).status_code == 201
     assert client.delete("/api/channels/UC1").status_code == 204
-    assert client.get("/api/channels").json() == [{"id": "UC2", "name": "@new"}]
+    assert client.get("/api/channels").json() == [{"id": "UC2", "name": "@new", "icon_url": None}]
     assert 'data-unfollow="UC2"' in client.get("/settings").text
 
 
@@ -390,10 +399,13 @@ def test_channels_page_is_for_browsing_and_settings_for_changing() -> None:
     client = build_client(FakeVideoService([]))
     channels_page = client.get("/channels").text
     assert "<td>6.5</td>" in channels_page
+    assert "<td>29 Sep &ndash; 28 Nov</td>" in channels_page
+    assert channels_page.count('class="channel-icon" src="https://yt3.example/icon=s88"') == 1
     assert "removed" in channels_page
     assert "data-unfollow" not in channels_page
     settings_page = client.get("/settings").text
     assert 'id="follow"' in settings_page
+    assert 'class="channel-icon" src="https://yt3.example/icon=s88"' in settings_page
     assert "costs money" not in settings_page
     assert '<a href="/settings" aria-current="page">' in settings_page
 
@@ -428,7 +440,7 @@ class FakeChannelWatcher:
     async def check_once(self) -> CheckReport:
         if self.raises:
             raise self.raises
-        return CheckReport(channels=2, new_videos=1, transcripts=1)
+        return CheckReport(channels=2, new_videos=1, transcripts=1, icons=0)
 
 
 def build_checks_client(fake_channel_watcher: FakeChannelWatcher) -> TestClient:
@@ -441,7 +453,7 @@ def test_check_needs_the_header_and_reports() -> None:
     client = build_checks_client(FakeChannelWatcher())
     assert client.post("/api/checks").status_code == 422
     response = client.post("/api/checks", headers={"X-Tube-Action": "check"})
-    assert response.json() == {"channels": 2, "new_videos": 1, "transcripts": 1}
+    assert response.json() == {"channels": 2, "new_videos": 1, "transcripts": 1, "icons": 0}
 
 
 def test_second_check_is_refused() -> None:

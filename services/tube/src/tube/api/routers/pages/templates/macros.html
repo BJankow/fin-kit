@@ -46,6 +46,11 @@
 </span>
 {%- endmacro %}
 
+{% macro channel_icon(channel) -%}
+{#- hot-linked from YouTube: the check looks the address up again daily, as it changes with the picture -#}
+{% if channel.icon_url %}<img class="channel-icon" src="{{ channel.icon_url }}" alt="" width="20" height="20" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+{%- endmacro %}
+
 {% macro sparkline(prices, marks, width=300, height=60) -%}
 {%- if prices | length > 1 -%}
 {%- set values = prices | map(attribute="adjusted_close") | list -%}

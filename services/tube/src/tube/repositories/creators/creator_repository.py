@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import Integer, and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -34,6 +36,7 @@ class CreatorRepository:
         :returns: the followed channels first, then by their newest video.
         """
         videos = func.count(VideoRow.id)
+        first_published_at = func.min(VideoRow.published_at)
         last_published_at = func.max(VideoRow.published_at)
         watch_score = ExtractionRow.result["watch_score"].astext.cast(Integer)
         async with self._async_sessionmaker() as session:
@@ -41,8 +44,10 @@ class CreatorRepository:
                 select(
                     CreatorRow.id,
                     CreatorRow.name,
+                    CreatorRow.icon_url,
                     CreatorRow.is_followed,
                     videos,
+                    first_published_at,
                     last_published_at,
                     func.avg(watch_score),
                 )
@@ -56,12 +61,14 @@ class CreatorRepository:
                 CreatorSummary(
                     id=creator_id,
                     name=name,
+                    icon_url=icon_url,
                     is_followed=is_followed,
                     videos=video_count,
+                    first_published_at=first_at,
                     last_published_at=last_at,
                     average_watch_score=None if average is None else float(average),
                 )
-                for creator_id, name, is_followed, video_count, last_at, average in rows
+                for creator_id, name, icon_url, is_followed, video_count, first_at, last_at, average in rows
             ]
 
     async def follow(self, creator_record: CreatorRecord) -> None:
@@ -76,6 +83,34 @@ class CreatorRepository:
                 .on_conflict_do_update(
                     index_elements=[CreatorRow.id], set_={"name": creator_record.name, "is_followed": True}
                 )
+            )
+
+    async def list_icons_due(self, checked_before: datetime) -> list[str]:
+        """List the followed channels whose picture was not looked up since a moment.
+
+        :param checked_before: the moment.
+        :returns: their YouTube channel IDs.
+        """
+        async with self._async_sessionmaker() as session:
+            creator_ids = await session.scalars(
+                select(CreatorRow.id).where(
+                    CreatorRow.is_followed,
+                    or_(CreatorRow.icon_checked_at.is_(None), CreatorRow.icon_checked_at < checked_before),
+                )
+            )
+            return list(creator_ids)
+
+    async def save_icon(self, creator_id: str, icon_url: str) -> None:
+        """Store a channel's picture as looked up now.
+
+        :param creator_id: YouTube channel ID.
+        :param icon_url: address of the picture.
+        """
+        async with self._async_sessionmaker.begin() as session:
+            await session.execute(
+                update(CreatorRow)
+                .where(CreatorRow.id == creator_id)
+                .values(icon_url=icon_url, icon_checked_at=func.now())
             )
 
     async def unfollow(self, creator_id: str) -> bool:

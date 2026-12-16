@@ -4,7 +4,7 @@ from typing import cast
 
 import pytest
 
-from tube.clients.youtube import ChannelFeed, FeedVideo, YoutubeClient
+from tube.clients.youtube import ChannelFeed, FeedVideo, YoutubeClient, YoutubeUnavailableError
 from tube.repositories.creators import CreatorRecord, CreatorRepository
 from tube.repositories.videos import NewVideo, VideoRecord, VideoRepository
 from tube.schemas import TranscriptLine
@@ -22,6 +22,11 @@ class FakeYoutubeClient:
     async def fetch_transcript(self, video_id: str) -> list[TranscriptLine]:
         return [TranscriptLine(start_s=0, text="text")]
 
+    async def fetch_icon_url(self, channel_id: str) -> str:
+        if channel_id == "UC2":
+            raise YoutubeUnavailableError("no picture")
+        return f"icon of {channel_id}"
+
 
 class FakeCreatorRepository:
     def __init__(self, followed: list[CreatorRecord]) -> None:
@@ -29,6 +34,7 @@ class FakeCreatorRepository:
         self.started = asyncio.Event()
         self.may_finish = asyncio.Event()
         self.may_finish.set()
+        self.icons: dict[str, str] = {}
 
     async def list_followed(self) -> list[CreatorRecord]:
         self.started.set()
@@ -37,6 +43,13 @@ class FakeCreatorRepository:
 
     async def follow(self, creator_record: CreatorRecord) -> None:
         self.followed.append(creator_record)
+
+    async def list_icons_due(self, checked_before: datetime) -> list[str]:
+        self.icons_checked_before = checked_before
+        return [creator_record.id for creator_record in self.followed]
+
+    async def save_icon(self, creator_id: str, icon_url: str) -> None:
+        self.icons[creator_id] = icon_url
 
 
 class FakeVideoRepository:
@@ -78,15 +91,18 @@ def _build_channel_watcher(
     return channel_watcher, fake_video_repository
 
 
-def test_check_reports_what_it_did() -> None:
-    channel_watcher, fake_video_repository = _build_channel_watcher(
-        FakeCreatorRepository([CreatorRecord(id="UC1", name="One"), CreatorRecord(id="UC2", name="Two")])
+def test_check_reports_what_it_did_and_a_failed_picture_waits_for_the_next() -> None:
+    fake_creator_repository = FakeCreatorRepository(
+        [CreatorRecord(id="UC1", name="One"), CreatorRecord(id="UC2", name="Two")]
     )
+    channel_watcher, fake_video_repository = _build_channel_watcher(fake_creator_repository)
 
     check_report = asyncio.run(channel_watcher.check_once())
 
-    assert check_report == CheckReport(channels=2, new_videos=2, transcripts=2)
+    assert check_report == CheckReport(channels=2, new_videos=2, transcripts=2, icons=1)
     assert set(fake_video_repository.transcripts) == {"video of UC1", "video of UC2"}
+    assert fake_creator_repository.icons == {"UC1": "icon of UC1"}
+    assert datetime.now(UTC) - fake_creator_repository.icons_checked_before > timedelta(hours=23)
 
 
 def test_second_check_is_refused_while_one_runs() -> None:

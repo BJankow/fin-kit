@@ -1,5 +1,5 @@
 import asyncio
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from tube.clients.youtube import ChannelNotFoundError, YoutubeClient, YoutubeUnavailableError
 from tube.logger import Logger
@@ -20,6 +20,8 @@ class ChannelWatcher:
     """
 
     _keep_trying_captions = timedelta(days=7)
+    # a channel changes its picture rarely; a day late is fine, and a failed lookup retries at the next check
+    _icon_age = timedelta(days=1)
 
     def __init__(
         self,
@@ -56,7 +58,8 @@ class ChannelWatcher:
             for creator_record in creator_records:
                 new_videos += await self._find_videos(creator_record.id)
             transcripts = await self._download_transcripts()
-        return CheckReport(channels=len(creator_records), new_videos=new_videos, transcripts=transcripts)
+            icons = await self._refresh_icons()
+        return CheckReport(channels=len(creator_records), new_videos=new_videos, transcripts=transcripts, icons=icons)
 
     async def _find_videos(self, channel_id: str) -> int:
         try:
@@ -71,6 +74,18 @@ class ChannelWatcher:
         )
         logger.info("%s: %s new videos", channel_feed.name, added)
         return added
+
+    async def _refresh_icons(self) -> int:
+        refreshed = 0
+        for channel_id in await self._creator_repository.list_icons_due(datetime.now(UTC) - self._icon_age):
+            try:
+                icon_url = await self._youtube_client.fetch_icon_url(channel_id)
+            except (ChannelNotFoundError, YoutubeUnavailableError) as error:
+                logger.warning("Could not look up the picture of %s: %r", channel_id, error)
+            else:
+                await self._creator_repository.save_icon(channel_id, icon_url)
+                refreshed += 1
+        return refreshed
 
     async def _download_transcripts(self) -> int:
         saved = 0
