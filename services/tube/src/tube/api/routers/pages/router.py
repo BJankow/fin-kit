@@ -6,16 +6,18 @@ from fastapi.templating import Jinja2Templates
 
 from tube.enums import CompanyOrder, Period
 from tube.services.channels import ChannelService
+from tube.services.ideas import IdeaService
 from tube.services.videos import VideoService, build_spelling_map
 
 from .respell import respell
 
 
-def build_router(video_service: VideoService, channel_service: ChannelService) -> APIRouter:
+def build_router(video_service: VideoService, channel_service: ChannelService, idea_service: IdeaService) -> APIRouter:
     """Build the pages shown in Glance.
 
     :param video_service: gives them videos and companies.
     :param channel_service: gives them the followed channels.
+    :param idea_service: sets the companies' opinions against their prices.
     :returns: the router.
     """
     router = APIRouter(include_in_schema=False, default_response_class=HTMLResponse)
@@ -57,6 +59,19 @@ def build_router(video_service: VideoService, channel_service: ChannelService) -
                 "orders": list(CompanyOrder),
                 "find": find,
             },
+        )
+
+    @router.get("/ideas")
+    async def show_ideas(request: Request, period: Period = Period.QUARTER) -> HTMLResponse:
+        """Show the companies with their opinions set against their prices, what stands out first.
+
+        :param request: the request.
+        :param period: counts only videos published within it.
+        :returns: the page.
+        """
+        ideas = await idea_service.list_ideas(period)
+        return templates.TemplateResponse(
+            request, "ideas.html", {"ideas": ideas, "period": period, "periods": list(Period)}
         )
 
     @router.get("/companies/{company_key}")

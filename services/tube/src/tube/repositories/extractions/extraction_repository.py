@@ -206,6 +206,9 @@ class ExtractionRepository:
                     OpinionRecord(
                         stance=stance,
                         conviction=conviction,
+                        holding_period=company.holding_period,
+                        paid_by_company=company.paid_by_company,
+                        risks=company.risks,
                         video_id=video_id,
                         video_title=title,
                         creator_name=creator_name,

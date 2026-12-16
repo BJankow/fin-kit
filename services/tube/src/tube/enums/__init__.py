@@ -7,6 +7,8 @@ from .holding_period import HoldingPeriod
 from .period import Period
 from .profile_status import ProfileStatus
 from .provider import Provider
+from .risk_flag import RiskFlag
+from .signal import Signal
 from .stance import Stance
 
 __all__ = [
@@ -19,5 +21,7 @@ __all__ = [
     "Period",
     "ProfileStatus",
     "Provider",
+    "RiskFlag",
+    "Signal",
     "Stance",
 ]

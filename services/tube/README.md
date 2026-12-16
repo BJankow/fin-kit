@@ -112,6 +112,23 @@ They are described in [models/](src/tube/db/models/) and created by
   The links keep the search words (`?find=`)
 - `GET /companies/{company_key}`: everything said about one company, as a page, headed by its
   listing's name; a listing's ticker gathers the mentions under every spelling it confirmed
+- `GET /ideas`: the Ideas tab, the companies of the Companies tab (same `?period=`, 3 months by
+  default) with what the price did since the videos praised them. The price at a call is the
+  adjusted close of the day the video came out, or the last trading day before it. The change
+  compares the newest close with the mean of the bullish calls' prices. Code, not the model, sets
+  the signals:
+  - cheaper than praised: more bullish videos than bearish, and the price at least 5% below the
+    bullish calls
+  - ran up since praised: the same, at least 5% above them
+  - opinion turning: the newest video scores at least half a step below the older ones' mean
+    (bullish 1, neutral 0, bearish -1)
+
+  Signals sort first, the biggest drop first; then the best opinion. Horizon is the holding
+  period the bullish and bearish videos state most often. Risks flag one voice (one channel
+  only), a creator paid by the company, and big swings (beta above 1.5), next to how many risks
+  the videos named. Pointing at a company shows its price line since a week before the first
+  call, with a dot per call, and the videos with the price at each. It is a list to check, not
+  advice
 - `GET /channels`: the Channels tab, to browse: every followed channel, and removed ones that left
   videos, with how many videos, the newest and their average watch score; a name opens its page
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the

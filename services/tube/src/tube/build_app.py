@@ -17,6 +17,7 @@ from tube.repositories.videos import VideoRepository
 from tube.services.channels import ChannelService, ChannelWatcher
 from tube.services.company_profiles import CompanyProfileService
 from tube.services.extractions import ExtractionService, InsightChecker
+from tube.services.ideas import IdeaService
 from tube.services.prices import PriceService
 from tube.services.videos import VideoService
 from tube.settings import Settings
@@ -49,7 +50,9 @@ def build_app(settings: Settings, db_settings: DbSettings) -> FastAPI:
         video_repository, extraction_repository, company_profile_repository, extraction_service
     )
     company_profile_service = CompanyProfileService(company_profile_repository)
-    price_service = PriceService(PriceRepository(sessionmaker))
+    price_repository = PriceRepository(sessionmaker)
+    price_service = PriceService(price_repository)
+    idea_service = IdeaService(video_service, price_repository)
     channel_watcher = ChannelWatcher(
         youtube_client=youtube_client,
         creator_repository=creator_repository,
@@ -77,5 +80,5 @@ def build_app(settings: Settings, db_settings: DbSettings) -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(api_router)
-    app.include_router(pages.build_router(video_service, channel_service))
+    app.include_router(pages.build_router(video_service, channel_service, idea_service))
     return app

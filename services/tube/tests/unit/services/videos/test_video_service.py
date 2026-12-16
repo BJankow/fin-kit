@@ -4,7 +4,7 @@ from typing import cast
 
 import pytest
 
-from tube.enums import CompanyOrder, Conviction, ProfileStatus, Stance
+from tube.enums import Answer, CompanyOrder, Conviction, HoldingPeriod, ProfileStatus, Stance
 from tube.repositories.company_profiles import CompanyProfileRecord, CompanyProfileRepository
 from tube.repositories.extractions import (
     CompanyRecord,
@@ -59,6 +59,9 @@ def _build_profile(symbol: str, name: str) -> CompanyProfileRecord:
 _opinion = OpinionRecord(
     stance=Stance.BULLISH,
     conviction=Conviction.STRONG,
+    holding_period=HoldingPeriod.LONG,
+    paid_by_company=Answer.NO,
+    risks=[],
     video_id="video1",
     video_title="Title",
     creator_name="Creator",

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -47,6 +47,26 @@ class PriceRepository:
                     },
                 )
             )
+
+    async def list_closes(self, symbols: list[str], since: date) -> dict[str, list[DailyPrice]]:
+        """List listings' daily prices from a day on.
+
+        :param symbols: tickers the stock data uses.
+        :param since: the first day.
+        :returns: prices by ticker, the oldest day first; tickers with none are missing.
+        """
+        async with self._async_sessionmaker() as session:
+            price_rows = await session.scalars(
+                select(PriceRow)
+                .where(PriceRow.symbol.in_(symbols), PriceRow.day >= since)
+                .order_by(PriceRow.symbol, PriceRow.day)
+            )
+            closes: dict[str, list[DailyPrice]] = {}
+            for price_row in price_rows:
+                closes.setdefault(price_row.symbol, []).append(
+                    DailyPrice.model_validate(price_row, from_attributes=True)
+                )
+            return closes
 
     async def list_spans(self) -> list[PriceSpan]:
         """List every confirmed listing a current result mentions, with the days of its prices stored.

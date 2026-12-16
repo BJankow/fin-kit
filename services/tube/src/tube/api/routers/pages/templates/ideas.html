@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% import "macros.html" as macros %}
+{% block title %}Ideas{% endblock %}
+{% block content %}
+{% set period_labels = {"month": "1 month", "quarter": "3 months", "year": "1 year", "all": "All"} %}
+{% set signal_labels = {"cheaper_than_praised": "cheaper than when praised", "opinion_turning": "opinion turning", "ran_up_since_praised": "ran up since praised"} %}
+{% set flag_labels = {"one_voice": "one voice", "pays_creator": "pays the creator", "big_swings": "big swings"} %}
+{% set horizon_labels = {"short": "weeks", "medium": "months", "long": "years"} %}
+{% set columns = [
+  ("Company", "Confirmed by a stock listing. The ⓘ shows its price since a week before the first video counted, each video's day marked in the colour of its view, and each video with its price that day."),
+  ("Views", "How many videos take each view, and from how many channels."),
+  ("Since praised", "The newest close against the average close on the days of its bullish videos, both adjusted for splits and dividends."),
+  ("Signal", "Cheaper than when praised: bullish overall, and 5% or more below the price of its bullish videos; cheaper now, or an idea that failed. Ran up since praised: 5% or more above; part of the idea may be in the price already. Opinion turning: the newest video is less bullish than those before it."),
+  ("Horizon", "How long creators said they mean to hold it, the one said most often: weeks, months or years."),
+  ("Risks", "From the data: one voice (only one channel says so), pays the creator (the company sponsors a channel that talks about it), big swings (beta above 1.5: it moves half again as much as the market). Then the risks named in the videos."),
+] %}
+{% set info_icon %}<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v5M8 4.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>{% endset %}
+<article>
+  <p class="dim note">Facts to look at, not tips: a price below the bullish videos may mean a bargain or an idea that failed. Each signal is computed from the videos and the daily closes, never by a model.</p>
+  <div class="period">Videos from
+    {% for each_period in periods %}<a href="?period={{ each_period }}" {% if each_period == period %}aria-current="true"{% endif %}>{{ period_labels[each_period] }}</a>{% endfor %}
+  </div>
+  {% if ideas %}
+  <table>
+    <thead><tr>
+      {% for heading, meaning in columns %}
+      <th>{{ heading }}<span class="peek info" tabindex="0" aria-label="About {{ heading }}">{{ info_icon }}<span class="pop{% if loop.last %} end{% endif %}"><span>{{ meaning }}</span></span></span></th>
+      {% endfor %}
+    </tr></thead>
+    <tbody>
+    {% for idea in ideas %}
+    {% set company = idea.company %}
+    {% set latest = idea.latest_price %}
+    {% set currency = company.profile.currency if company.profile and company.profile.currency else "" %}
+    <tr>
+      <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.shown_name }}</a>
+        <span class="peek info" tabindex="0" aria-label="Price and videos of {{ company.shown_name }}">
+          {{ info_icon }}
+          <span class="pop opinions-pop">
+            <span class="name">{{ company.shown_name }} <span class="dim">{{ company.shown_ticker }}</span></span>
+            {{ macros.sparkline(idea.prices, idea.marks) }}
+            {% if latest %}<span class="dim">From {{ idea.prices[0].day.strftime("%d %b") }} to {{ latest.day.strftime("%d %b %Y") }}; now {{ "%.2f" | format(latest.close) }} {{ currency }}</span>{% else %}<span class="dim">No prices fetched yet.</span>{% endif %}
+            {% for opinion in company.opinions | sort(attribute="published_at", reverse=true) %}
+            {% set call = idea.call_prices.get(opinion.video_id) %}
+            <a class="opinion" href="https://www.youtube.com/watch?v={{ opinion.video_id | urlencode }}&amp;t={{ opinion.timestamp_s }}s" target="_blank" rel="noopener"><span class="{{ opinion.stance }}">{{ opinion.stance }}</span> {{ opinion.video_title | truncate(60) }} <span class="dim">{{ opinion.published_at.strftime("%d %b") }}{% if call %} &middot; at {{ "%.2f" | format(call.close) }}{% endif %}</span></a>
+            {% endfor %}
+          </span>
+        </span>
+        <div class="dim">{{ company.shown_ticker or "" }}</div></td>
+      <td>
+        {%- for stance in ["bullish", "bearish", "neutral"] if company.stances.get(stance) %}
+        <span class="tag {{ stance }}">{{ company.stances[stance].videos }} {{ stance }}</span>
+        {%- endfor %}
+        <div class="dim">{{ company.creators }} channel{{ "s" if company.creators != 1 }}</div>
+      </td>
+      <td class="change">{% if idea.change_since_praised is not none %}{{ "%+.1f" | format(idea.change_since_praised * 100) }}%{% else %}<span class="dim">&ndash;</span>{% endif %}
+        {% if latest %}<div class="dim">now {{ "%.2f" | format(latest.close) }} {{ currency }}</div>{% endif %}</td>
+      <td>{% for signal in idea.signals %}<span class="tag {{ 'warn' if signal == 'opinion_turning' else ('bullish' if signal == 'cheaper_than_praised' else '') }}">{{ signal_labels[signal] }}</span> {% else %}<span class="dim">&ndash;</span>{% endfor %}</td>
+      <td>{% if idea.horizon %}{{ horizon_labels[idea.horizon] }}{% else %}<span class="dim">not said</span>{% endif %}</td>
+      <td>
+        {% for flag in idea.flags %}<span class="tag">{{ flag_labels[flag] }}</span> {% endfor %}
+        {% set named = company.opinions | map(attribute="risks") | sum(start=[]) %}
+        {% if named %}
+        <span class="peek info" tabindex="0" aria-label="Risks named for {{ company.shown_name }}"><span class="dim">{{ named | length }} named</span>
+          <span class="pop end">
+            {% for opinion in company.opinions %}{% for risk in opinion.risks %}
+            <a class="opinion" href="https://www.youtube.com/watch?v={{ opinion.video_id | urlencode }}&amp;t={{ risk.quote.timestamp_s }}s" target="_blank" rel="noopener">{{ risk.text }} <span class="dim">{{ opinion.published_at.strftime("%d %b") }} &middot; at {{ macros.clock(risk.quote.timestamp_s) }}</span></a>
+            {% endfor %}{% endfor %}
+          </span>
+        </span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% elif period == "all" %}<p class="dim">No confirmed company has an opinion yet.</p>
+  {% else %}<p class="dim">No confirmed company has an opinion in videos from the last {{ period_labels[period] }}.</p>{% endif %}
+</article>
+{% endblock %}

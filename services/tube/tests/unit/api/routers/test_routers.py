@@ -8,7 +8,18 @@ from fastapi.testclient import TestClient
 
 from tube.api.routers import channels, checks, companies, pages, prices, videos
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
-from tube.enums import CompanyOrder, Conviction, ExtractionStatus, Period, ProfileStatus, Stance
+from tube.enums import (
+    Answer,
+    CompanyOrder,
+    Conviction,
+    ExtractionStatus,
+    HoldingPeriod,
+    Period,
+    ProfileStatus,
+    RiskFlag,
+    Signal,
+    Stance,
+)
 from tube.repositories.company_profiles import CompanyProfile, CompanyProfileRecord, CompanyToProfile
 from tube.repositories.creators import CreatorRecord, CreatorSummary
 from tube.repositories.extractions import (
@@ -32,6 +43,7 @@ from tube.services.channels import (
 )
 from tube.services.company_profiles import CompanyProfileService
 from tube.services.extractions import CheckedInsight, InsightChecker, Reader
+from tube.services.ideas import Idea, IdeaService
 from tube.services.prices import PriceService, PriceToFetch
 from tube.services.videos import (
     CompanyList,
@@ -74,6 +86,9 @@ class FakeVideoService:
                 OpinionRecord(
                     stance=Stance.BULLISH,
                     conviction=Conviction.STRONG,
+                    holding_period=HoldingPeriod.LONG,
+                    paid_by_company=Answer.NO,
+                    risks=[],
                     video_id="video1",
                     video_title="Why I buy <b>",
                     creator_name="Creator",
@@ -138,6 +153,30 @@ class FakeVideoService:
             if video.extraction and video.extraction.insight
             for company in video.extraction.insight.companies
             if company.key == company_key
+        ]
+
+
+class FakeIdeaService:
+    def __init__(self, fake_video_service: "FakeVideoService") -> None:
+        self.fake_video_service = fake_video_service
+
+    async def list_ideas(self, period: Period = Period.QUARTER) -> list[Idea]:
+        company_record = (await self.fake_video_service.list_companies(period)).companies[0]
+        prices = [
+            DailyPrice(day=date(2026, 11, 27), close=120.0, adjusted_close=120.0),
+            DailyPrice(day=date(2026, 12, 15), close=100.0, adjusted_close=100.0),
+        ]
+        return [
+            Idea(
+                company=company_record,
+                prices=prices,
+                call_prices={"video1": prices[0]},
+                marks={prices[0].day: Stance.BULLISH},
+                change_since_praised=-1 / 6,
+                signals=[Signal.CHEAPER_THAN_PRAISED],
+                horizon=HoldingPeriod.LONG,
+                flags=[RiskFlag.ONE_VOICE],
+            )
         ]
 
 
@@ -245,7 +284,8 @@ def build_client(
     app.include_router(channels.build_router(channel_service), prefix="/api")
     app.include_router(companies.build_router(video_service, company_profile_service), prefix="/api")
     app.include_router(prices.build_router(cast(PriceService, fake_price_service or FakePriceService())), prefix="/api")
-    app.include_router(pages.build_router(video_service, channel_service))
+    idea_service = cast(IdeaService, FakeIdeaService(fake_video_service))
+    app.include_router(pages.build_router(video_service, channel_service, idea_service))
     return TestClient(app)
 
 
@@ -506,3 +546,14 @@ def _synektik_listing() -> CompanyProfileRecord:
     return CompanyProfileRecord.model_validate(
         {**synektik_profile, "company_key": "SNT.WA", "fetched_at": datetime(2026, 12, 15, tzinfo=UTC)}
     )
+
+
+def test_ideas_page_shows_the_change_since_praised_its_signal_and_its_risks() -> None:
+    page = build_client(FakeVideoService([])).get("/ideas").text
+    assert '<a href="/ideas" aria-current="page">Ideas</a>' in page
+    assert "-16.7%" in page
+    assert "cheaper than when praised" in page
+    assert "one voice" in page
+    assert "years" in page
+    assert '<circle class="bullish"' in page
+    assert "Why I buy &lt;b&gt;" in page

@@ -33,6 +33,22 @@
 {# a second of a video as YouTube shows it: 12:05 #}
 {% macro clock(seconds) -%}{{ "%d:%02d" | format(seconds // 60, seconds % 60) }}{%- endmacro %}
 
+{# a price line: adjusted closes, each video's day marked in the colour of its view #}
+{% macro sparkline(prices, marks, width=300, height=60) -%}
+{%- if prices | length > 1 -%}
+{%- set values = prices | map(attribute="adjusted_close") | list -%}
+{%- set low = values | min -%}
+{%- set span = ((values | max) - low) or 1 -%}
+{%- set step = width / (prices | length - 1) -%}
+<svg class="spark" viewBox="-4 -4 {{ width + 8 }} {{ height + 8 }}" width="{{ width + 8 }}" height="{{ height + 8 }}" aria-hidden="true">
+  <polyline fill="none" stroke="currentColor" stroke-width="1.5" points="{% for price in prices %}{{ "%.1f,%.1f" | format(loop.index0 * step, height - (price.adjusted_close - low) * height / span) }} {% endfor %}"/>
+  {%- for price in prices %}{% if price.day in marks %}
+  <circle class="{{ marks[price.day] }}" r="3.5" cx="{{ "%.1f" | format(loop.index0 * step) }}" cy="{{ "%.1f" | format(height - (price.adjusted_close - low) * height / span) }}"/>
+  {%- endif %}{% endfor %}
+</svg>
+{%- endif -%}
+{%- endmacro %}
+
 {# a market value in short words: 1.5 bn, 820 m #}
 {% macro money(amount) -%}
 {%- if amount >= 1e12 %}{{ "%.1f" | format(amount / 1e12) }} tn
