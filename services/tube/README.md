@@ -75,6 +75,8 @@ read again by itself. To read one video again, run `f/jobs/read_videos` in Windm
 - `videos`: videos and their transcripts
 - `extractions`: every reading of a video, with its version and the whole JSON in `result`
 - `mentions`: one row per company in each reading, for searching by company
+- `prices`: daily closing prices of the listings that confirmed a company, as traded and adjusted
+  for splits and dividends (for returns), from a week before the company's first mention on
 
 They are described in [models/](src/tube/db/models/) and created by
 [migrations/](src/tube/db/migrations/versions/).
@@ -139,6 +141,12 @@ They are described in [models/](src/tube/db/models/) and created by
     skips the search; the most mentioned first
   - `PUT /api/companies/{company_key}/profile`: stores the listing's profile, or `not_found` when
     no listing matched; the company then stays out of the Companies tab until checked again
+- For a price fetcher, such as Windmill's `f/jobs/fetch_prices`:
+  - `GET /api/prices/waiting`: confirmed listings with days missing, each with the first day to
+    fetch: a week before the company's first mention when none are stored, else the newest day
+    stored again, since it may have been fetched before that day's close
+  - `PUT /api/prices/{symbol}`: stores a listing's daily prices with their source, replacing those
+    of the same days
 - `/docs`: all of it, to try in a browser
 
 ## Run and test alone

@@ -6,16 +6,18 @@ from fastapi import APIRouter, FastAPI
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from youtube_transcript_api import YouTubeTranscriptApi
 
-from tube.api.routers import channels, checks, companies, pages, videos
+from tube.api.routers import channels, checks, companies, pages, prices, videos
 from tube.clients.youtube import YoutubeClient
 from tube.db import Settings as DbSettings
 from tube.repositories.company_profiles import CompanyProfileRepository
 from tube.repositories.creators import CreatorRepository
 from tube.repositories.extractions import ExtractionRepository
+from tube.repositories.prices import PriceRepository
 from tube.repositories.videos import VideoRepository
 from tube.services.channels import ChannelService, ChannelWatcher
 from tube.services.company_profiles import CompanyProfileService
 from tube.services.extractions import ExtractionService, InsightChecker
+from tube.services.prices import PriceService
 from tube.services.videos import VideoService
 from tube.settings import Settings
 
@@ -47,6 +49,7 @@ def build_app(settings: Settings, db_settings: DbSettings) -> FastAPI:
         video_repository, extraction_repository, company_profile_repository, extraction_service
     )
     company_profile_service = CompanyProfileService(company_profile_repository)
+    price_service = PriceService(PriceRepository(sessionmaker))
     channel_watcher = ChannelWatcher(
         youtube_client=youtube_client,
         creator_repository=creator_repository,
@@ -66,6 +69,7 @@ def build_app(settings: Settings, db_settings: DbSettings) -> FastAPI:
     api_router.include_router(channels.build_router(channel_service))
     api_router.include_router(checks.build_router(channel_watcher))
     api_router.include_router(companies.build_router(video_service, company_profile_service))
+    api_router.include_router(prices.build_router(price_service))
 
     @api_router.get("/health", tags=["health"])
     async def check_health() -> dict[str, str]:

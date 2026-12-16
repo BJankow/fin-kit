@@ -6,7 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from tube.api.routers import channels, checks, companies, pages, videos
+from tube.api.routers import channels, checks, companies, pages, prices, videos
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
 from tube.enums import CompanyOrder, Conviction, ExtractionStatus, Period, ProfileStatus, Stance
 from tube.repositories.company_profiles import CompanyProfile, CompanyProfileRecord, CompanyToProfile
@@ -20,6 +20,7 @@ from tube.repositories.extractions import (
     StanceCount,
     UnconfirmedCompany,
 )
+from tube.repositories.prices import DailyPrice
 from tube.repositories.videos import VideoRecord
 from tube.schemas import InsightDraft
 from tube.services.channels import (
@@ -31,6 +32,7 @@ from tube.services.channels import (
 )
 from tube.services.company_profiles import CompanyProfileService
 from tube.services.extractions import CheckedInsight, InsightChecker, Reader
+from tube.services.prices import PriceService, PriceToFetch
 from tube.services.videos import (
     CompanyList,
     TranscriptMissingError,
@@ -135,6 +137,17 @@ class FakeVideoService:
         ]
 
 
+class FakePriceService:
+    def __init__(self) -> None:
+        self.saved: dict[str, tuple[list[DailyPrice], str]] = {}
+
+    async def list_waiting(self) -> list[PriceToFetch]:
+        return [PriceToFetch(symbol="M&M.NS", since=date(2026, 10, 26))]
+
+    async def save(self, symbol: str, daily_prices: list[DailyPrice], source: str) -> None:
+        self.saved[symbol] = (daily_prices, source)
+
+
 class FakeCompanyProfileService:
     def __init__(self) -> None:
         self.saved: dict[str, CompanyProfile] = {}
@@ -216,6 +229,7 @@ def build_client(
     fake_video_service: FakeVideoService,
     fake_channel_service: FakeChannelService | None = None,
     fake_company_profile_service: FakeCompanyProfileService | None = None,
+    fake_price_service: FakePriceService | None = None,
 ) -> TestClient:
     video_service = cast(VideoService, fake_video_service)
     channel_service = cast(ChannelService, fake_channel_service or FakeChannelService())
@@ -224,6 +238,7 @@ def build_client(
     app.include_router(videos.build_router(video_service), prefix="/api")
     app.include_router(channels.build_router(channel_service), prefix="/api")
     app.include_router(companies.build_router(video_service, company_profile_service), prefix="/api")
+    app.include_router(prices.build_router(cast(PriceService, fake_price_service or FakePriceService())), prefix="/api")
     app.include_router(pages.build_router(video_service, channel_service))
     return TestClient(app)
 
@@ -453,3 +468,15 @@ def test_the_page_lists_the_unconfirmed_companies_it_left_out() -> None:
     assert "Synectik &lt;i&gt;" in page
     assert "not checked yet" in page
     assert "no listing found, 14 Dec" in page
+
+
+def test_prices_are_listed_for_a_fetcher_and_saved_under_any_symbol() -> None:
+    fake_price_service = FakePriceService()
+    client = build_client(FakeVideoService([]), fake_price_service=fake_price_service)
+    assert client.get("/api/prices/waiting").json() == [{"symbol": "M&M.NS", "since": "2026-10-26"}]
+    price_series = {"source": "yahoo_finance", "prices": [{"day": "2026-10-27", "close": 21.5, "adjusted_close": 21.0}]}
+    assert client.put("/api/prices/M%26M.NS", json=price_series).status_code == 204
+    daily_prices, source = fake_price_service.saved["M&M.NS"]
+    assert (daily_prices[0].day, daily_prices[0].close, source) == (date(2026, 10, 27), 21.5, "yahoo_finance")
+    no_price = {"source": "yahoo_finance", "prices": [{"day": "2026-10-27", "close": 0, "adjusted_close": 0}]}
+    assert client.put("/api/prices/M%26M.NS", json=no_price).status_code == 422
