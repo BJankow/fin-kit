@@ -10,8 +10,8 @@
   <h2><a href="https://www.youtube.com/watch?v={{ mention.video_id }}" target="_blank" rel="noopener">{{ mention.video_title }}</a></h2>
   <div class="dim">{{ mention.creator_name }}, {{ mention.published_at.strftime("%d %b %Y") }}</div>
   <p>{{ macros.opinion(mention.company) }}</p>
-  <p>{{ macros.details(mention.video_id, mention.company) }}</p>
-  <div class="dim">Risks named</div>{{ macros.risks(mention.video_id, mention.company) }}
+  <p>{{ macros.details(mention.video_id, mention.company, spellings) }}</p>
+  <div class="dim">Risks named</div>{{ macros.risks(mention.video_id, mention.company, spellings) }}
 </article>
 {% endfor %}
 {% else %}<p>Nobody mentioned {{ company_key }} yet.</p>{% endif %}

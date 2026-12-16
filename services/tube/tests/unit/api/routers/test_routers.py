@@ -215,6 +215,7 @@ def video_insight(
         published_at=video_record.published_at,
         has_transcript=True,
         listings={"SNT.WA": _synektik_listing()},
+        spellings={},
         is_outdated=True,
         extraction=ExtractionRecord(
             id=1,

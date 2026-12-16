@@ -21,7 +21,7 @@
   <div class="body">
   <div class="peek">
     <a class="title" href="https://www.youtube.com/watch?v={{ video.id }}" target="_blank" rel="noopener">{{ video.title }}</a>
-    {% if insight %}<div class="pop">{{ insight.summary }}</div>{% endif %}
+    {% if insight %}<div class="pop">{{ insight.summary | respell(video.spellings) }}</div>{% endif %}
   </div>
   {% if companies %}
   <div class="companies">
@@ -31,8 +31,8 @@
       <span class="pop">
         <span class="name">{{ listing.name or company.name }}</span> <span class="dim">{{ listing.symbol }}</span>
         {{ macros.opinion(company) }}
-        <span>{{ company.summary }}</span>
-        {% if company.risks %}<span class="dim">Risks: {{ company.risks | map(attribute="text") | join("; ") }}</span>{% endif %}
+        <span>{{ company.summary | respell(video.spellings) }}</span>
+        {% if company.risks %}<span class="dim">Risks: {{ company.risks | map(attribute="text") | join("; ") | respell(video.spellings) }}</span>{% endif %}
       </span>
     </span>
     {% endfor %}
@@ -60,8 +60,8 @@
     </span>
     </summary>
     <div class="more">
-      <p class="dim">Worth watching {{ insight.watch_score }}/10: {{ insight.watch_score_reason }}</p>
-      <p>{{ insight.summary }}</p>
+      <p class="dim">Worth watching {{ insight.watch_score }}/10: {{ insight.watch_score_reason | respell(video.spellings) }}</p>
+      <p>{{ insight.summary | respell(video.spellings) }}</p>
       {% if companies %}
       <div class="table"><table>
         <thead><tr><th>Company</th><th>Opinion</th><th>Summary</th><th>Risks named</th></tr></thead>
@@ -71,8 +71,8 @@
           {% set listing = video.listings[company.key] %}
           <td class="name"><a href="/companies/{{ listing.symbol | urlencode }}">{{ listing.name or company.name }}</a><div class="dim">{{ listing.symbol }}</div></td>
           <td>{{ macros.opinion(company) }}</td>
-          <td>{{ macros.details(video.id, company) }}</td>
-          <td>{{ macros.risks(video.id, company) }}</td>
+          <td>{{ macros.details(video.id, company, video.spellings) }}</td>
+          <td>{{ macros.risks(video.id, company, video.spellings) }}</td>
         </tr>
         {% endfor %}
         </tbody>
@@ -81,7 +81,7 @@
       {% if insight.other_topics %}
       <details><summary>other topics: {{ insight.other_topics | map(attribute="topic") | join(", ") }}</summary>
         {% for other_topic in insight.other_topics %}
-        <p><span class="name">{{ other_topic.topic }}.</span> {{ other_topic.summary }}</p>
+        <p><span class="name">{{ other_topic.topic | respell(video.spellings) }}.</span> {{ other_topic.summary | respell(video.spellings) }}</p>
         {{ macros.quote_link(video.id, other_topic.quote) }}
         {% endfor %}
       </details>

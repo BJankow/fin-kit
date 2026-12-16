@@ -6,7 +6,9 @@ from fastapi.templating import Jinja2Templates
 
 from tube.enums import CompanyOrder, Period
 from tube.services.channels import ChannelService
-from tube.services.videos import VideoService
+from tube.services.videos import VideoService, build_spelling_map
+
+from .respell import respell
 
 
 def build_router(video_service: VideoService, channel_service: ChannelService) -> APIRouter:
@@ -18,6 +20,7 @@ def build_router(video_service: VideoService, channel_service: ChannelService) -
     """
     router = APIRouter(include_in_schema=False, default_response_class=HTMLResponse)
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+    templates.env.filters["respell"] = respell
 
     @router.get("/")
     async def show_insights(request: Request) -> HTMLResponse:
@@ -66,10 +69,12 @@ def build_router(video_service: VideoService, channel_service: ChannelService) -
         """
         mentions = await video_service.list_mentions(company_key)
         listing = await video_service.find_listing(company_key)
+        companies = [mention.company for mention in mentions]
+        spellings = build_spelling_map({company.key: listing for company in companies}, companies) if listing else {}
         return templates.TemplateResponse(
             request,
             "company.html",
-            {"company_key": company_key, "mentions": mentions, "listing": listing},
+            {"company_key": company_key, "mentions": mentions, "listing": listing, "spellings": spellings},
             200 if mentions else 404,
         )
 

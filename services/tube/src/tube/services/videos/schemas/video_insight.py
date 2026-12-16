@@ -23,6 +23,11 @@ class VideoInsight(BaseModel):
         description="The stock listing that confirmed each company its result mentions, by company key; companies "
         "with none are left out, and are not shown.",
     )
+    spellings: dict[str, str] = Field(
+        ...,
+        description="Misspellings of its confirmed companies in its text, each with the listing's name to show "
+        "instead; the text itself stays as the reader wrote it.",
+    )
     is_outdated: bool = Field(
         ..., description="Whether a newer model, instructions or JSON fields exist, so a rerun may be worth it."
     )

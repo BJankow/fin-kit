@@ -88,7 +88,9 @@ They are described in [models/](src/tube/db/models/) and created by
   companies a stock listing confirmed, under the listing's name, with an arrow for the creator's
   opinion (bullish or bearish first, neutral after; then the strongest words, then the most quoted)
   and one dim line. A company no listing confirmed is not shown, as it is not counted; one from a
-  new video shows once Windmill's hourly check confirms it. Resting on the title or a company
+  new video shows once Windmill's hourly check confirms it. In the reader's text (summaries, key points,
+  risks) a misspelling of a confirmed company shows as its listing's name, "Synex" as Synektik;
+  abbreviations stay, quotes stay as said, and the API returns the text as the reader wrote it. Resting on the title or a company
   shows more, "more" opens the full table, and the icon at the right shows how the result was made
   (a red dot when outdated or built from uncommitted code)
 - `GET /companies`: the Companies tab, every company mentioned that a stock listing confirmed,

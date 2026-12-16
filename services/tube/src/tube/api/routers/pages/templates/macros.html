@@ -15,17 +15,18 @@
 {% if company.owns_it == "yes" %}<span class="tag">owns it</span>{% endif %}
 {% endmacro %}
 
-{% macro details(video_id, company) %}
-{{ company.summary }}
+{#- spellings: misspelled company names in the reader's text, shown as their listing's name; quotes stay as said -#}
+{% macro details(video_id, company, spellings) %}
+{{ company.summary | respell(spellings) }}
 <details><summary>key points and quotes</summary>
-  <ul>{% for key_point in company.key_points %}<li>{{ key_point }}</li>{% endfor %}</ul>
+  <ul>{% for key_point in company.key_points %}<li>{{ key_point | respell(spellings) }}</li>{% endfor %}</ul>
   {% for quote in company.quotes %}{{ quote_link(video_id, quote) }}{% endfor %}
 </details>
 {% endmacro %}
 
-{% macro risks(video_id, company) %}
+{% macro risks(video_id, company, spellings) %}
 {% for risk in company.risks %}
-<details><summary>{{ risk.text }}</summary>{{ quote_link(video_id, risk.quote) }}</details>
+<details><summary>{{ risk.text | respell(spellings) }}</summary>{{ quote_link(video_id, risk.quote) }}</details>
 {% else %}<span class="dim">none named</span>{% endfor %}
 {% endmacro %}
 

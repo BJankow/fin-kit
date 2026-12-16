@@ -7,6 +7,7 @@ from tube.repositories.videos import VideoRecord, VideoRepository
 from tube.schemas import InsightDraft
 from tube.services.extractions import CheckedInsight, ExtractionService, Reader
 
+from .build_spelling_map import build_spelling_map
 from .exceptions import TranscriptMissingError, VideoNotFoundError
 from .schemas import CompanyList, VideoInsight, VideoTranscript
 
@@ -181,6 +182,8 @@ class VideoService:
         for video_record in video_records:
             extraction = extractions.get(video_record.id)
             insight = extraction.insight if extraction else None
+            companies = insight.companies if insight else []
+            video_listings = {company.key: listings[company.key] for company in companies if company.key in listings}
             video_insights.append(
                 VideoInsight(
                     id=video_record.id,
@@ -190,11 +193,8 @@ class VideoService:
                     published_at=video_record.published_at,
                     has_transcript=video_record.transcript is not None,
                     extraction=extraction,
-                    listings={
-                        company.key: listings[company.key]
-                        for company in (insight.companies if insight else [])
-                        if company.key in listings
-                    },
+                    listings=video_listings,
+                    spellings=build_spelling_map(video_listings, companies),
                     is_outdated=extraction is not None and self._extraction_service.is_outdated(extraction.producer),
                 )
             )
