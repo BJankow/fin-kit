@@ -45,7 +45,7 @@ from tube.services.channels import (
     VideoDiscoverer,
 )
 from tube.services.company_profiles import CompanyProfileService
-from tube.services.extractions import CheckedInsight, InsightChecker, Reader, WaitingCount
+from tube.services.extractions import CheckedInsight, InsightChecker, QueuedVideo, Reader, WaitingCount
 from tube.services.ideas import Idea, IdeaService
 from tube.services.prices import PriceService, PriceToFetch
 from tube.services.processing import LocalServer, ProcessingService, ProcessingStatus
@@ -172,6 +172,22 @@ class FakeProcessingService:
         loaded = [ServerModel(id="qwen/qwen3.8-27b", is_loaded=True, context_length=32768)]
         return ProcessingStatus(
             waiting=WaitingCount(new=3, on_hold=20),
+            queue=[
+                QueuedVideo(
+                    id="new1",
+                    title="Fresh <b>",
+                    creator_name="Creator",
+                    published_at=datetime(2026, 12, 15, tzinfo=UTC),
+                    is_new=True,
+                ),
+                QueuedVideo(
+                    id="old1",
+                    title="Older",
+                    creator_name="Creator",
+                    published_at=datetime(2026, 11, 2, tzinfo=UTC),
+                    is_new=False,
+                ),
+            ],
             readers=[
                 ReaderActivity(
                     provider="local",
@@ -639,6 +655,9 @@ def test_processing_page_shows_the_queue_the_loaded_model_and_a_failing_reader()
     assert "12 min ago" in page
     assert 'class="dot down"></span>gpt-x' in page
     assert "invalid API key &lt;b&gt;" in page
+    assert page.index("Fresh &lt;b&gt;") < page.index("Older")
+    assert '<td class="when">02 Nov 2026</td>' in page
+    assert '<span class="tag">on hold</span>' in page
 
 
 def test_processing_page_says_how_to_start_a_server_that_does_not_answer() -> None:

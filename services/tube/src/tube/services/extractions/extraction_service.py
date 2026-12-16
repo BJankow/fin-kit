@@ -10,7 +10,7 @@ from tube.schemas import InsightDraft
 
 from .extraction_schema import build_extraction_schema
 from .insight_checker import InsightChecker
-from .schemas import CheckedInsight, Reader, WaitingCount
+from .schemas import CheckedInsight, QueuedVideo, Reader, WaitingCount
 
 logger = Logger(__name__)
 
@@ -56,13 +56,23 @@ class ExtractionService:
         published_after = self._new_since() if waiting_scope == WaitingScope.NEW else None
         return await self._video_repository.list_never_read(self._tag(fingerprint), self._max_failures, published_after)
 
+    async def list_queue(self) -> list[QueuedVideo]:
+        """List the videos waiting to be processed, in the order processing takes them.
+
+        :returns: the videos, newest first, each new or on hold; those a reader gave up on are left out.
+        """
+        new_since = self._new_since()
+        return [
+            QueuedVideo(**unprocessed_video.model_dump(), is_new=unprocessed_video.published_at >= new_since)
+            for unprocessed_video in await self._video_repository.list_unprocessed(self._max_failures)
+        ]
+
     async def count_waiting(self) -> WaitingCount:
         """Count the videos waiting to be processed.
 
         :returns: how many are new and how many on hold; those a reader gave up on are left out.
         """
-        new, on_hold = await self._video_repository.count_never_read(self._max_failures, self._new_since())
-        return WaitingCount(new=new, on_hold=on_hold)
+        return WaitingCount.of(await self.list_queue())
 
     def _new_since(self) -> datetime:
         return datetime.now(UTC) - self._new_for

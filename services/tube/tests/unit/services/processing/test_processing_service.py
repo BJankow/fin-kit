@@ -4,15 +4,15 @@ from typing import cast
 
 from tube.clients.lm_studio import LmStudioClient, ModelServerDownError, ServerModel
 from tube.repositories.extractions import ExtractionRepository, ReaderActivity
-from tube.services.extractions import ExtractionService, WaitingCount
+from tube.services.extractions import ExtractionService, QueuedVideo
 from tube.services.processing import LocalServer, ProcessingService
 
 qwen = ServerModel(id="qwen", is_loaded=True, context_length=32768)
 
 
 class FakeExtractionService:
-    async def count_waiting(self) -> WaitingCount:
-        return WaitingCount(new=1, on_hold=2)
+    async def list_queue(self) -> list[QueuedVideo]:
+        return []
 
 
 class FakeExtractionRepository:

@@ -12,6 +12,24 @@
       <div class="dim">older; processed only when you ask</div></div>
   </div>
 
+  {% if status.queue %}
+  <details class="queue-list"{% if status.queue | length <= 8 %} open{% endif %}>
+    <summary>The queue, newest first, as processing takes them</summary>
+    <table>
+      <tbody>
+      {% for queued_video in status.queue %}
+      <tr{% if not queued_video.is_new %} class="dim"{% endif %}>
+        <td class="when">{{ queued_video.published_at.strftime("%d %b %Y") }}</td>
+        <td>{{ queued_video.creator_name }}</td>
+        <td><a href="https://www.youtube.com/watch?v={{ queued_video.id | urlencode }}" target="_blank" rel="noopener">{{ queued_video.title | truncate(80) }}</a></td>
+        <td>{% if queued_video.is_new %}<span class="tag bullish">new</span>{% else %}<span class="tag">on hold</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endif %}
+
   <h2>Local server</h2>
   {% if not server.is_up %}
   <p><span class="dot down"></span><span class="bearish">LM Studio does not answer.</span> Local readers are skipped until it does.</p>

@@ -8,7 +8,7 @@ from tube.db.models import CreatorRow, ExtractionRow, VideoRow
 from tube.enums import ExtractionStatus
 from tube.schemas import TranscriptLine
 
-from .schemas import NewVideo, VideoRecord
+from .schemas import NewVideo, UnprocessedVideo, VideoRecord
 
 
 class VideoRepository:
@@ -99,12 +99,11 @@ class VideoRepository:
             statement = statement.where(VideoRow.published_at >= published_after)
         return await self._list(statement)
 
-    async def count_never_read(self, max_failures: int, published_after: datetime) -> tuple[int, int]:
-        """Count videos of followed channels that have a transcript the LLM has not read yet.
+    async def list_unprocessed(self, max_failures: int) -> list[UnprocessedVideo]:
+        """List videos of followed channels that have a transcript the LLM has not read yet, without it.
 
         :param max_failures: leaves out videos that failed this many times with one version.
-        :param published_after: splits the count at this moment.
-        :returns: how many were published at or after it, and how many before.
+        :returns: the videos, newest first.
         """
         done = exists().where(ExtractionRow.video_id == VideoRow.id, ExtractionRow.status == ExtractionStatus.DONE)
         # any version: the count has no reader to ask for, and a given-up video waits for no one
@@ -114,17 +113,18 @@ class VideoRepository:
             .group_by(ExtractionRow.fingerprint)
             .having(func.count() >= max_failures)
         )
-        is_new = VideoRow.published_at >= published_after
         async with self._async_sessionmaker() as session:
-            row = (
-                await session.execute(
-                    select(func.count().filter(is_new), func.count().filter(~is_new))
-                    .select_from(VideoRow)
-                    .join(CreatorRow, CreatorRow.id == VideoRow.creator_id)
-                    .where(CreatorRow.is_followed, VideoRow.transcript.is_not(None), ~done, ~given_up)
-                )
-            ).one()
-            return row[0], row[1]
+            rows = await session.execute(
+                # the columns, not the row: a transcript is long and the queue needs none
+                select(VideoRow.id, VideoRow.title, CreatorRow.name, VideoRow.published_at)
+                .join(CreatorRow, CreatorRow.id == VideoRow.creator_id)
+                .where(CreatorRow.is_followed, VideoRow.transcript.is_not(None), ~done, ~given_up)
+                .order_by(VideoRow.published_at.desc())
+            )
+            return [
+                UnprocessedVideo(id=video_id, title=title, creator_name=creator_name, published_at=published_at)
+                for video_id, title, creator_name, published_at in rows
+            ]
 
     async def list_recent(self, limit: int, creator_id: str | None = None) -> list[VideoRecord]:
         """List the newest videos.

@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from tube.clients.lm_studio import LmStudioClient, ModelServerDownError
 from tube.repositories.extractions import ExtractionRepository
-from tube.services.extractions import ExtractionService
+from tube.services.extractions import ExtractionService, WaitingCount
 
 from .schemas import LocalServer, ProcessingStatus
 
@@ -34,8 +34,10 @@ class ProcessingService:
 
         :returns: the status.
         """
+        queue = await self._extraction_service.list_queue()
         return ProcessingStatus(
-            waiting=await self._extraction_service.count_waiting(),
+            waiting=WaitingCount.of(queue),
+            queue=queue,
             readers=await self._extraction_repository.list_reader_activity(datetime.now(UTC) - self._recent),
             local_server=await self._ask_local_server(),
         )

@@ -5,7 +5,7 @@ from typing import Any, cast
 
 from tube.enums import Provider, WaitingScope
 from tube.repositories.extractions import ExtractionRepository, Producer
-from tube.repositories.videos import VideoRecord, VideoRepository
+from tube.repositories.videos import UnprocessedVideo, VideoRecord, VideoRepository
 from tube.schemas import InsightDraft
 from tube.services.extractions import ExtractionService, InsightChecker, Reader, WaitingCount
 
@@ -22,9 +22,16 @@ class FakeVideoRepository:
         self.asked_published_after.append(published_after)
         return []
 
-    async def count_never_read(self, max_failures: int, published_after: datetime) -> tuple[int, int]:
-        self.asked_published_after.append(published_after)
-        return 3, 20
+    async def list_unprocessed(self, max_failures: int) -> list[UnprocessedVideo]:
+        now = datetime.now(UTC)
+        return [
+            UnprocessedVideo(id=video_id, title=video_id, creator_name="Creator", published_at=now - age)
+            for video_id, age in [
+                ("fresh", timedelta(days=1)),
+                ("week old", timedelta(days=6)),
+                ("old", timedelta(days=8)),
+            ]
+        ]
 
 
 class FakeExtractionRepository:
@@ -96,12 +103,15 @@ def test_new_waiting_videos_are_those_of_the_last_week_and_all_takes_those_on_ho
 
     asyncio.run(service.list_waiting(reader.fingerprint, WaitingScope.NEW))
     asyncio.run(service.list_waiting(reader.fingerprint, WaitingScope.ALL))
-    waiting_count = asyncio.run(service.count_waiting())
+    queue = asyncio.run(service.list_queue())
 
-    new_since, everything, count_split = fake_video_repository.asked_published_after
+    new_since, everything = fake_video_repository.asked_published_after
     assert new_since is not None
     assert abs(datetime.now(UTC) - timedelta(days=7) - new_since) < timedelta(minutes=1)
     assert everything is None
-    assert count_split is not None
-    assert abs(count_split - new_since) < timedelta(minutes=1)
-    assert waiting_count == WaitingCount(new=3, on_hold=20)
+    assert [(queued_video.id, queued_video.is_new) for queued_video in queue] == [
+        ("fresh", True),
+        ("week old", True),
+        ("old", False),
+    ]
+    assert asyncio.run(service.count_waiting()) == WaitingCount(new=2, on_hold=1)
