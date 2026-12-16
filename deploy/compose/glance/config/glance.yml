@@ -94,18 +94,16 @@ pages:
     columns:
       - size: full
         widgets:
-          - type: monitor
-            title: Local model
-            cache: 1m
-            sites:
-              - title: LM Studio
-                # Glance checks from its container, the browser opens from this machine
-                check-url: http://host.docker.internal:1234/v1/models
-                url: http://172.17.0.1:1234/v1/models
-
-          # the command next to the tile: it is needed after every reboot, and here is where that
-          # shows red. Not in the tile's title, which is a link and cannot be selected to copy
+          # Tube's Processing tab, without the other tabs: what waits, each reader, and whether
+          # LM Studio answers, with the command to start it when it does not. An <object>, as on
+          # Insights, so a stopped Tube shows the text inside instead of a grey error box
           - type: html
-            hide-header: true
+            title: Processing
             source: |
-              <p>Start after every reboot: <code>lms server start --bind 172.17.0.1 --port 1234</code></p>
+              <object data="http://tube.fin-kit.localhost/processing?bare" type="text/html" style="display: block; width: 100%; height: 380px">
+                <div class="widget-content-frame" style="padding: 3rem 2rem; text-align: center">
+                  <p class="size-h3 color-highlight">Tube is not running</p>
+                  <p class="margin-top-10">It shows what waits to be processed and whether LM Studio answers.</p>
+                  <p class="margin-top-10">How to start it: deploy/compose/README.md</p>
+                </div>
+              </object>

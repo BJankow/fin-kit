@@ -1,15 +1,15 @@
 ---
 name: lm-studio-server
-description: Run LM Studio on this machine as the LLM server for fin-kit's Windmill (the video_reader script, agents) - the address containers can reach, loading models on request so each reader or agent can use its own model, per-model context length, where each setting is stored, and how to check it all from the containers. Use whenever the user starts, configures or debugs LM Studio or the local model, asks why process_videos or an agent cannot reach the model, adds an agent with a different local model, or asks about the "Local model" tile on Glance, even if they don't say "LM Studio".
+description: Run LM Studio on this machine as the LLM server for fin-kit's Windmill (the video_reader script, agents) - the address containers can reach, loading models on request so each reader or agent can use its own model, per-model context length, where each setting is stored, and how to check it all from the containers. Use whenever the user starts, configures or debugs LM Studio or the local model, asks why process_videos or an agent cannot reach the model, adds an agent with a different local model, or asks about the Processing panel on Glance's Status page or Tube's Processing tab, even if they don't say "LM Studio".
 ---
 
 # LM Studio as fin-kit's LLM server
 
 LM Studio runs on the machine, outside Docker. Only Windmill calls it, as
 `http://host.docker.internal:1234/v1` (the resource `f/models/local_llm`), through
-`extra_hosts: host.docker.internal:host-gateway` in its compose file. Glance has the same line,
-only to check that the server answers. Tube calls no model: Windmill's reader fills in Tube's
-form.
+`extra_hosts: host.docker.internal:host-gateway` in its compose file. Tube has the same line,
+only to ask which models are loaded (`LM_STUDIO_URL`, `/api/v0/models`). Tube calls no model:
+Windmill's reader fills in Tube's form.
 
 ## The goal: every agent can use its own model
 
@@ -40,7 +40,7 @@ but `127.0.0.1`. `172.17.0.1` exists only while Docker runs, so start Docker fir
 
 LM Studio remembered this address after one CLI start (`networkInterface` below), and
 `autoStartOnLaunch` is on, so opening the app should bring the server up on it. Not yet seen
-after a reboot: check the Glance tile then, and record the result here.
+after a reboot: check the Processing panel then, and record the result here.
 
 ## Settings, and where they are stored
 
@@ -106,13 +106,15 @@ From the project root. Each needs the sandbox off: it reaches this machine or a 
      -d '{"model": "qwen/qwen3.8-27b", "messages": [{"role": "user", "content": "Say ok."}], "max_tokens": 5}'
    ```
 
-## The Glance tile
+## The Processing panel
 
-Glance's Status page shows "Local model": a `monitor` widget on `http://host.docker.internal:1234/v1/models`
-in `deploy/compose/glance/config/glance.yml`, with the start command below it as plain text (a
-tile's title is a link and cannot be selected to copy). Green means only that the server
-answers, not that any model is loaded. It checks at most once a minute (`cache: 1m`). Red
-while LM Studio runs on `127.0.0.1`.
+Glance's Status page embeds Tube's Processing tab (`/processing?bare`). Tube asks
+`http://host.docker.internal:1234/api/v0/models` at each load, and the page reloads itself every
+minute. A green pulsing dot names each loaded model with its context; "no model loaded" means
+the server answers and the next run loads its own model; red, with the start command, means it
+does not answer, also while LM Studio runs on `127.0.0.1`. Below it, one row per reader
+(provider and model) from Tube's results: what it processed in the last 24 hours, and its last
+error when its newest attempt failed.
 
 ## Traps met
 

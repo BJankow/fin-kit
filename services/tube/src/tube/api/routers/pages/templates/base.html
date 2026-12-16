@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Newest{% endblock %}</title>
+{% block head %}{% endblock %}
 <style>
   /* colours of Glance's default theme, so the page looks like part of it */
   :root { --bg: hsl(240 8% 9%); --card: hsl(240 8% 11%); --line: hsl(240 8% 17%); --text: hsl(240 8% 72%);
-          --dim: hsl(240 8% 52%); --bright: hsl(240 8% 88%); --main: hsl(43 50% 70%); --bad: hsl(0 70% 70%); }
+          --dim: hsl(240 8% 52%); --bright: hsl(240 8% 88%); --main: hsl(43 50% 70%); --bad: hsl(0 70% 70%);
+          --good: hsl(140 50% 62%); }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 "JetBrains Mono", ui-monospace, monospace; }
   a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 3px; }
@@ -102,20 +104,33 @@
      a click or Tab is already intent, so focus opens at once */
   .peek:hover > .pop { visibility: visible; opacity: 1; transition-delay: .5s; }
   .peek:focus > .pop, .peek:focus-within > .pop { visibility: visible; opacity: 1; transition-delay: 0s; }
-  @media (prefers-reduced-motion: reduce) { .pop { transition-duration: 0s; } }
+  /* the Processing tab: numbers to read at a glance, and dots that show what is alive */
+  .queue { display: flex; gap: 48px; margin-bottom: 20px; } .queue > div { color: var(--bright); }
+  .count { font-size: 28px; color: var(--bright); margin-right: 4px; } .count.live { color: var(--main); }
+  .processing h2 { margin: 20px 0 4px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; }
+  .dot.up { background: var(--good); box-shadow: 0 0 0 0 var(--good); animation: pulse 2s infinite; }
+  .dot.down { background: var(--bad); } .dot.idle { background: var(--dim); }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 6px transparent; } }
+  code { color: var(--bright); background: var(--bg); border: 1px solid var(--line); border-radius: 3px; padding: 1px 6px; }
+  @media (prefers-reduced-motion: reduce) { .pop { transition-duration: 0s; } .dot.up { animation: none; } }
 </style>
 </head>
 <body>
 {% set path = request.url.path %}
+{# ?bare: embedded on its own, as on Glance's Status page, with no tabs around it #}
+{% if "bare" not in request.query_params %}
 <nav>
   <a href="/" {% if path == "/" %}aria-current="page"{% endif %}>Newest</a>
   <a href="/companies" {% if path.startswith("/companies") %}aria-current="page"{% endif %}>Companies</a>
   <a href="/ideas" {% if path == "/ideas" %}aria-current="page"{% endif %}>Ideas</a>
   <a href="/channels" {% if path.startswith("/channels") %}aria-current="page"{% endif %}>Channels</a>
+  <a href="/processing" {% if path == "/processing" %}aria-current="page"{% endif %}>Processing</a>
   <a href="/settings" {% if path == "/settings" %}aria-current="page"{% endif %}>Settings</a>
   {# a new tab: inside Glance the docs would be squeezed into Tube's box #}
   <a href="/docs" target="_blank" rel="noopener" title="Tube's API, for development">API &#8599;</a>
 </nav>
+{% endif %}
 {% block content %}{% endblock %}
 </body>
 </html>

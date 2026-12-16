@@ -1,12 +1,13 @@
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import cast
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from tube.api.routers import channels, companies, discoveries, pages, prices, videos
+from tube.api.routers import channels, companies, discoveries, pages, prices, processing, videos
+from tube.clients.lm_studio import ServerModel
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
 from tube.enums import (
     Answer,
@@ -29,6 +30,7 @@ from tube.repositories.extractions import (
     MentionRecord,
     OpinionRecord,
     Producer,
+    ReaderActivity,
     StanceCount,
     UnconfirmedCompany,
 )
@@ -46,6 +48,7 @@ from tube.services.company_profiles import CompanyProfileService
 from tube.services.extractions import CheckedInsight, InsightChecker, Reader, WaitingCount
 from tube.services.ideas import Idea, IdeaService
 from tube.services.prices import PriceService, PriceToFetch
+from tube.services.processing import LocalServer, ProcessingService, ProcessingStatus
 from tube.services.videos import (
     CompanyList,
     TranscriptMissingError,
@@ -159,6 +162,38 @@ class FakeVideoService:
             for company in video.extraction.insight.companies
             if company.key == company_key
         ]
+
+
+class FakeProcessingService:
+    def __init__(self, is_up: bool = True) -> None:
+        self.is_up = is_up
+
+    async def get_status(self) -> ProcessingStatus:
+        loaded = [ServerModel(id="qwen/qwen3.8-27b", is_loaded=True, context_length=32768)]
+        return ProcessingStatus(
+            waiting=WaitingCount(new=3, on_hold=20),
+            readers=[
+                ReaderActivity(
+                    provider="local",
+                    model="qwen/qwen3.8-27b",
+                    processed=5,
+                    failed=0,
+                    last_processed_at=datetime.now(UTC) - timedelta(minutes=12),
+                    last_failed_at=None,
+                    last_error=None,
+                ),
+                ReaderActivity(
+                    provider="openai",
+                    model="gpt-x",
+                    processed=0,
+                    failed=2,
+                    last_processed_at=datetime.now(UTC) - timedelta(days=3),
+                    last_failed_at=datetime.now(UTC) - timedelta(hours=2),
+                    last_error='{"name": "RuntimeError", "message": "invalid API key <b>"}',
+                ),
+            ],
+            local_server=LocalServer(is_up=self.is_up, loaded_models=loaded if self.is_up else []),
+        )
 
 
 class FakeIdeaService:
@@ -292,6 +327,7 @@ def build_client(
     fake_channel_service: FakeChannelService | None = None,
     fake_company_profile_service: FakeCompanyProfileService | None = None,
     fake_price_service: FakePriceService | None = None,
+    fake_processing_service: FakeProcessingService | None = None,
 ) -> TestClient:
     video_service = cast(VideoService, fake_video_service)
     channel_service = cast(ChannelService, fake_channel_service or FakeChannelService())
@@ -302,7 +338,9 @@ def build_client(
     app.include_router(companies.build_router(video_service, company_profile_service), prefix="/api")
     app.include_router(prices.build_router(cast(PriceService, fake_price_service or FakePriceService())), prefix="/api")
     idea_service = cast(IdeaService, FakeIdeaService(fake_video_service))
-    app.include_router(pages.build_router(video_service, channel_service, idea_service))
+    processing_service = cast(ProcessingService, fake_processing_service or FakeProcessingService())
+    app.include_router(processing.build_router(processing_service), prefix="/api")
+    app.include_router(pages.build_router(video_service, channel_service, idea_service, processing_service))
     return TestClient(app)
 
 
@@ -590,3 +628,29 @@ def test_ideas_page_shows_the_change_since_praised_its_signal_and_its_risks() ->
     assert "Why I buy &lt;b&gt;" in page
     assert 'aria-label="Bullish videos about' in page
     assert "100.00 ÷ 120.00 \u2212 1 = -16.7%" in page
+
+
+def test_processing_page_shows_the_queue_the_loaded_model_and_a_failing_reader() -> None:
+    page = build_client(FakeVideoService([])).get("/processing").text
+    assert '<a href="/processing" aria-current="page">Processing</a>' in page
+    assert '<span class="count live">3</span> new' in page
+    assert '<span class="count">20</span> on hold' in page
+    assert 'qwen/qwen3.8-27b</span> <span class="dim">loaded &middot; context 32,768' in page
+    assert "12 min ago" in page
+    assert 'class="dot down"></span>gpt-x' in page
+    assert "invalid API key &lt;b&gt;" in page
+
+
+def test_processing_page_says_how_to_start_a_server_that_does_not_answer() -> None:
+    client = build_client(FakeVideoService([]), fake_processing_service=FakeProcessingService(is_up=False))
+    page = client.get("/processing", params={"bare": ""}).text
+    assert "LM Studio does not answer." in page
+    assert "lms server start --bind 172.17.0.1 --port 1234" in page
+    assert "<nav>" not in page
+
+
+def test_processing_status_as_json() -> None:
+    status = build_client(FakeVideoService([])).get("/api/processing").json()
+    assert status["waiting"] == {"new": 3, "on_hold": 20}
+    assert status["local_server"]["is_up"] is True
+    assert [reader["provider"] for reader in status["readers"]] == ["local", "openai"]

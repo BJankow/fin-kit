@@ -23,9 +23,9 @@ it on save; refresh the browser to see the change.
 
 - Insights says "Tube is not running" when Tube does not answer. The rest of the panel
   works without it. The text is in [config/glance.yml](config/glance.yml).
-- The tile "Local model" on Status shows whether the containers reach LM Studio, with the
-  command that starts it below. Green means only that the server answers: the model may still be
-  unloaded. Red also when LM Studio runs on `127.0.0.1`, which containers cannot reach.
+- Status shows Tube's Processing tab: what waits to be processed, each reader's last day, and
+  whether LM Studio answers, with the command that starts it when it does not. It is Tube's
+  page, so it needs Tube and [Caddy](../caddy/README.md) running, like Insights.
 - Insights opens Tube by its name, `tube.fin-kit.localhost`, so it needs
   [Caddy](../caddy/README.md) running.
 - A dot next to a widget's title means its last update failed. The reason is in the

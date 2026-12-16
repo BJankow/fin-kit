@@ -140,10 +140,17 @@ They are described in [models/](src/tube/db/models/) and created by
   average watch score; a name opens its page
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the
   channel's name in a video's dim line opens it too
+- `GET /processing`: the Processing tab, also on Glance's Status page (`?bare` leaves out the
+  tabs): how many videos wait, new and on hold, in large numbers; LM Studio's server with a
+  pulsing green dot per loaded model, or red with the command that starts it; and one row per
+  reader, a model at a provider, with what it processed in the last 24 hours and its last error
+  when its newest attempt failed. It reloads itself every minute. Tube only asks LM Studio which
+  models it holds (`LM_STUDIO_URL`); running them stays Windmill's job
 - `GET /settings`: the Settings tab, to add and remove channels. A channel's picture is shown from
   YouTube's address, which each discovery looks up again once a day, since it changes with the picture;
   a new channel's shows after the next discovery
 - `GET /docs`: the API's documentation, which FastAPI writes; the API link after the tabs opens it
+- `GET /api/processing`: the same as the Processing tab, as JSON
 - `GET /api/channels`, `POST /api/channels`, `DELETE /api/channels/{channel_id}`: the same,
   as JSON
 - `GET /api/videos`: the newest videos with their results, as the reader wrote them; each company

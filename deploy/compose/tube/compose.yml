@@ -8,6 +8,9 @@ x-tube: &tube
       required: false
   volumes:
     - ../database/data/secrets:/run/database-secrets:ro
+  extra_hosts:
+    # this machine, to say on the Processing tab whether LM Studio answers
+    - host.docker.internal:host-gateway
 
 services:
   tube-migration:

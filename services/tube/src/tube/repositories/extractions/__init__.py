@@ -5,6 +5,7 @@ from .schemas import (
     MentionRecord,
     OpinionRecord,
     Producer,
+    ReaderActivity,
     StanceCount,
     UnconfirmedCompany,
 )
@@ -16,6 +17,7 @@ __all__ = [
     "MentionRecord",
     "OpinionRecord",
     "Producer",
+    "ReaderActivity",
     "StanceCount",
     "UnconfirmedCompany",
 ]

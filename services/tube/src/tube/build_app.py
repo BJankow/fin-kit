@@ -6,7 +6,9 @@ from fastapi import APIRouter, FastAPI
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from youtube_transcript_api import YouTubeTranscriptApi
 
-from tube.api.routers import channels, companies, discoveries, pages, prices, videos
+from tube.api.routers import channels, companies, discoveries, pages, prices, processing, videos
+from tube.clients.lm_studio import LmStudioClient
+from tube.clients.lm_studio import Settings as LmStudioSettings
 from tube.clients.youtube import YoutubeClient
 from tube.db import Settings as DbSettings
 from tube.repositories.company_profiles import CompanyProfileRepository
@@ -19,15 +21,17 @@ from tube.services.company_profiles import CompanyProfileService
 from tube.services.extractions import ExtractionService, InsightChecker
 from tube.services.ideas import IdeaService
 from tube.services.prices import PriceService
+from tube.services.processing import ProcessingService
 from tube.services.videos import VideoService
 from tube.settings import Settings
 
 
-def build_app(settings: Settings, db_settings: DbSettings) -> FastAPI:
+def build_app(settings: Settings, db_settings: DbSettings, lm_studio_settings: LmStudioSettings) -> FastAPI:
     """Build every collaborator once and the app around them.
 
     :param settings: settings of the service.
     :param db_settings: connection to Postgres.
+    :param lm_studio_settings: where the local model server is, to say whether it answers.
     :returns: the app.
     """
     engine = create_async_engine(db_settings.url, pool_pre_ping=True)
@@ -59,6 +63,9 @@ def build_app(settings: Settings, db_settings: DbSettings) -> FastAPI:
         video_repository=video_repository,
     )
     channel_service = ChannelService(youtube_client, creator_repository)
+    processing_service = ProcessingService(
+        extraction_service, extraction_repository, LmStudioClient(http_client, lm_studio_settings)
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -73,6 +80,7 @@ def build_app(settings: Settings, db_settings: DbSettings) -> FastAPI:
     api_router.include_router(discoveries.build_router(video_discoverer))
     api_router.include_router(companies.build_router(video_service, company_profile_service))
     api_router.include_router(prices.build_router(price_service))
+    api_router.include_router(processing.build_router(processing_service))
 
     @api_router.get("/health", tags=["health"])
     async def check_health() -> dict[str, str]:
@@ -80,5 +88,5 @@ def build_app(settings: Settings, db_settings: DbSettings) -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(api_router)
-    app.include_router(pages.build_router(video_service, channel_service, idea_service))
+    app.include_router(pages.build_router(video_service, channel_service, idea_service, processing_service))
     return app

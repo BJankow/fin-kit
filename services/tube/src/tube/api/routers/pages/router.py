@@ -7,22 +7,31 @@ from fastapi.templating import Jinja2Templates
 from tube.enums import CompanyOrder, Period
 from tube.services.channels import ChannelService
 from tube.services.ideas import IdeaService
+from tube.services.processing import ProcessingService
 from tube.services.videos import VideoService, build_spelling_map
 
+from .ago import ago
 from .respell import respell
 
 
-def build_router(video_service: VideoService, channel_service: ChannelService, idea_service: IdeaService) -> APIRouter:
+def build_router(
+    video_service: VideoService,
+    channel_service: ChannelService,
+    idea_service: IdeaService,
+    processing_service: ProcessingService,
+) -> APIRouter:
     """Build the pages shown in Glance.
 
     :param video_service: gives them videos and companies.
     :param channel_service: gives them the followed channels.
     :param idea_service: sets the companies' opinions against their prices.
+    :param processing_service: says how the processing step stands.
     :returns: the router.
     """
     router = APIRouter(include_in_schema=False, default_response_class=HTMLResponse)
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
     templates.env.filters["respell"] = respell
+    templates.env.filters["ago"] = ago
 
     @router.get("/")
     async def show_insights(request: Request) -> HTMLResponse:
@@ -115,6 +124,16 @@ def build_router(video_service: VideoService, channel_service: ChannelService, i
         return templates.TemplateResponse(
             request, "insights.html", {"videos": videos, "channel_id": channel_id}, 200 if videos else 404
         )
+
+    @router.get("/processing")
+    async def show_processing(request: Request) -> HTMLResponse:
+        """Show what waits to be processed, what each reader did lately and whether LM Studio answers.
+
+        :param request: the request.
+        :returns: the page.
+        """
+        status = await processing_service.get_status()
+        return templates.TemplateResponse(request, "processing.html", {"status": status})
 
     @router.get("/settings")
     async def show_settings(request: Request) -> HTMLResponse:

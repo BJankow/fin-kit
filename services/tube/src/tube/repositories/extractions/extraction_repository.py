@@ -16,6 +16,7 @@ from .schemas import (
     MentionRecord,
     OpinionRecord,
     Producer,
+    ReaderActivity,
     StanceCount,
     UnconfirmedCompany,
 )
@@ -30,6 +31,45 @@ class ExtractionRepository:
         :param async_sessionmaker: opens a session for each call.
         """
         self._async_sessionmaker = async_sessionmaker
+
+    async def list_reader_activity(self, since: datetime) -> list[ReaderActivity]:
+        """List every reader that ever processed a video, with what it did lately.
+
+        :param since: counts what was processed and failed from this moment.
+        :returns: the readers, the most recently active first.
+        """
+        done = ExtractionRow.status == ExtractionStatus.DONE
+        failed = ExtractionRow.status == ExtractionStatus.FAILED
+        recent = ExtractionRow.created_at >= since
+        last_at = func.max(ExtractionRow.created_at)
+        async with self._async_sessionmaker() as session:
+            rows = await session.execute(
+                select(
+                    ExtractionRow.provider,
+                    ExtractionRow.model_requested,
+                    func.count().filter(done, recent),
+                    func.count().filter(failed, recent),
+                    func.max(ExtractionRow.created_at).filter(done),
+                    func.max(ExtractionRow.created_at).filter(failed),
+                    array_agg(aggregate_order_by(ExtractionRow.error, ExtractionRow.created_at.desc())).filter(failed)[
+                        1
+                    ],
+                )
+                .group_by(ExtractionRow.provider, ExtractionRow.model_requested)
+                .order_by(last_at.desc())
+            )
+            return [
+                ReaderActivity(
+                    provider=provider,
+                    model=model,
+                    processed=processed,
+                    failed=failed_count,
+                    last_processed_at=last_processed_at,
+                    last_failed_at=last_failed_at,
+                    last_error=last_error,
+                )
+                for provider, model, processed, failed_count, last_processed_at, last_failed_at, last_error in rows
+            ]
 
     async def save_done(
         self,
