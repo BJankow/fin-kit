@@ -667,7 +667,7 @@ def test_signals_is_the_first_tab_and_the_root_opens_it() -> None:
     response = client.get("/", follow_redirects=False)
     assert response.headers["location"] == "/signals"
     page = client.get("/newest").text
-    assert page.index('href="/signals"') < page.index('href="/newest"') < page.index('href="/companies"')
+    assert page.index('href="/signals"') < page.index('href="/companies"') < page.index('href="/newest"')
 
 
 def test_signals_page_shows_the_change_since_praised_its_signal_and_its_risks() -> None:
