@@ -176,6 +176,7 @@ class FakeProcessingService:
                 QueuedVideo(
                     id="new1",
                     title="Fresh <b>",
+                    creator_id="UC1",
                     creator_name="Creator",
                     published_at=datetime(2026, 12, 15, tzinfo=UTC),
                     is_new=True,
@@ -183,6 +184,7 @@ class FakeProcessingService:
                 QueuedVideo(
                     id="old1",
                     title="Older",
+                    creator_id="UC1",
                     creator_name="Creator",
                     published_at=datetime(2026, 11, 2, tzinfo=UTC),
                     is_new=False,
@@ -646,9 +648,9 @@ def test_ideas_page_shows_the_change_since_praised_its_signal_and_its_risks() ->
     assert "100.00 ÷ 120.00 \u2212 1 = -16.7%" in page
 
 
-def test_processing_page_shows_the_queue_the_loaded_model_and_a_failing_reader() -> None:
-    page = build_client(FakeVideoService([])).get("/processing").text
-    assert '<a href="/processing" aria-current="page">Processing</a>' in page
+def test_channels_page_shows_processing_the_queue_the_loaded_model_and_a_failing_reader() -> None:
+    page = build_client(FakeVideoService([])).get("/channels").text
+    assert '<td><span class="bullish">1 new</span> &middot; 1 on hold</td>' in page
     assert '<span class="count live">3</span> new' in page
     assert '<span class="count">20</span> on hold' in page
     assert 'qwen/qwen3.8-27b</span> <span class="dim">loaded &middot; context 32,768' in page
@@ -660,9 +662,9 @@ def test_processing_page_shows_the_queue_the_loaded_model_and_a_failing_reader()
     assert '<span class="tag">on hold</span>' in page
 
 
-def test_processing_page_says_how_to_start_a_server_that_does_not_answer() -> None:
+def test_channels_page_says_how_to_start_a_server_that_does_not_answer() -> None:
     client = build_client(FakeVideoService([]), fake_processing_service=FakeProcessingService(is_up=False))
-    page = client.get("/processing", params={"bare": ""}).text
+    page = client.get("/channels", params={"bare": ""}).text
     assert "LM Studio does not answer." in page
     assert "lms server start --bind 172.17.0.1 --port 1234" in page
     assert "<nav>" not in page

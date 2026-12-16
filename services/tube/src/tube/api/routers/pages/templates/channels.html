@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 {% import "macros.html" as macros %}
 {% block title %}Channels{% endblock %}
+{# a status to glance at, as on Glance's Status page: it keeps itself current #}
+{% block head %}<meta http-equiv="refresh" content="60">{% endblock %}
 {% block content %}
 <h3 class="widget-title">Channels</h3>
 {% if channels %}
 <article>
   <table>
-    <thead><tr><th>Channel</th><th>Videos</th><th>Videos from</th><th>Average score</th></tr></thead>
+    <thead><tr><th>Channel</th><th>Videos</th><th>Videos from</th><th>Average score</th><th>Waiting</th></tr></thead>
     <tbody>
     {% for channel in channels %}
     <tr{% if not channel.is_followed %} class="dim"{% endif %}>
@@ -17,10 +19,73 @@
       {% set day_format = "%d %b" if first and first.year == last.year else "%d %b %Y" %}
       <td>{% if first %}{{ first.strftime(day_format) }} &ndash; {{ last.strftime(day_format) }}{% endif %}</td>
       <td>{{ "%.1f" | format(channel.average_watch_score) if channel.average_watch_score is not none else "" }}</td>
+      {% set waiting = status.queue | selectattr("creator_id", "equalto", channel.id) | list %}
+      {% set new = waiting | selectattr("is_new") | list | length %}
+      <td>{% if waiting %}{% if new %}<span class="bullish">{{ new }} new</span>{% endif %}{% if new and waiting | length > new %} &middot; {% endif %}{% if waiting | length > new %}{{ waiting | length - new }} on hold{% endif %}{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
 </article>
 {% else %}<p class="dim">No channels yet. Add one in <a href="/settings">Settings</a>.</p>{% endif %}
+
+{% set server = status.local_server %}
+<h3 class="widget-title">Processing</h3>
+<article class="processing">
+  <div class="queue">
+    <div><span class="count{% if status.waiting.new %} live{% endif %}">{{ status.waiting.new }}</span> new
+      <div class="dim">published in the last week; processed at :05 each hour</div></div>
+    <div><span class="count">{{ status.waiting.on_hold }}</span> on hold
+      <div class="dim">older; processed only when you ask</div></div>
+  </div>
+
+  {% if status.queue %}
+  <details class="queue-list"{% if status.queue | length <= 8 %} open{% endif %}>
+    <summary>The queue, newest first, as processing takes them</summary>
+    <table>
+      <tbody>
+      {% for queued_video in status.queue %}
+      <tr{% if not queued_video.is_new %} class="dim"{% endif %}>
+        <td class="when">{{ queued_video.published_at.strftime("%d %b %Y") }}</td>
+        <td>{{ queued_video.creator_name }}</td>
+        <td><a href="https://www.youtube.com/watch?v={{ queued_video.id | urlencode }}" target="_blank" rel="noopener">{{ queued_video.title | truncate(80) }}</a></td>
+        <td>{% if queued_video.is_new %}<span class="tag bullish">new</span>{% else %}<span class="tag">on hold</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endif %}
+
+  <h2>Local server</h2>
+  {% if not server.is_up %}
+  <p><span class="dot down"></span><span class="bearish">LM Studio does not answer.</span> Local readers are skipped until it does.</p>
+  <p>Start it: <code>lms server start --bind 172.17.0.1 --port 1234</code></p>
+  {% elif server.loaded_models %}
+  {% for server_model in server.loaded_models %}
+  <p><span class="dot up"></span><span class="name">{{ server_model.id }}</span> <span class="dim">loaded{% if server_model.context_length %} &middot; context {{ "{:,}".format(server_model.context_length) }}{% endif %}</span></p>
+  {% endfor %}
+  {% else %}
+  <p><span class="dot up"></span>LM Studio answers <span class="dim">&middot; no model loaded; the next run loads its own</span></p>
+  {% endif %}
+
+  <h2>Readers</h2>
+  {% if status.readers %}
+  <table>
+    <thead><tr><th>Model</th><th>Provider</th><th>Last 24 hours</th><th>Last processed</th></tr></thead>
+    <tbody>
+    {% for reader in status.readers %}
+    {% set failing = reader.last_failed_at and (not reader.last_processed_at or reader.last_failed_at > reader.last_processed_at) %}
+    <tr>
+      <td class="name"><span class="dot {{ 'down' if failing else ('up' if reader.processed else 'idle') }}"></span>{{ reader.model }}</td>
+      <td>{{ reader.provider }}</td>
+      <td>{{ reader.processed }} processed{% if reader.failed %}, <span class="bearish">{{ reader.failed }} failed</span>{% endif %}</td>
+      <td>{{ reader.last_processed_at | ago if reader.last_processed_at else "never" }}
+        {% if failing %}<div class="dim bearish" title="{{ reader.last_error_message }}">failed {{ reader.last_failed_at | ago }}: {{ (reader.last_error_message or "") | truncate(80) }}</div>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="dim">No reader has processed a video yet.</p>{% endif %}
+</article>
 {% endblock %}

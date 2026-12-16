@@ -25,7 +25,9 @@ class FakeVideoRepository:
     async def list_unprocessed(self, max_failures: int) -> list[UnprocessedVideo]:
         now = datetime.now(UTC)
         return [
-            UnprocessedVideo(id=video_id, title=video_id, creator_name="Creator", published_at=now - age)
+            UnprocessedVideo(
+                id=video_id, title=video_id, creator_id="UC1", creator_name="Creator", published_at=now - age
+            )
             for video_id, age in [
                 ("fresh", timedelta(days=1)),
                 ("week old", timedelta(days=6)),

@@ -116,14 +116,20 @@ class VideoRepository:
         async with self._async_sessionmaker() as session:
             rows = await session.execute(
                 # the columns, not the row: a transcript is long and the queue needs none
-                select(VideoRow.id, VideoRow.title, CreatorRow.name, VideoRow.published_at)
+                select(VideoRow.id, VideoRow.title, VideoRow.creator_id, CreatorRow.name, VideoRow.published_at)
                 .join(CreatorRow, CreatorRow.id == VideoRow.creator_id)
                 .where(CreatorRow.is_followed, VideoRow.transcript.is_not(None), ~done, ~given_up)
                 .order_by(VideoRow.published_at.desc())
             )
             return [
-                UnprocessedVideo(id=video_id, title=title, creator_name=creator_name, published_at=published_at)
-                for video_id, title, creator_name, published_at in rows
+                UnprocessedVideo(
+                    id=video_id,
+                    title=title,
+                    creator_id=creator_id,
+                    creator_name=creator_name,
+                    published_at=published_at,
+                )
+                for video_id, title, creator_id, creator_name, published_at in rows
             ]
 
     async def list_recent(self, limit: int, creator_id: str | None = None) -> list[VideoRecord]:

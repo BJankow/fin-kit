@@ -104,13 +104,14 @@ def build_router(
 
     @router.get("/channels")
     async def show_channels(request: Request) -> HTMLResponse:
-        """Show the channels to browse, each with numbers about its videos.
+        """Show the channels to browse, each with numbers about its videos, and how processing them stands.
 
         :param request: the request.
         :returns: the page.
         """
         channels = await channel_service.list_summaries()
-        return templates.TemplateResponse(request, "channels.html", {"channels": channels})
+        status = await processing_service.get_status()
+        return templates.TemplateResponse(request, "channels.html", {"channels": channels, "status": status})
 
     @router.get("/channels/{channel_id}")
     async def show_channel(request: Request, channel_id: str) -> HTMLResponse:
@@ -124,16 +125,6 @@ def build_router(
         return templates.TemplateResponse(
             request, "insights.html", {"videos": videos, "channel_id": channel_id}, 200 if videos else 404
         )
-
-    @router.get("/processing")
-    async def show_processing(request: Request) -> HTMLResponse:
-        """Show what waits to be processed, what each reader did lately and whether LM Studio answers.
-
-        :param request: the request.
-        :returns: the page.
-        """
-        status = await processing_service.get_status()
-        return templates.TemplateResponse(request, "processing.html", {"status": status})
 
     @router.get("/settings")
     async def show_settings(request: Request) -> HTMLResponse:

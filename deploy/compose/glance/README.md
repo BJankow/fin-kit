@@ -23,8 +23,8 @@ it on save; refresh the browser to see the change.
 
 - Insights says "Tube is not running" when Tube does not answer. The rest of the panel
   works without it. The text is in [config/glance.yml](config/glance.yml).
-- Status shows Tube's Processing tab: what waits to be processed, each reader's last day, and
-  whether LM Studio answers, with the command that starts it when it does not. It is Tube's
+- Status shows Tube's Channels tab: the channels, what waits to be processed, each reader's last
+  day, and whether LM Studio answers, with the command that starts it when it does not. It is Tube's
   page, so it needs Tube and [Caddy](../caddy/README.md) running, like Insights.
 - Insights opens Tube by its name, `tube.fin-kit.localhost`, so it needs
   [Caddy](../caddy/README.md) running.

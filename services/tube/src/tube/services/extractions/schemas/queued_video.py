@@ -8,6 +8,7 @@ class QueuedVideo(BaseModel):
 
     id: str = Field(..., description="YouTube video ID.")
     title: str = Field(..., description="Title of the video.")
+    creator_id: str = Field(..., description="YouTube channel ID.")
     creator_name: str = Field(..., description="Name of the channel.")
     published_at: datetime = Field(..., description="When it was published.")
     is_new: bool = Field(..., description="Published in the last week, so processed on schedule; else on hold.")

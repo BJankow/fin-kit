@@ -104,7 +104,7 @@
      a click or Tab is already intent, so focus opens at once */
   .peek:hover > .pop { visibility: visible; opacity: 1; transition-delay: .5s; }
   .peek:focus > .pop, .peek:focus-within > .pop { visibility: visible; opacity: 1; transition-delay: 0s; }
-  /* the Processing tab: numbers to read at a glance, and dots that show what is alive */
+  /* the Processing part of Channels: numbers to read at a glance, and dots that show what is alive */
   .queue { display: flex; gap: 48px; margin-bottom: 20px; } .queue > div { color: var(--bright); }
   .count { font-size: 28px; color: var(--bright); margin-right: 4px; } .count.live { color: var(--main); }
   .processing h2 { margin: 20px 0 4px; } .queue-list table { min-width: 0; } .when { white-space: nowrap; }
@@ -125,7 +125,6 @@
   <a href="/companies" {% if path.startswith("/companies") %}aria-current="page"{% endif %}>Companies</a>
   <a href="/ideas" {% if path == "/ideas" %}aria-current="page"{% endif %}>Ideas</a>
   <a href="/channels" {% if path.startswith("/channels") %}aria-current="page"{% endif %}>Channels</a>
-  <a href="/processing" {% if path == "/processing" %}aria-current="page"{% endif %}>Processing</a>
   <a href="/settings" {% if path == "/settings" %}aria-current="page"{% endif %}>Settings</a>
   {# a new tab: inside Glance the docs would be squeezed into Tube's box #}
   <a href="/docs" target="_blank" rel="noopener" title="Tube's API, for development">API &#8599;</a>

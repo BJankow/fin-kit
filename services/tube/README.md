@@ -135,24 +135,24 @@ They are described in [models/](src/tube/db/models/) and created by
   call, with a dot per call, and the videos with the price at each; pointing at a view lists its
   videos, as on the Companies tab. It is a list to check, not
   advice
-- `GET /channels`: the Channels tab, to browse: every followed channel, and removed ones that left
-  videos, each with its picture, how many videos, the span from the oldest to the newest and their
-  average watch score; a name opens its page
+- `GET /channels`: the Channels tab, also on Glance's Status page (`?bare` leaves out the tabs).
+  Every followed channel, and removed ones that left videos, each with its picture, how many
+  videos, the span from the oldest to the newest, their average watch score and how many wait to
+  be processed; a name opens its page. Under it, processing: how many videos wait, new and on
+  hold, in large numbers, and the queue itself, newest first as processing takes them (a query
+  over the stored videos with captions and no result, so nothing has to be kept in step);
+  LM Studio's server with a pulsing green dot per loaded model, or red with the command that
+  starts it; and one row per reader, a model at a provider, with what it processed in the last
+  24 hours and its last error when its newest attempt failed. It reloads itself every minute.
+  Tube only asks LM Studio which models it holds (`LM_STUDIO_URL`); running them stays Windmill's
+  job
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the
   channel's name in a video's dim line opens it too
-- `GET /processing`: the Processing tab, also on Glance's Status page (`?bare` leaves out the
-  tabs): how many videos wait, new and on hold, in large numbers, and the queue itself, newest
-  first as processing takes them: a query over the stored videos with captions and no result,
-  so nothing has to be kept in step; LM Studio's server with a
-  pulsing green dot per loaded model, or red with the command that starts it; and one row per
-  reader, a model at a provider, with what it processed in the last 24 hours and its last error
-  when its newest attempt failed. It reloads itself every minute. Tube only asks LM Studio which
-  models it holds (`LM_STUDIO_URL`); running them stays Windmill's job
 - `GET /settings`: the Settings tab, to add and remove channels. A channel's picture is shown from
   YouTube's address, which each discovery looks up again once a day, since it changes with the picture;
   a new channel's shows after the next discovery
 - `GET /docs`: the API's documentation, which FastAPI writes; the API link after the tabs opens it
-- `GET /api/processing`: the same as the Processing tab, as JSON
+- `GET /api/processing`: the processing part of the Channels tab, as JSON
 - `GET /api/channels`, `POST /api/channels`, `DELETE /api/channels/{channel_id}`: the same,
   as JSON
 - `GET /api/videos`: the newest videos with their results, as the reader wrote them; each company
