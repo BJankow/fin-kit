@@ -5,7 +5,7 @@ email: admin@windmill.dev
 enabled: true
 is_flow: false
 no_flow_overlap: true
-schedule: 0 */30 * * * *
+schedule: 0 0 * * * *
 script_path: f/jobs/check_videos
 timezone: Europe/Warsaw
 ws_error_handler_muted: false

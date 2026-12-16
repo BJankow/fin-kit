@@ -24,7 +24,7 @@ Tube has no timer of its own and calls no model. Two jobs in
 [Windmill](../../deploy/compose/windmill/README.md) drive it, so each step shows there among the
 runs, with what it did or why it failed:
 
-1. `f/jobs/check_videos`, every 30 minutes, has Tube read each followed channel's feed and
+1. `f/jobs/check_videos`, every hour, has Tube read each followed channel's feed and
    save the new videos. Shorts are skipped.
 2. In the same check Tube downloads their captions, Polish or English. A video without
    captions is tried again for 7 days.
