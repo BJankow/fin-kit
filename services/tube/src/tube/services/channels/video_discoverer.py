@@ -1,15 +1,18 @@
 import asyncio
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
-from tube.clients.youtube import ChannelNotFoundError, YoutubeClient, YoutubeUnavailableError
+from tube.clients.youtube import ChannelNotFoundError, ListedVideo, YoutubeClient, YoutubeUnavailableError
 from tube.logger import Logger
-from tube.repositories.creators import CreatorRepository
+from tube.repositories.creators import CreatorRecord, CreatorRepository
 from tube.repositories.videos import NewVideo, VideoRepository
 
-from .exceptions import DiscoveryRunningError
-from .schemas import DiscoveryReport
+from .exceptions import ChannelNotFollowedError, DiscoveryRunningError
+from .schemas import DiscoveryPreview, DiscoveryReport
 
 logger = Logger(__name__)
+
+# YouTube's "3 days ago" is close; still look a few days around the span
+_MIN_MARGIN = timedelta(days=7)
 
 
 class VideoDiscoverer:
@@ -63,6 +66,79 @@ class VideoDiscoverer:
             channels=len(creator_records), new_videos=new_videos, transcripts=transcripts, icons=icons
         )
 
+    async def preview_span(self, channel_id: str, published_from: date, published_to: date) -> DiscoveryPreview:
+        """Say about how many of a channel's videos a date span holds, saving nothing.
+
+        :param channel_id: YouTube channel ID of a followed channel.
+        :param published_from: first day of the span.
+        :param published_to: last day of the span.
+        :returns: about how many videos, and how many of them are stored already.
+        :raises ChannelNotFollowedError: when the channel is not followed.
+        :raises YoutubeUnavailableError: when YouTube cannot be asked.
+        """
+        await self._find_followed(channel_id)
+        start, end = _day_start(published_from), _day_start(published_to + timedelta(days=1))
+        listed_videos = [
+            listed_video
+            for listed_video in await self._youtube_client.list_videos(channel_id, start)
+            if listed_video.approximate_published_at < end
+        ]
+        stored = await self._video_repository.list_stored_ids([listed_video.id for listed_video in listed_videos])
+        return DiscoveryPreview(listed=len(listed_videos), stored=len(stored))
+
+    async def discover_span(self, channel_id: str, published_from: date, published_to: date) -> DiscoveryReport:
+        """Discover a channel's videos of a date span, then download the captions of every video without them.
+
+        .. note:: Each video's page is read for its exact date, one at a time, so a month takes a few minutes.
+
+        :param channel_id: YouTube channel ID of a followed channel.
+        :param published_from: first day of the span.
+        :param published_to: last day of the span.
+        :returns: what the discovery did.
+        :raises ChannelNotFollowedError: when the channel is not followed.
+        :raises DiscoveryRunningError: when another discovery is still running.
+        :raises YoutubeUnavailableError: when YouTube cannot be asked.
+        """
+        creator_record = await self._find_followed(channel_id)
+        if self._lock.locked():
+            raise DiscoveryRunningError
+        async with self._lock:
+            start, end = _day_start(published_from), _day_start(published_to + timedelta(days=1))
+            candidates = await self._list_candidates(channel_id, start, end)
+            stored = await self._video_repository.list_stored_ids([listed_video.id for listed_video in candidates])
+            new_videos = []
+            for listed_video in candidates:
+                if listed_video.id in stored:
+                    continue
+                try:
+                    feed_video = await self._youtube_client.fetch_video(listed_video.id)
+                except YoutubeUnavailableError as error:
+                    logger.warning("Could not read video %s: %r", listed_video.id, error)
+                else:
+                    if start <= feed_video.published_at < end:
+                        new_videos.append(NewVideo.model_validate(feed_video, from_attributes=True))
+                await asyncio.sleep(self._caption_pause.total_seconds())
+            added = await self._video_repository.add_new(channel_id, creator_record.name, new_videos)
+            logger.info(
+                "%s: %s videos discovered from %s to %s", creator_record.name, added, published_from, published_to
+            )
+            transcripts = await self._download_transcripts()
+        return DiscoveryReport(channels=1, new_videos=added, transcripts=transcripts, icons=0)
+
+    async def _list_candidates(self, channel_id: str, start: datetime, end: datetime) -> list[ListedVideo]:
+        # YouTube's "2 months ago" is half a month off either way, "1 year ago" half a year: look
+        # further than the span by half the age, and let each video's exact date decide
+        now = datetime.now(UTC)
+        listed_videos = await self._youtube_client.list_videos(channel_id, start - max(_MIN_MARGIN, (now - start) / 2))
+        newest_kept = end + max(_MIN_MARGIN, (now - end) / 2)
+        return [listed_video for listed_video in listed_videos if listed_video.approximate_published_at < newest_kept]
+
+    async def _find_followed(self, channel_id: str) -> CreatorRecord:
+        for creator_record in await self._creator_repository.list_followed():
+            if creator_record.id == channel_id:
+                return creator_record
+        raise ChannelNotFollowedError(channel_id)
+
     async def _find_videos(self, channel_id: str) -> int:
         try:
             channel_feed = await self._youtube_client.fetch_feed(channel_id)
@@ -102,3 +178,8 @@ class VideoDiscoverer:
                 saved += 1
             await asyncio.sleep(self._caption_pause.total_seconds())
         return saved
+
+
+def _day_start(day: date) -> datetime:
+    # days in UTC: a video at 23:30 in Warsaw counts for the next day, close enough for a span
+    return datetime.combine(day, time(), UTC)

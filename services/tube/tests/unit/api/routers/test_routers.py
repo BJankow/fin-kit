@@ -40,6 +40,7 @@ from tube.schemas import InsightDraft
 from tube.services.channels import (
     ChannelNotFollowedError,
     ChannelService,
+    DiscoveryPreview,
     DiscoveryReport,
     DiscoveryRunningError,
     VideoDiscoverer,
@@ -508,6 +509,18 @@ def test_unfollow_unknown_channel() -> None:
 class FakeVideoDiscoverer:
     def __init__(self, raises: Exception | None = None) -> None:
         self.raises = raises
+        self.spans: list[tuple[str, date, date]] = []
+
+    async def preview_span(self, channel_id: str, published_from: date, published_to: date) -> DiscoveryPreview:
+        if self.raises:
+            raise self.raises
+        return DiscoveryPreview(listed=12, stored=3)
+
+    async def discover_span(self, channel_id: str, published_from: date, published_to: date) -> DiscoveryReport:
+        if self.raises:
+            raise self.raises
+        self.spans.append((channel_id, published_from, published_to))
+        return DiscoveryReport(channels=1, new_videos=9, transcripts=9, icons=0)
 
     async def discover_once(self) -> DiscoveryReport:
         if self.raises:
@@ -662,6 +675,13 @@ def test_channels_page_shows_processing_the_queue_the_loaded_model_and_a_failing
     assert '<span class="tag">on hold</span>' in page
 
 
+def test_channels_page_offers_only_followed_channels_to_discover() -> None:
+    page = build_client(FakeVideoService([])).get("/channels").text
+    assert '<form id="discover">' in page
+    assert '<option value="UC1">' in page
+    assert '<option value="UC0">' not in page
+
+
 def test_channels_page_says_how_to_start_a_server_that_does_not_answer() -> None:
     client = build_client(FakeVideoService([]), fake_processing_service=FakeProcessingService(is_up=False))
     page = client.get("/channels", params={"bare": ""}).text
@@ -675,3 +695,34 @@ def test_processing_status_as_json() -> None:
     assert status["waiting"] == {"new": 3, "on_hold": 20}
     assert status["local_server"]["is_up"] is True
     assert [reader["provider"] for reader in status["readers"]] == ["local", "openai"]
+
+
+span = {"channel_id": "UC1", "published_from": "2026-11-01", "published_to": "2026-11-30"}
+
+
+def test_a_span_is_previewed_then_discovered_with_the_header() -> None:
+    fake_video_discoverer = FakeVideoDiscoverer()
+    client = build_discoveries_client(fake_video_discoverer)
+    assert client.get("/api/discoveries/preview", params=span).json() == {"listed": 12, "stored": 3}
+    assert client.post("/api/discoveries/span", json=span).status_code == 422
+    response = client.post("/api/discoveries/span", json=span, headers={"X-Tube-Action": "discover"})
+    assert response.json()["new_videos"] == 9
+    assert fake_video_discoverer.spans == [("UC1", date(2026, 11, 1), date(2026, 11, 30))]
+
+
+def test_a_span_ending_before_it_starts_is_refused() -> None:
+    client = build_discoveries_client(FakeVideoDiscoverer())
+    backwards = {**span, "published_from": "2026-12-01"}
+    assert client.get("/api/discoveries/preview", params=backwards).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("raises", "status_code"),
+    [(ChannelNotFollowedError(), 404), (DiscoveryRunningError(), 409), (YoutubeUnavailableError("x"), 502)],
+)
+def test_span_discovery_errors(raises: Exception, status_code: int) -> None:
+    client = build_discoveries_client(FakeVideoDiscoverer(raises=raises))
+    assert (
+        client.post("/api/discoveries/span", json=span, headers={"X-Tube-Action": "discover"}).status_code
+        == status_code
+    )

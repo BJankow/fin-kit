@@ -15,6 +15,9 @@ On the Insights page, open the Settings tab, paste a link such as
 `https://www.youtube.com/@zawodinwestor` and click Add. The list is saved in the database.
 
 - A new channel's newest videos, up to 15, are found at the next discovery and then processed.
+- Older videos come in by hand: on the Channels tab, under Discover older videos, pick a channel
+  and the first and last day, click Preview to see about how many there are, then Discover. They
+  are saved with their captions and wait on hold; nothing is processed until a run asks for all.
 - Removing a channel keeps its videos and results, but nothing more is processed from it. A
   video already handed to a reader is still saved.
 
@@ -143,7 +146,8 @@ They are described in [models/](src/tube/db/models/) and created by
   over the stored videos with captions and no result, so nothing has to be kept in step);
   LM Studio's server with a pulsing green dot per loaded model, or red with the command that
   starts it; and one row per reader, a model at a provider, with what it processed in the last
-  24 hours and its last error when its newest attempt failed. It reloads itself every minute.
+  24 hours and its last error when its newest attempt failed. It reloads itself every minute,
+  except while the Discover older videos form is in use.
   Tube only asks LM Studio which models it holds (`LM_STUDIO_URL`); running them stays Windmill's
   job
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the
@@ -163,6 +167,15 @@ They are described in [models/](src/tube/db/models/) and created by
 - `POST /api/discoveries`: discovers each channel's new videos once, downloads their captions and
   looks up the pictures not looked up for a day; answers when done. Refused with 409 while another
   discovery runs
+- `GET /api/discoveries/preview?channel_id=...&published_from=...&published_to=...`: about how
+  many videos a followed channel published in those days, both included, and how many of them
+  Tube already has. Saves nothing. The dates are YouTube's approximate ones from the channel's list
+  (yt-dlp), so the count is near, not exact
+- `POST /api/discoveries/span`, with the same three fields as a JSON body and the header
+  `X-Tube-Action: discover`: saves those videos and downloads their captions. The list is read a
+  few days past each end, and each video's own page gives its exact day, so only the span's videos
+  are kept. A few seconds a video; answers when done. Refused with 409 while another discovery
+  runs, 404 for a channel not followed, 422 when the first day is after the last
 - For a reader, such as the one Windmill's `f/jobs/process_videos` runs. `fingerprint` is the reader's version;
   its failures count apart from other versions:
   - `GET /api/videos/extraction-schema`: the JSON schema the reader fills in, its fields in the

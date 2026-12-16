@@ -1,2 +1,2 @@
 class ChannelNotFollowedError(Exception):
-    """The channel is not followed, so it cannot be unfollowed."""
+    """The channel is not followed: it cannot be unfollowed, nor its videos discovered."""

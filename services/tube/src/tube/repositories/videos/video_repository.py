@@ -41,6 +41,15 @@ class VideoRepository:
             )
             return len(added.all())
 
+    async def list_stored_ids(self, video_ids: list[str]) -> set[str]:
+        """Say which of some videos are stored.
+
+        :param video_ids: YouTube video IDs.
+        :returns: those stored.
+        """
+        async with self._async_sessionmaker() as session:
+            return set(await session.scalars(select(VideoRow.id).where(VideoRow.id.in_(video_ids))))
+
     async def list_without_transcript(self, found_within: timedelta) -> list[VideoRecord]:
         """List videos of followed channels whose captions are still missing, newest first.
 

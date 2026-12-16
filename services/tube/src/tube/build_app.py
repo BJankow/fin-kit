@@ -5,11 +5,12 @@ import httpx
 from fastapi import APIRouter, FastAPI
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from youtube_transcript_api import YouTubeTranscriptApi
+from yt_dlp import YoutubeDL
 
 from tube.api.routers import channels, companies, discoveries, pages, prices, processing, videos
 from tube.clients.lm_studio import LmStudioClient
 from tube.clients.lm_studio import Settings as LmStudioSettings
-from tube.clients.youtube import YoutubeClient
+from tube.clients.youtube import YOUTUBE_DL_OPTIONS, YoutubeClient
 from tube.db import Settings as DbSettings
 from tube.repositories.company_profiles import CompanyProfileRepository
 from tube.repositories.creators import CreatorRepository
@@ -38,7 +39,7 @@ def build_app(settings: Settings, db_settings: DbSettings, lm_studio_settings: L
     sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
     http_client = httpx.AsyncClient(timeout=30)
 
-    youtube_client = YoutubeClient(http_client, YouTubeTranscriptApi())
+    youtube_client = YoutubeClient(http_client, YouTubeTranscriptApi(), YoutubeDL(YOUTUBE_DL_OPTIONS))
     creator_repository = CreatorRepository(sessionmaker)
     video_repository = VideoRepository(sessionmaker)
     extraction_repository = ExtractionRepository(sessionmaker)

@@ -1,8 +1,6 @@
 {% extends "base.html" %}
 {% import "macros.html" as macros %}
 {% block title %}Channels{% endblock %}
-{# a status to glance at, as on Glance's Status page: it keeps itself current #}
-{% block head %}<meta http-equiv="refresh" content="60">{% endblock %}
 {% block content %}
 <h3 class="widget-title">Channels</h3>
 {% if channels %}
@@ -28,6 +26,24 @@
   </table>
 </article>
 {% else %}<p class="dim">No channels yet. Add one in <a href="/settings">Settings</a>.</p>{% endif %}
+
+{% set followed = channels | selectattr("is_followed") | list %}
+{% if followed %}
+<h3 class="widget-title">Discover older videos</h3>
+<article>
+  <form id="discover">
+    <select name="channel_id" aria-label="Channel">
+      {% for channel in followed %}<option value="{{ channel.id }}">{{ channel.name }}</option>{% endfor %}
+    </select>
+    <input type="date" name="published_from" aria-label="From" required>
+    <input type="date" name="published_to" aria-label="To" required>
+    <button type="submit">Preview</button>
+    <button type="button" id="discover-span" hidden>Discover</button>
+  </form>
+  <p class="dim" id="discover-result">Saves the videos' details and captions, then puts them on hold: nothing is processed until you ask.</p>
+  <p class="warn" id="discover-error" role="alert" hidden></p>
+</article>
+{% endif %}
 
 {% set server = status.local_server %}
 <h3 class="widget-title">Processing</h3>
@@ -88,4 +104,67 @@
   </table>
   {% else %}<p class="dim">No reader has processed a video yet.</p>{% endif %}
 </article>
+<script>
+  // a status to glance at, as on Glance's Status page: it keeps itself current, but never under a running discovery
+  let busy = false;
+  setInterval(() => { if (!busy && !document.querySelector("#discover :focus")) location.reload(); }, 60000);
+
+  const form = document.getElementById("discover");
+  if (form) {
+    const result = document.getElementById("discover-result");
+    const error = document.getElementById("discover-error");
+    const discover = document.getElementById("discover-span");
+    const span = () => ({
+      channel_id: form.channel_id.value,
+      published_from: form.published_from.value,
+      published_to: form.published_to.value,
+    });
+
+    async function call(button, url, options, show) {
+      busy = true;
+      button.disabled = true;
+      error.hidden = true;
+      try {
+        const response = await fetch(url, options);
+        const body = await response.json();
+        if (response.ok) show(body);
+        else {
+          error.textContent = typeof body.detail === "string" ? body.detail : "The first day is after the last.";
+          error.hidden = false;
+        }
+      } catch {
+        error.textContent = "Tube did not answer. Is it still running?";
+        error.hidden = false;
+      }
+      button.disabled = false;
+      busy = false;
+    }
+
+    // a changed span needs a new preview before it can be discovered
+    form.addEventListener("input", () => { discover.hidden = true; });
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      result.textContent = "Listing the channel's videos…";
+      call(form.querySelector("[type=submit]"), "/api/discoveries/preview?" + new URLSearchParams(span()), {}, (preview) => {
+        const fresh = preview.listed - preview.stored;
+        result.textContent = `About ${preview.listed} videos in the span, ${preview.stored} already stored: about ${fresh} to discover.`;
+        discover.hidden = fresh <= 0;
+      });
+    });
+
+    discover.addEventListener("click", () => {
+      result.textContent = "Discovering: reading each video's page and captions. This takes a few seconds a video…";
+      call(discover, "/api/discoveries/span", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Tube-Action": "discover" },
+        body: JSON.stringify(span()),
+      }, (report) => {
+        result.textContent = `Discovered ${report.new_videos} videos, ${report.transcripts} with captions. They wait on hold below.`;
+        discover.hidden = true;
+        setTimeout(() => location.reload(), 3000);
+      });
+    });
+  }
+</script>
 {% endblock %}

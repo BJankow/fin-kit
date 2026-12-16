@@ -1,17 +1,22 @@
 import asyncio
+import html
 import re
-from datetime import datetime
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from typing import Any
 from urllib.parse import quote, unquote
 
 import feedparser
 import httpx
 from requests import RequestException
 from youtube_transcript_api import YouTubeTranscriptApi, YouTubeTranscriptApiException
+from yt_dlp import YoutubeDL
+from yt_dlp.utils import YoutubeDLError
 
 from tube.schemas import TranscriptLine
 
 from .exceptions import ChannelNotFoundError, YoutubeUnavailableError
-from .schemas import ChannelFeed, FeedVideo
+from .schemas import ChannelFeed, FeedVideo, ListedVideo
 
 
 class YoutubeClient:
@@ -30,15 +35,21 @@ class YoutubeClient:
     _icon_link = re.compile(r'<meta property="og:image" content="(https://yt3\.googleusercontent\.com/[^"]+)"')
     # the page gives 900 pixels; a list shows it at a line's height, so 88 is enough also on sharp screens
     _icon_size = re.compile(r"=s\d+(?=-|$)")
+    _date_published = re.compile(r'<meta itemprop="datePublished" content="([^"]+)"')
+    _video_title = re.compile(r'<meta name="title" content="([^"]*)"')
 
-    def __init__(self, http_client: httpx.AsyncClient, transcript_api: YouTubeTranscriptApi) -> None:
+    def __init__(
+        self, http_client: httpx.AsyncClient, transcript_api: YouTubeTranscriptApi, youtube_dl: YoutubeDL
+    ) -> None:
         """Create the client.
 
-        :param http_client: client for the feeds.
+        :param http_client: client for the feeds and pages.
         :param transcript_api: client for the captions.
+        :param youtube_dl: lists a channel's videos beyond the feed's 15; built with `YOUTUBE_DL_OPTIONS`.
         """
         self._http_client = http_client
         self._transcript_api = transcript_api
+        self._youtube_dl = youtube_dl
 
     async def find_channel_id(self, channel_link: str) -> str:
         """Find the ID behind a channel's link.
@@ -116,6 +127,52 @@ class YoutubeClient:
                 for entry in feed.entries
                 if "/shorts/" not in entry.link
             ],
+        )
+
+    async def list_videos(self, channel_id: str, back_to: datetime) -> list[ListedVideo]:
+        """List a channel's videos from the newest back to a moment, Shorts and live streams left out.
+
+        :param channel_id: YouTube channel ID.
+        :param back_to: stops at the first video that seems older; dates are approximate, so ask with a margin.
+        :returns: the videos, newest first, with approximate dates.
+        :raises YoutubeUnavailableError: when YouTube cannot be asked.
+        """
+        url = f"https://www.youtube.com/channel/{channel_id}/videos"
+        try:
+            # yt-dlp has no async API, and reads the tab page by page as the loop asks for more
+            return await asyncio.to_thread(self._take_until, url, back_to)
+        except YoutubeDLError as error:
+            raise YoutubeUnavailableError(f"videos of {channel_id}: {error}") from error
+
+    def _take_until(self, url: str, back_to: datetime) -> list[ListedVideo]:
+        listed_videos = []
+        entries: Iterator[dict[str, Any]] = self._youtube_dl.extract_info(url, download=False, process=False)["entries"]
+        for entry in entries:
+            if not entry.get("timestamp"):
+                # a premiere or a live stream not yet aired: no date to place it by
+                continue
+            approximate_published_at = datetime.fromtimestamp(entry["timestamp"], UTC)
+            if approximate_published_at < back_to:
+                break
+            listed_videos.append(ListedVideo(id=entry["id"], approximate_published_at=approximate_published_at))
+        return listed_videos
+
+    async def fetch_video(self, video_id: str) -> FeedVideo:
+        """Read a video's exact date and original title from its page.
+
+        :param video_id: YouTube video ID.
+        :returns: the video.
+        :raises YoutubeUnavailableError: when YouTube cannot be asked or the page lacks them.
+        """
+        page = await self._fetch_page(f"watch?v={quote(video_id)}", video_id)
+        date_published = self._date_published.search(page)
+        video_title = self._video_title.search(page)
+        if date_published is None or video_title is None:
+            raise YoutubeUnavailableError(f"page of video {video_id}: no date or title in it")
+        return FeedVideo(
+            id=video_id,
+            title=html.unescape(video_title[1]),
+            published_at=datetime.fromisoformat(date_published[1]),
         )
 
     async def fetch_transcript(self, video_id: str) -> list[TranscriptLine]:
