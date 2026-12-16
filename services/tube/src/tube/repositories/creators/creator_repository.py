@@ -36,6 +36,8 @@ class CreatorRepository:
         :returns: the followed channels first, then by their newest video.
         """
         videos = func.count(VideoRow.id)
+        # one current result per video, so this counts videos
+        processed = func.count(ExtractionRow.video_id)
         first_published_at = func.min(VideoRow.published_at)
         last_published_at = func.max(VideoRow.published_at)
         watch_score = ExtractionRow.result["watch_score"].astext.cast(Integer)
@@ -47,6 +49,7 @@ class CreatorRepository:
                     CreatorRow.icon_url,
                     CreatorRow.is_followed,
                     videos,
+                    processed,
                     first_published_at,
                     last_published_at,
                     func.avg(watch_score),
@@ -64,11 +67,12 @@ class CreatorRepository:
                     icon_url=icon_url,
                     is_followed=is_followed,
                     videos=video_count,
+                    processed=processed_count,
                     first_published_at=first_at,
                     last_published_at=last_at,
                     average_watch_score=None if average is None else float(average),
                 )
-                for creator_id, name, icon_url, is_followed, video_count, first_at, last_at, average in rows
+                for creator_id, name, icon_url, is_followed, video_count, processed_count, first_at, last_at, average in rows
             ]
 
     async def follow(self, creator_record: CreatorRecord) -> None:

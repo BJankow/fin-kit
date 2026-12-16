@@ -141,7 +141,7 @@ They are described in [models/](src/tube/db/models/) and created by
   advice
 - `GET /channels`: the Channels tab, also on Glance's Status page (`?bare` leaves out the tabs).
   Every followed channel, and removed ones that left videos, each with its picture, how many
-  videos, the span from the oldest to the newest, their average watch score and how many wait to
+  videos, how many of them processed, the span from the oldest to the newest, their average watch score and how many wait to
   be processed; a name opens its page. Under it, processing: how many videos wait, new and on
   hold, in large numbers, and the queue itself, newest first as processing takes them (a query
   over the stored videos with captions and no result, so nothing has to be kept in step);

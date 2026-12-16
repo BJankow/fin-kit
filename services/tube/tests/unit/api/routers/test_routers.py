@@ -296,6 +296,7 @@ class FakeChannelService:
                 icon_url=creator_record.icon_url,
                 is_followed=True,
                 videos=3,
+                processed=2,
                 first_published_at=datetime(2026, 9, 29, tzinfo=UTC),
                 last_published_at=datetime(2026, 11, 28, tzinfo=UTC),
                 average_watch_score=6.5,
@@ -308,6 +309,7 @@ class FakeChannelService:
                 icon_url=None,
                 is_followed=False,
                 videos=1,
+                processed=1,
                 first_published_at=None,
                 last_published_at=None,
                 average_watch_score=None,
@@ -485,6 +487,7 @@ def test_channel_name_is_escaped(path: str) -> None:
 def test_channels_page_is_for_browsing_and_settings_for_changing() -> None:
     client = build_client(FakeVideoService([]))
     channels_page = client.get("/channels").text
+    assert "<td>3</td>\n      <td>2</td>" in channels_page
     assert "<td>6.5</td>" in channels_page
     assert "<td>29 Sep &ndash; 28 Nov 2026</td>" in channels_page
     assert channels_page.count('class="channel-icon" src="https://yt3.example/icon=s88"') == 1
