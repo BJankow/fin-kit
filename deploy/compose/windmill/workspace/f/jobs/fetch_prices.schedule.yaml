@@ -1,0 +1,11 @@
+summary: Daily at 23:15, after Wall Street's close
+args: {}
+cron_version: v2
+email: admin@windmill.dev
+enabled: true
+is_flow: false
+no_flow_overlap: true
+schedule: 0 15 23 * * *
+script_path: f/jobs/fetch_prices
+timezone: Europe/Warsaw
+ws_error_handler_muted: false

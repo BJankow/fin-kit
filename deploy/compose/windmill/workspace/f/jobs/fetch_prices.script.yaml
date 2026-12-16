@@ -1,0 +1,9 @@
+summary: Fetch daily closing prices into Tube
+description: ''
+lock: '!inline f/jobs/fetch_prices.script.lock'
+kind: script
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties: {}
+  required: []
