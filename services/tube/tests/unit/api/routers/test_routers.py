@@ -121,6 +121,9 @@ class FakeVideoService:
         if self.raises:
             raise self.raises
 
+    async def find_listing(self, company_key: str) -> CompanyProfileRecord | None:
+        return _synektik_listing() if company_key == "SNT.WA" else None
+
     async def list_mentions(self, company_key: str) -> list[MentionRecord]:
         return [
             MentionRecord(
@@ -211,6 +214,7 @@ def video_insight(
         creator_name=video_record.creator_name,
         published_at=video_record.published_at,
         has_transcript=True,
+        listings={"SNT.WA": _synektik_listing()},
         is_outdated=True,
         extraction=ExtractionRecord(
             id=1,
@@ -255,6 +259,18 @@ def test_page_shows_company_source_and_version(video_insight: VideoInsight) -> N
     assert '<span class="badge low">4</span>' in page
     assert 'class="peek co bullish"' in page
     assert "Title &lt;b&gt;bold&lt;/b&gt;" in page
+
+
+def test_newest_shows_only_confirmed_companies_under_their_listings_name(video_insight: VideoInsight) -> None:
+    page = build_client(FakeVideoService([video_insight])).get("/").text
+    assert '<a href="/companies/SNT.WA">Synektik Spolka Akcyjna</a>' in page
+    unconfirmed = video_insight.model_copy(update={"listings": {}})
+    assert "Synektik" not in build_client(FakeVideoService([unconfirmed])).get("/").text
+
+
+def test_company_page_is_headed_by_its_listing(video_insight: VideoInsight) -> None:
+    page = build_client(FakeVideoService([video_insight])).get("/companies/SNT.WA").text
+    assert '<h1>Synektik Spolka Akcyjna <span class="dim">SNT.WA</span></h1>' in page
 
 
 def test_company_page(video_insight: VideoInsight) -> None:
@@ -480,3 +496,9 @@ def test_prices_are_listed_for_a_fetcher_and_saved_under_any_symbol() -> None:
     assert (daily_prices[0].day, daily_prices[0].close, source) == (date(2026, 10, 27), 21.5, "yahoo_finance")
     no_price = {"source": "yahoo_finance", "prices": [{"day": "2026-10-27", "close": 0, "adjusted_close": 0}]}
     assert client.put("/api/prices/M%26M.NS", json=no_price).status_code == 422
+
+
+def _synektik_listing() -> CompanyProfileRecord:
+    return CompanyProfileRecord.model_validate(
+        {**synektik_profile, "company_key": "SNT.WA", "fetched_at": datetime(2026, 12, 15, tzinfo=UTC)}
+    )

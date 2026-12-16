@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from tube.enums import CompanyOrder, Period
-from tube.repositories.company_profiles import CompanyProfileRepository
+from tube.repositories.company_profiles import CompanyProfileRecord, CompanyProfileRepository
 from tube.repositories.extractions import CompanyRecord, ExtractionRepository, MentionRecord
 from tube.repositories.videos import VideoRecord, VideoRepository
 from tube.schemas import InsightDraft
@@ -41,6 +41,16 @@ class VideoService:
         :returns: videos, newest first.
         """
         return await self._add_extractions(await self._video_repository.list_recent(limit, creator_id))
+
+    async def find_listing(self, company_key: str) -> CompanyProfileRecord | None:
+        """Find the stock listing that confirmed a company.
+
+        :param company_key: the listing's ticker, or a key as readers wrote it.
+        :returns: the listing's profile, or None when none confirmed it.
+        """
+        by_symbol = await self._company_profile_repository.find_by_symbols([company_key.upper()])
+        by_key = await self._company_profile_repository.find_by_keys([company_key.upper(), company_key.casefold()])
+        return next(iter([*by_symbol.values(), *by_key.values()]), None)
 
     async def list_mentions(self, company_key: str) -> list[MentionRecord]:
         """List everything said about a company.
@@ -160,9 +170,17 @@ class VideoService:
 
     async def _add_extractions(self, video_records: list[VideoRecord]) -> list[VideoInsight]:
         extractions = await self._extraction_repository.find_shown([video_record.id for video_record in video_records])
+        company_keys = {
+            company.key
+            for extraction in extractions.values()
+            if extraction.insight
+            for company in extraction.insight.companies
+        }
+        listings = await self._company_profile_repository.find_by_keys(sorted(company_keys))
         video_insights = []
         for video_record in video_records:
             extraction = extractions.get(video_record.id)
+            insight = extraction.insight if extraction else None
             video_insights.append(
                 VideoInsight(
                     id=video_record.id,
@@ -172,6 +190,11 @@ class VideoService:
                     published_at=video_record.published_at,
                     has_transcript=video_record.transcript is not None,
                     extraction=extraction,
+                    listings={
+                        company.key: listings[company.key]
+                        for company in (insight.companies if insight else [])
+                        if company.key in listings
+                    },
                     is_outdated=extraction is not None and self._extraction_service.is_outdated(extraction.producer),
                 )
             )

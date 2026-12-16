@@ -65,8 +65,12 @@ def build_router(video_service: VideoService, channel_service: ChannelService) -
         :returns: the page.
         """
         mentions = await video_service.list_mentions(company_key)
+        listing = await video_service.find_listing(company_key)
         return templates.TemplateResponse(
-            request, "company.html", {"company_key": company_key, "mentions": mentions}, 200 if mentions else 404
+            request,
+            "company.html",
+            {"company_key": company_key, "mentions": mentions, "listing": listing},
+            200 if mentions else 404,
         )
 
     @router.get("/channels")

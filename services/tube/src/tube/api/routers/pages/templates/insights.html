@@ -10,7 +10,8 @@
 {% for video in videos %}
 {% set extraction = video.extraction %}
 {% set insight = extraction.insight if extraction else none %}
-{% set companies = insight.companies | sort(attribute="prominence", reverse=true) if insight else [] %}
+{#- only companies a stock listing confirmed, under its name: what no listing confirms is not shown, as it is not counted -#}
+{% set companies = insight.companies | selectattr("key", "in", video.listings) | sort(attribute="prominence", reverse=true) if insight else [] %}
 <div class="item">
   {# the title links to the same video; the picture is only a second, bigger target for the pointer #}
   <a class="thumb" href="https://www.youtube.com/watch?v={{ video.id }}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
@@ -25,9 +26,10 @@
   {% if companies %}
   <div class="companies">
     {% for company in companies[:4] %}
-    <span class="peek co {{ company.stance }}" tabindex="0">{{ company.name }}
+    {% set listing = video.listings[company.key] %}
+    <span class="peek co {{ company.stance }}" tabindex="0">{{ listing.name or company.name }}
       <span class="pop">
-        <span class="name">{{ company.name }}</span> <span class="dim">{{ company.ticker or "" }}</span>
+        <span class="name">{{ listing.name or company.name }}</span> <span class="dim">{{ listing.symbol }}</span>
         {{ macros.opinion(company) }}
         <span>{{ company.summary }}</span>
         {% if company.risks %}<span class="dim">Risks: {{ company.risks | map(attribute="text") | join("; ") }}</span>{% endif %}
@@ -36,7 +38,7 @@
     {% endfor %}
     {% if companies | length > 4 %}
     <span class="peek co" tabindex="0">+{{ companies | length - 4 }}
-      <span class="pop">{% for company in companies[4:] %}<span><span class="{{ company.stance }}">{{ company.name }}</span> <span class="dim">{{ company.stance }}</span></span>{% endfor %}</span>
+      <span class="pop">{% for company in companies[4:] %}<span><span class="{{ company.stance }}">{{ video.listings[company.key].name or company.name }}</span> <span class="dim">{{ company.stance }}</span></span>{% endfor %}</span>
     </span>
     {% endif %}
   </div>
@@ -66,7 +68,8 @@
         <tbody>
         {% for company in companies %}
         <tr>
-          <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.name }}</a><div class="dim">{{ company.ticker or "" }}</div></td>
+          {% set listing = video.listings[company.key] %}
+          <td class="name"><a href="/companies/{{ listing.symbol | urlencode }}">{{ listing.name or company.name }}</a><div class="dim">{{ listing.symbol }}</div></td>
           <td>{{ macros.opinion(company) }}</td>
           <td>{{ macros.details(video.id, company) }}</td>
           <td>{{ macros.risks(video.id, company) }}</td>

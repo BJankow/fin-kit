@@ -54,6 +54,23 @@ class CompanyProfileRepository:
                 if row.symbol
             }
 
+    async def find_by_keys(self, company_keys: list[str]) -> dict[str, CompanyProfileRecord]:
+        """Find the confirmed profile of each company key.
+
+        :param company_keys: keys of companies in mentions.
+        :returns: profiles by key; keys with none confirmed are missing.
+        """
+        async with self._async_sessionmaker() as session:
+            company_profile_rows = await session.scalars(
+                select(CompanyProfileRow).where(
+                    CompanyProfileRow.company_key.in_(company_keys), CompanyProfileRow.status == ProfileStatus.FOUND
+                )
+            )
+            return {
+                row.company_key: CompanyProfileRecord.model_validate(row, from_attributes=True)
+                for row in company_profile_rows
+            }
+
     async def list_waiting(
         self, found_before: datetime, not_found_before: datetime, limit: int
     ) -> list[CompanyToProfile]:

@@ -85,8 +85,10 @@ They are described in [models/](src/tube/db/models/) and created by
 
 - `GET /`: the Newest tab shown in Glance, a list in the style of Glance's own: per video the
   YouTube thumbnail with the watch score in its corner (gold from 7, dim up to 4), the title, the
-  companies with an arrow for the creator's opinion (bullish or bearish first, neutral after; then
-  the strongest words, then the most quoted) and one dim line. Resting on the title or a company
+  companies a stock listing confirmed, under the listing's name, with an arrow for the creator's
+  opinion (bullish or bearish first, neutral after; then the strongest words, then the most quoted)
+  and one dim line. A company no listing confirmed is not shown, as it is not counted; one from a
+  new video shows once Windmill's hourly check confirms it. Resting on the title or a company
   shows more, "more" opens the full table, and the icon at the right shows how the result was made
   (a red dot when outdated or built from uncommitted code)
 - `GET /companies`: the Companies tab, every company mentioned that a stock listing confirmed,
@@ -106,8 +108,8 @@ They are described in [models/](src/tube/db/models/) and created by
   Pointing at an opinion lists its videos, the strongest opinion first, then the newest; each
   opens on YouTube at the earliest quote about the company.
   The links keep the search words (`?find=`)
-- `GET /companies/{company_key}`: everything said about one company, as a page; a listing's
-  ticker gathers the mentions under every spelling it confirmed
+- `GET /companies/{company_key}`: everything said about one company, as a page, headed by its
+  listing's name; a listing's ticker gathers the mentions under every spelling it confirmed
 - `GET /channels`: the Channels tab, to browse: every followed channel, and removed ones that left
   videos, with how many videos, the newest and their average watch score; a name opens its page
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the
