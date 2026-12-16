@@ -16,7 +16,7 @@ On the Insights page, open the Settings tab, paste a link such as
 
 - A new channel's newest videos, up to 15, are found at the next discovery and then processed.
 - Older videos come in by hand: on the Channels tab, under Discover older videos, pick a channel
-  and the first and last day, click Preview to see about how many there are, then Discover. They
+  (or all followed channels, the first choice) and the first and last day, click Preview to see about how many there are, then Discover. They
   are saved with their captions and wait on hold; nothing is processed until a run asks for all.
 - Removing a channel keeps its videos and results, but nothing more is processed from it. A
   video already handed to a reader is still saved.
@@ -177,9 +177,11 @@ They are described in [models/](src/tube/db/models/) and created by
   discovery runs
 - `GET /api/discoveries/preview?channel_id=...&published_from=...&published_to=...`: about how
   many videos a followed channel published in those days, both included, and how many of them
-  Tube already has. Saves nothing. The dates are YouTube's approximate ones from the channel's list
+  Tube already has. Without `channel_id`, every followed channel's, with `channels` saying how
+  many. Saves nothing. The dates are YouTube's approximate ones from the channel's list
   (yt-dlp), so the count is near, not exact
-- `POST /api/discoveries/span`, with the same three fields as a JSON body and the header
+- `POST /api/discoveries/span`, with the same fields as a JSON body (`channel_id` left out for
+  every followed channel, one after another) and the header
   `X-Tube-Action: discover`: saves those videos and downloads their captions. The list is read a
   few days past each end, and each video's own page gives its exact day, so only the span's videos
   are kept. A few seconds a video; answers when done. Refused with 409 while another discovery

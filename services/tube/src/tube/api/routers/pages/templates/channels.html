@@ -44,6 +44,7 @@
 <article>
   <form id="discover">
     <select name="channel_id" aria-label="Channel">
+      <option value="">All followed channels ({{ followed | length }})</option>
       {% for channel in followed %}<option value="{{ channel.id }}" data-first="{{ channel.first_published_at.strftime('%Y-%m-%d') if channel.first_published_at else '' }}">{{ channel.name }}</option>{% endfor %}
     </select>
     <label>From <input type="date" name="published_from" required></label>
@@ -51,7 +52,7 @@
     <button type="submit">Preview</button>
     <button type="button" id="discover-span" hidden>Discover</button>
   </form>
-  <p class="dim" id="discover-result">Both days included; filled in with the month before the oldest video Tube has. Saves the videos' details and captions, then puts them on hold: nothing is processed until you ask.</p>
+  <p class="dim" id="discover-result">Both days included; filled in with the month before the oldest video Tube has (with all channels, of the one whose history starts latest, so none keeps a gap). Saves the videos' details and captions, then puts them on hold: nothing is processed until you ask.</p>
   <p class="warn" id="discover-error" role="alert" hidden></p>
 </article>
 {% endif %}
@@ -172,9 +173,12 @@
     const result = document.getElementById("discover-result");
     const error = document.getElementById("discover-error");
     const discover = document.getElementById("discover-span");
-    // the month before the oldest video Tube has, where older ones begin
+    // the month before the oldest video Tube has, where older ones begin; for all channels, the
+    // latest such start, so none is left with a gap (videos already stored are skipped)
+    const firsts = [...form.channel_id.options].map((option) => option.dataset.first).filter(Boolean);
     const fill = () => {
-      const first = form.channel_id.selectedOptions[0].dataset.first;
+      const option = form.channel_id.selectedOptions[0];
+      const first = option.value ? option.dataset.first : firsts.sort().at(-1);
       const to = first ? new Date(first) : new Date();
       to.setUTCDate(to.getUTCDate() - 1);
       const from = new Date(to);
@@ -185,8 +189,9 @@
     fill();
     form.channel_id.addEventListener("change", fill);
 
+    // no channel_id: every followed channel
     const span = () => ({
-      channel_id: form.channel_id.value,
+      ...(form.channel_id.value && { channel_id: form.channel_id.value }),
       published_from: form.published_from.value,
       published_to: form.published_to.value,
     });
@@ -216,10 +221,11 @@
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      result.textContent = "Listing the channel's videos…";
+      result.textContent = "Listing the videos…";
       call(form.querySelector("[type=submit]"), "/api/discoveries/preview?" + new URLSearchParams(span()), {}, (preview) => {
         const fresh = preview.listed - preview.stored;
-        result.textContent = `About ${preview.listed} videos in the span, ${preview.stored} already stored: about ${fresh} to discover.`;
+        const where = preview.channels === 1 ? "" : ` across ${preview.channels} channels`;
+        result.textContent = `About ${preview.listed} videos in the span${where}, ${preview.stored} already stored: about ${fresh} to discover.`;
         discover.hidden = fresh <= 0;
       });
     });

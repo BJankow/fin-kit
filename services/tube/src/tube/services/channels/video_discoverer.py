@@ -66,32 +66,35 @@ class VideoDiscoverer:
             channels=len(creator_records), new_videos=new_videos, transcripts=transcripts, icons=icons
         )
 
-    async def preview_span(self, channel_id: str, published_from: date, published_to: date) -> DiscoveryPreview:
-        """Say about how many of a channel's videos a date span holds, saving nothing.
+    async def preview_span(self, channel_id: str | None, published_from: date, published_to: date) -> DiscoveryPreview:
+        """Say about how many videos a date span holds, saving nothing.
 
-        :param channel_id: YouTube channel ID of a followed channel.
+        :param channel_id: YouTube channel ID of a followed channel; None for every followed channel.
         :param published_from: first day of the span.
         :param published_to: last day of the span.
         :returns: about how many videos, and how many of them are stored already.
         :raises ChannelNotFollowedError: when the channel is not followed.
         :raises YoutubeUnavailableError: when YouTube cannot be asked.
         """
-        await self._find_followed(channel_id)
+        creator_records = await self._choose_followed(channel_id)
         start, end = _day_start(published_from), _day_start(published_to + timedelta(days=1))
-        listed_videos = [
-            listed_video
-            for listed_video in await self._youtube_client.list_videos(channel_id, start)
-            if listed_video.approximate_published_at < end
-        ]
-        stored = await self._video_repository.list_stored_ids([listed_video.id for listed_video in listed_videos])
-        return DiscoveryPreview(listed=len(listed_videos), stored=len(stored))
+        listed_ids: list[str] = []
+        for creator_record in creator_records:
+            listed_ids += [
+                listed_video.id
+                for listed_video in await self._youtube_client.list_videos(creator_record.id, start)
+                if listed_video.approximate_published_at < end
+            ]
+        stored = await self._video_repository.list_stored_ids(listed_ids)
+        return DiscoveryPreview(channels=len(creator_records), listed=len(listed_ids), stored=len(stored))
 
-    async def discover_span(self, channel_id: str, published_from: date, published_to: date) -> DiscoveryReport:
-        """Discover a channel's videos of a date span, then download the captions of every video without them.
+    async def discover_span(self, channel_id: str | None, published_from: date, published_to: date) -> DiscoveryReport:
+        """Discover the videos of a date span, then download the captions of every video without them.
 
-        .. note:: Each video's page is read for its exact date, one at a time, so a month takes a few minutes.
+        .. note:: Each video's page is read for its exact date, one at a time, so a month takes a few minutes
+            a channel.
 
-        :param channel_id: YouTube channel ID of a followed channel.
+        :param channel_id: YouTube channel ID of a followed channel; None for every followed channel.
         :param published_from: first day of the span.
         :param published_to: last day of the span.
         :returns: what the discovery did.
@@ -99,31 +102,41 @@ class VideoDiscoverer:
         :raises DiscoveryRunningError: when another discovery is still running.
         :raises YoutubeUnavailableError: when YouTube cannot be asked.
         """
-        creator_record = await self._find_followed(channel_id)
+        creator_records = await self._choose_followed(channel_id)
         if self._lock.locked():
             raise DiscoveryRunningError
         async with self._lock:
             start, end = _day_start(published_from), _day_start(published_to + timedelta(days=1))
-            candidates = await self._list_candidates(channel_id, start, end)
-            stored = await self._video_repository.list_stored_ids([listed_video.id for listed_video in candidates])
-            new_videos = []
-            for listed_video in candidates:
-                if listed_video.id in stored:
-                    continue
-                try:
-                    feed_video = await self._youtube_client.fetch_video(listed_video.id)
-                except YoutubeUnavailableError as error:
-                    logger.warning("Could not read video %s: %r", listed_video.id, error)
-                else:
-                    if start <= feed_video.published_at < end:
-                        new_videos.append(NewVideo.model_validate(feed_video, from_attributes=True))
-                await asyncio.sleep(self._caption_pause.total_seconds())
-            added = await self._video_repository.add_new(channel_id, creator_record.name, new_videos)
-            logger.info(
-                "%s: %s videos discovered from %s to %s", creator_record.name, added, published_from, published_to
-            )
+            added = 0
+            for creator_record in creator_records:
+                channel_added = await self._discover_channel_span(creator_record, start, end)
+                logger.info(
+                    "%s: %s videos discovered from %s to %s",
+                    creator_record.name,
+                    channel_added,
+                    published_from,
+                    published_to,
+                )
+                added += channel_added
             transcripts = await self._download_transcripts()
-        return DiscoveryReport(channels=1, new_videos=added, transcripts=transcripts, icons=0)
+        return DiscoveryReport(channels=len(creator_records), new_videos=added, transcripts=transcripts, icons=0)
+
+    async def _discover_channel_span(self, creator_record: CreatorRecord, start: datetime, end: datetime) -> int:
+        candidates = await self._list_candidates(creator_record.id, start, end)
+        stored = await self._video_repository.list_stored_ids([listed_video.id for listed_video in candidates])
+        new_videos = []
+        for listed_video in candidates:
+            if listed_video.id in stored:
+                continue
+            try:
+                feed_video = await self._youtube_client.fetch_video(listed_video.id)
+            except YoutubeUnavailableError as error:
+                logger.warning("Could not read video %s: %r", listed_video.id, error)
+            else:
+                if start <= feed_video.published_at < end:
+                    new_videos.append(NewVideo.model_validate(feed_video, from_attributes=True))
+            await asyncio.sleep(self._caption_pause.total_seconds())
+        return await self._video_repository.add_new(creator_record.id, creator_record.name, new_videos)
 
     async def _list_candidates(self, channel_id: str, start: datetime, end: datetime) -> list[ListedVideo]:
         # YouTube's "2 months ago" is half a month off either way, "1 year ago" half a year: look
@@ -133,10 +146,13 @@ class VideoDiscoverer:
         newest_kept = end + max(_MIN_MARGIN, (now - end) / 2)
         return [listed_video for listed_video in listed_videos if listed_video.approximate_published_at < newest_kept]
 
-    async def _find_followed(self, channel_id: str) -> CreatorRecord:
-        for creator_record in await self._creator_repository.list_followed():
+    async def _choose_followed(self, channel_id: str | None) -> list[CreatorRecord]:
+        creator_records = await self._creator_repository.list_followed()
+        if channel_id is None:
+            return creator_records
+        for creator_record in creator_records:
             if creator_record.id == channel_id:
-                return creator_record
+                return [creator_record]
         raise ChannelNotFollowedError(channel_id)
 
     async def _find_videos(self, channel_id: str) -> int:

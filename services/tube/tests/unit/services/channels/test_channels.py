@@ -171,7 +171,7 @@ span = ((now - timedelta(days=40)).date(), (now - timedelta(days=20)).date())
 
 def test_preview_counts_by_youtubes_approximate_dates_and_says_how_many_are_stored() -> None:
     video_discoverer, _ = _build_video_discoverer(FakeCreatorRepository([CreatorRecord(id="UC1", name="One")]))
-    assert asyncio.run(video_discoverer.preview_span("UC1", *span)) == DiscoveryPreview(listed=2, stored=1)
+    assert asyncio.run(video_discoverer.preview_span("UC1", *span)) == DiscoveryPreview(channels=1, listed=2, stored=1)
 
 
 def test_a_span_is_discovered_by_exact_dates_reading_only_pages_of_videos_not_stored() -> None:
@@ -193,3 +193,20 @@ def test_videos_of_a_channel_not_followed_are_not_discovered() -> None:
     video_discoverer, _ = _build_video_discoverer(FakeCreatorRepository([]))
     with pytest.raises(ChannelNotFollowedError):
         asyncio.run(video_discoverer.discover_span("UC9", *span))
+
+
+def test_a_span_without_a_channel_covers_every_followed_channel() -> None:
+    fake_youtube_client = FakeYoutubeClient()
+    video_discoverer, fake_video_repository = _build_video_discoverer(
+        FakeCreatorRepository([CreatorRecord(id="UC1", name="One"), CreatorRecord(id="UC2", name="Two")]),
+        fake_youtube_client,
+    )
+
+    discovery_preview = asyncio.run(video_discoverer.preview_span(None, *span))
+    discovery_report = asyncio.run(video_discoverer.discover_span(None, *span))
+
+    # the fake gives both channels the same videos, so "stored" counts once
+    assert discovery_preview == DiscoveryPreview(channels=2, listed=4, stored=1)
+    assert {video_record.creator_id for video_record in fake_video_repository.without_transcript} == {"UC1", "UC2"}
+    assert discovery_report.channels == 2
+    assert discovery_report.new_videos == 4

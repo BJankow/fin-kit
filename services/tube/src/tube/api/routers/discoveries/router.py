@@ -43,10 +43,10 @@ def build_router(video_discoverer: VideoDiscoverer) -> APIRouter:
 
     @router.get("/preview")
     async def preview_span(discovery_span: Annotated[DiscoverySpan, Query()]) -> DiscoveryPreview:
-        """Say about how many of a channel's videos a date span holds, saving nothing. Takes a few seconds.
+        """Say about how many videos a date span holds, saving nothing. Takes a few seconds a channel.
 
         \f
-        :param discovery_span: the channel and the days.
+        :param discovery_span: the channel, or every followed one, and the days.
         :returns: about how many videos, and how many of them Tube already has.
         """
         try:
@@ -66,12 +66,12 @@ def build_router(video_discoverer: VideoDiscoverer) -> APIRouter:
             Header(description="Must be sent. A page from another site cannot, so it cannot set off discoveries."),
         ],
     ) -> DiscoveryReport:
-        """Discover a channel's videos of a date span and download captions. Answers when done: minutes for a month.
+        """Discover the videos of a date span and download captions. Answers when done: minutes a channel for a month.
 
         The videos are on hold for processing unless they are from the last week.
 
         \f
-        :param discovery_span: the channel and the days.
+        :param discovery_span: the channel, or every followed one, and the days.
         :param x_tube_action: proof that the request does not come from another site.
         :returns: what the discovery did.
         """

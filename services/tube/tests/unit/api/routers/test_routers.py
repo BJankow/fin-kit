@@ -528,14 +528,14 @@ def test_unfollow_unknown_channel() -> None:
 class FakeVideoDiscoverer:
     def __init__(self, raises: Exception | None = None) -> None:
         self.raises = raises
-        self.spans: list[tuple[str, date, date]] = []
+        self.spans: list[tuple[str | None, date, date]] = []
 
-    async def preview_span(self, channel_id: str, published_from: date, published_to: date) -> DiscoveryPreview:
+    async def preview_span(self, channel_id: str | None, published_from: date, published_to: date) -> DiscoveryPreview:
         if self.raises:
             raise self.raises
-        return DiscoveryPreview(listed=12, stored=3)
+        return DiscoveryPreview(channels=1, listed=12, stored=3)
 
-    async def discover_span(self, channel_id: str, published_from: date, published_to: date) -> DiscoveryReport:
+    async def discover_span(self, channel_id: str | None, published_from: date, published_to: date) -> DiscoveryReport:
         if self.raises:
             raise self.raises
         self.spans.append((channel_id, published_from, published_to))
@@ -705,6 +705,7 @@ def test_channels_page_shows_processing_the_queue_the_loaded_model_and_a_failing
 def test_channels_page_offers_only_followed_channels_to_discover_and_a_waiting_queue_to_process() -> None:
     page = build_client(FakeVideoService([])).get("/channels").text
     assert '<form id="discover">' in page
+    assert '<option value="">All followed channels (1)</option>' in page
     assert '<option value="UC1" data-first="2026-09-29">' in page
     assert '<option value="UC0"' not in page
     assert 'max="2" value="2"' in page
@@ -752,11 +753,20 @@ span = {"channel_id": "UC1", "published_from": "2026-11-01", "published_to": "20
 def test_a_span_is_previewed_then_discovered_with_the_header() -> None:
     fake_video_discoverer = FakeVideoDiscoverer()
     client = build_discoveries_client(fake_video_discoverer)
-    assert client.get("/api/discoveries/preview", params=span).json() == {"listed": 12, "stored": 3}
+    assert client.get("/api/discoveries/preview", params=span).json() == {"channels": 1, "listed": 12, "stored": 3}
     assert client.post("/api/discoveries/span", json=span).status_code == 422
     response = client.post("/api/discoveries/span", json=span, headers={"X-Tube-Action": "discover"})
     assert response.json()["new_videos"] == 9
     assert fake_video_discoverer.spans == [("UC1", date(2026, 11, 1), date(2026, 11, 30))]
+
+
+def test_a_span_without_a_channel_is_for_every_followed_channel() -> None:
+    fake_video_discoverer = FakeVideoDiscoverer()
+    client = build_discoveries_client(fake_video_discoverer)
+    every_channel = {"published_from": "2026-11-01", "published_to": "2026-11-30"}
+    assert client.get("/api/discoveries/preview", params=every_channel).status_code == 200
+    client.post("/api/discoveries/span", json=every_channel, headers={"X-Tube-Action": "discover"})
+    assert fake_video_discoverer.spans == [(None, date(2026, 11, 1), date(2026, 11, 30))]
 
 
 def test_a_span_ending_before_it_starts_is_refused() -> None:

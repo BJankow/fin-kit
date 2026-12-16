@@ -4,9 +4,11 @@ from pydantic import BaseModel, Field, model_validator
 
 
 class DiscoverySpan(BaseModel):
-    """A channel and the days whose videos to discover."""
+    """A channel, or every followed one, and the days whose videos to discover."""
 
-    channel_id: str = Field(..., description="YouTube channel ID of a followed channel.")
+    channel_id: str | None = Field(
+        default=None, description="YouTube channel ID of a followed channel; left out for every followed channel."
+    )
     published_from: date = Field(..., description="First day of the span.")
     published_to: date = Field(..., description="Last day of the span, included.")
 
