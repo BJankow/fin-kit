@@ -140,9 +140,9 @@ They are described in [models/](src/tube/db/models/) and created by
   videos, as on the Companies tab. It is a list to check, not
   advice
 - `GET /channels`: the Channels tab, also on Glance's Status page (`?bare` leaves out the tabs).
-  Every followed channel, and removed ones that left videos, each with its picture, how many
-  videos, how many of them processed, the span from the oldest to the newest, their average watch score and how many wait to
-  be processed; a name opens its page. Under it, processing: how many videos wait, new and on
+  Every followed channel, and removed ones that left videos, each with its picture; under
+  Videos, how many were discovered, processed and wait (new or on hold); the span from the
+  oldest to the newest, and their average watch score; a name opens its page. Under it, processing: how many videos wait, new and on
   hold, in large numbers, and the queue itself, newest first as processing takes them (a query
   over the stored videos with captions and no result, so nothing has to be kept in step);
   LM Studio's server with a pulsing green dot per loaded model, or red with the command that

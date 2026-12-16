@@ -22,6 +22,8 @@
   .table { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; margin: 12px 0; min-width: 640px; }
   th { text-align: left; color: var(--dim); font-weight: 400; font-size: 12px; }
+  /* a heading over several columns: its own line, the columns' headings under it */
+  th[rowspan] { vertical-align: bottom; } th.group { text-align: center; color: var(--text); }
   th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
   .name { color: var(--bright); white-space: nowrap; }
   .channel-icon { border-radius: 50%; vertical-align: middle; margin-right: 8px; }

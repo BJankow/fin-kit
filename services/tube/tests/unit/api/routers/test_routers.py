@@ -488,6 +488,8 @@ def test_channels_page_is_for_browsing_and_settings_for_changing() -> None:
     client = build_client(FakeVideoService([]))
     channels_page = client.get("/channels").text
     assert "<td>3</td>\n      <td>2</td>" in channels_page
+    assert '<th colspan="3" class="group">Videos</th>' in channels_page
+    assert channels_page.index("Discovered") < channels_page.index(">Processed<") < channels_page.index(">Waiting<")
     assert "<td>6.5</td>" in channels_page
     assert "<td>29 Sep &ndash; 28 Nov 2026</td>" in channels_page
     assert channels_page.count('class="channel-icon" src="https://yt3.example/icon=s88"') == 1
