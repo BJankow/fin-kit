@@ -40,11 +40,8 @@ class Company(BaseModel):
         :returns: whether the creator has an opinion, then how strongly they speak, then how many
             quotes back it; higher is more.
         """
-        return self.stance in _OPINIONS, _CONVICTION_RANK[self.conviction], len(self.quotes)
+        return self.stance in _OPINIONS, self.conviction.rank, len(self.quotes)
 
 
 # neutral is no opinion: a strongly worded neutral company tells less than a bullish mention
 _OPINIONS = {Stance.BULLISH, Stance.BEARISH}
-
-# unclear above passing: "passing" says it was only mentioned, "unclear" does not say that
-_CONVICTION_RANK = {Conviction.STRONG: 3, Conviction.MODERATE: 2, Conviction.UNCLEAR: 1, Conviction.PASSING: 0}

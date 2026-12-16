@@ -2,7 +2,7 @@
 
 {% macro quote_link(video_id, quote) %}
 <blockquote>&ldquo;{{ quote.text }}&rdquo;
-  <a href="https://www.youtube.com/watch?v={{ video_id }}&amp;t={{ quote.timestamp_s }}s" target="_blank" rel="noopener">{{ "%d:%02d" | format(quote.timestamp_s // 60, quote.timestamp_s % 60) }}</a>
+  <a href="https://www.youtube.com/watch?v={{ video_id }}&amp;t={{ quote.timestamp_s }}s" target="_blank" rel="noopener">{{ clock(quote.timestamp_s) }}</a>
 </blockquote>
 {% endmacro %}
 
@@ -28,6 +28,9 @@
 <details><summary>{{ risk.text }}</summary>{{ quote_link(video_id, risk.quote) }}</details>
 {% else %}<span class="dim">none named</span>{% endfor %}
 {% endmacro %}
+
+{# a second of a video as YouTube shows it: 12:05 #}
+{% macro clock(seconds) -%}{{ "%d:%02d" | format(seconds // 60, seconds % 60) }}{%- endmacro %}
 
 {# a market value in short words: 1.5 bn, 820 m #}
 {% macro money(amount) -%}

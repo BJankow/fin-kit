@@ -8,7 +8,15 @@ from tube.db.models import CompanyProfileRow, CreatorRow, ExtractionRow, Mention
 from tube.enums import ExtractionStatus, ProfileStatus, Stance
 from tube.schemas import Insight
 
-from .schemas import CompanyRecord, ExtractionRecord, MentionRecord, Producer, StanceCount, UnconfirmedCompany
+from .schemas import (
+    CompanyRecord,
+    ExtractionRecord,
+    MentionRecord,
+    OpinionRecord,
+    Producer,
+    StanceCount,
+    UnconfirmedCompany,
+)
 
 
 class ExtractionRepository:
@@ -150,6 +158,55 @@ class ExtractionRepository:
                 for video_row, creator_name, result, mention_key in rows
             ]
 
+    async def list_opinions(self, published_after: datetime | None = None) -> dict[str, list[OpinionRecord]]:
+        """List each video's view of every company a stock listing confirmed.
+
+        :param published_after: only videos published after it; None takes them all.
+        :returns: views by the listing's ticker, the strongest first, then the newest.
+        """
+        async with self._async_sessionmaker() as session:
+            rows = await session.execute(
+                select(
+                    CompanyProfileRow.symbol,
+                    MentionRow.company_key,
+                    MentionRow.stance,
+                    MentionRow.conviction,
+                    # not the whole row: its transcript is the bulk of it
+                    VideoRow.id,
+                    VideoRow.title,
+                    VideoRow.published_at,
+                    CreatorRow.name,
+                    ExtractionRow.result,
+                )
+                .join(ExtractionRow, ExtractionRow.id == MentionRow.extraction_id)
+                .join(VideoRow, VideoRow.id == ExtractionRow.video_id)
+                .join(CreatorRow, CreatorRow.id == VideoRow.creator_id)
+                .join(CompanyProfileRow, self._confirms(CompanyProfileRow))
+                .where(ExtractionRow.is_current, self._published_after(published_after))
+            )
+            opinions: dict[str, list[OpinionRecord]] = {}
+            for symbol, mention_key, stance, conviction, video_id, title, published_at, creator_name, result in rows:
+                if symbol is None:  # a found profile always has one; the column allows none for not_found
+                    continue
+                # quotes stay in the result only; the mention row keeps no time
+                company = next(
+                    company for company in Insight.model_validate(result).companies if company.key == mention_key
+                )
+                opinions.setdefault(symbol, []).append(
+                    OpinionRecord(
+                        stance=stance,
+                        conviction=conviction,
+                        video_id=video_id,
+                        video_title=title,
+                        creator_name=creator_name,
+                        published_at=published_at,
+                        timestamp_s=min(quote.timestamp_s for quote in company.quotes),
+                    )
+                )
+        for symbol_opinions in opinions.values():
+            symbol_opinions.sort(key=lambda opinion: (opinion.conviction.rank, opinion.published_at), reverse=True)
+        return opinions
+
     async def list_companies(self, published_after: datetime | None = None) -> list[CompanyRecord]:
         """List every company that current results mention and a stock listing confirmed.
 
@@ -193,6 +250,7 @@ class ExtractionRepository:
                     creators=creator_count,
                     last_mentioned_at=last_at,
                     stances=self._count_stances(stances, creator_ids),
+                    opinions=[],
                     profile=None,
                 )
                 for key, name, ticker, summary, video_count, creator_count, last_at, stances, creator_ids in rows

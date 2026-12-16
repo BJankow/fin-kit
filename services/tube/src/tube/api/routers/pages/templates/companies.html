@@ -61,7 +61,17 @@
         {#- bullish and bearish always show, 0 included, so the two can be compared at a glance -#}
         {% for stance in ["bullish", "bearish", "neutral", "unclear"] if stance in ["bullish", "bearish"] or company.stances.get(stance) %}
         {%- set stance_count = company.stances.get(stance) -%}
-        <span class="tag {{ stance if stance_count else 'none' }}">{{ stance_count.videos if stance_count else 0 }} {{ stance }}{% if stance_count %} <span class="dim">&middot; {{ stance_count.creators }} channel{{ "s" if stance_count.creators != 1 }}</span>{% endif %}</span>
+        {%- set tag %}<span class="tag {{ stance if stance_count else 'none' }}">{{ stance_count.videos if stance_count else 0 }} {{ stance }}{% if stance_count %} <span class="dim">&middot; {{ stance_count.creators }} channel{{ "s" if stance_count.creators != 1 }}</span>{% endif %}</span>{% endset -%}
+        {% if stance_count %}
+        <span class="peek opinions" tabindex="0" aria-label="{{ stance | capitalize }} videos about {{ company.shown_name }}">{{ tag }}
+          <span class="pop">
+            <span class="dim">{{ stance | capitalize }} videos, the strongest first; a click opens the video where it is said</span>
+            {% for opinion in company.opinions if opinion.stance == stance %}
+            <a class="opinion" href="https://www.youtube.com/watch?v={{ opinion.video_id | urlencode }}&amp;t={{ opinion.timestamp_s }}s" target="_blank" rel="noopener"><span class="strength {{ opinion.conviction }}">{{ opinion.conviction }}</span> {{ opinion.video_title | truncate(70) }} <span class="dim">{{ opinion.creator_name }} &middot; {{ opinion.published_at.strftime("%d %b %Y") }} &middot; at {{ macros.clock(opinion.timestamp_s) }}</span></a>
+            {% endfor %}
+          </span>
+        </span>
+        {% else %}{{ tag }}{% endif %}
         {% endfor %}
         <span class="peek info" tabindex="0" aria-label="Score of {{ company.name }}">
           {{ info_icon }}

@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from tube.enums import ProfileStatus, Stance
 from tube.repositories.company_profiles import CompanyProfileRecord
 
+from .opinion_record import OpinionRecord
 from .stance_count import StanceCount
 
 
@@ -20,6 +21,9 @@ class CompanyRecord(BaseModel):
     last_mentioned_at: datetime = Field(..., description="When the newest of those videos was published.")
     stances: dict[Stance, StanceCount] = Field(
         ..., description="How many videos, from how many channels, take each view; views nobody took are left out."
+    )
+    opinions: list[OpinionRecord] = Field(
+        ..., description="Each video's view of it, the strongest first, then the newest. Empty until attached."
     )
 
     profile: CompanyProfileRecord | None = Field(

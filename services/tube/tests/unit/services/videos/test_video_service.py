@@ -4,9 +4,15 @@ from typing import cast
 
 import pytest
 
-from tube.enums import CompanyOrder, ProfileStatus, Stance
+from tube.enums import CompanyOrder, Conviction, ProfileStatus, Stance
 from tube.repositories.company_profiles import CompanyProfileRecord, CompanyProfileRepository
-from tube.repositories.extractions import CompanyRecord, ExtractionRepository, StanceCount, UnconfirmedCompany
+from tube.repositories.extractions import (
+    CompanyRecord,
+    ExtractionRepository,
+    OpinionRecord,
+    StanceCount,
+    UnconfirmedCompany,
+)
 from tube.repositories.videos import VideoRepository
 from tube.services.extractions import ExtractionService
 from tube.services.videos import VideoService
@@ -26,6 +32,7 @@ def _build_company(symbol: str, videos: int, bullish: int, bearish: int, day: in
         creators=1,
         last_mentioned_at=datetime(2026, 12, day, tzinfo=UTC),
         stances={stance: count for stance, count in stances.items() if count.videos},
+        opinions=[],
         profile=None,
     )
 
@@ -49,6 +56,17 @@ def _build_profile(symbol: str, name: str) -> CompanyProfileRecord:
     )
 
 
+_opinion = OpinionRecord(
+    stance=Stance.BULLISH,
+    conviction=Conviction.STRONG,
+    video_id="video1",
+    video_title="Title",
+    creator_name="Creator",
+    published_at=datetime(2026, 12, 1, tzinfo=UTC),
+    timestamp_s=125,
+)
+
+
 class FakeExtractionRepository:
     async def list_companies(self, published_after: datetime | None = None) -> list[CompanyRecord]:
         return [
@@ -56,6 +74,9 @@ class FakeExtractionRepository:
             _build_company("DIS.WA", videos=8, bullish=5, bearish=3, day=3),
             _build_company("ACP.WA", videos=1, bullish=1, bearish=0, day=2),
         ]
+
+    async def list_opinions(self, published_after: datetime | None = None) -> dict[str, list[OpinionRecord]]:
+        return {"PRA.WA": [_opinion]}
 
     async def list_unconfirmed(self, published_after: datetime | None = None) -> list[UnconfirmedCompany]:
         return [UnconfirmedCompany(key="x", name="X", ticker=None, videos=1, status=None, checked_at=None)]
@@ -103,3 +124,12 @@ def test_every_word_must_be_in_the_name_or_ticker() -> None:
         "ACP.WA"
     ]
     assert asyncio.run(video_service.list_companies(find="praised asseco")).companies == []
+
+
+def test_each_company_gets_its_own_opinions() -> None:
+    company_list = asyncio.run(_build_video_service().list_companies())
+    assert {company.key: company.opinions for company in company_list.companies} == {
+        "PRA.WA": [_opinion],
+        "DIS.WA": [],
+        "ACP.WA": [],
+    }

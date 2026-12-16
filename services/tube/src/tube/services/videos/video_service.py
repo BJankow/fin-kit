@@ -68,8 +68,14 @@ class VideoService:
         company_profiles = await self._company_profile_repository.find_by_symbols(
             [company_record.key for company_record in company_records]
         )
+        opinions = await self._extraction_repository.list_opinions(published_after)
         company_records = [
-            company_record.model_copy(update={"profile": company_profiles.get(company_record.key)})
+            company_record.model_copy(
+                update={
+                    "profile": company_profiles.get(company_record.key),
+                    "opinions": opinions.get(company_record.key, []),
+                }
+            )
             for company_record in company_records
         ]
         company_records = [

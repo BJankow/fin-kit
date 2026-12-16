@@ -63,6 +63,10 @@
   th .info, td .info { margin-left: 6px; } td .pop { white-space: normal; color: var(--text); font-size: 12px; } .tag.none { color: var(--dim); }
   th .pop { font-size: 12px; text-transform: none; color: var(--text); white-space: normal; }
   .pop.end { left: auto; right: 0; }  /* the last column's would run past the table's right edge */
+  .opinions > .pop { width: min(420px, 80vw); white-space: normal; color: var(--text); font-size: 12px; line-height: 1.45; }
+  .opinions .opinion { color: var(--text); text-decoration: none; } .opinions .opinion:hover { text-decoration: underline; }
+  .strength { display: inline-block; min-width: 62px; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: var(--dim); }
+  .strength.strong { color: var(--main); font-weight: 600; } .strength.moderate { color: var(--text); }
   .title { color: var(--main); font-size: 15px; text-decoration: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .title:hover { color: var(--main); text-decoration: underline; text-decoration-color: currentColor; }
   .companies { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 2px; font-size: 13px; }

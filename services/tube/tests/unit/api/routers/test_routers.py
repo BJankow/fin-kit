@@ -8,13 +8,14 @@ from fastapi.testclient import TestClient
 
 from tube.api.routers import channels, checks, companies, pages, videos
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
-from tube.enums import CompanyOrder, ExtractionStatus, Period, ProfileStatus, Stance
+from tube.enums import CompanyOrder, Conviction, ExtractionStatus, Period, ProfileStatus, Stance
 from tube.repositories.company_profiles import CompanyProfile, CompanyProfileRecord, CompanyToProfile
 from tube.repositories.creators import CreatorRecord, CreatorSummary
 from tube.repositories.extractions import (
     CompanyRecord,
     ExtractionRecord,
     MentionRecord,
+    OpinionRecord,
     Producer,
     StanceCount,
     UnconfirmedCompany,
@@ -67,6 +68,17 @@ class FakeVideoService:
             creators=1,
             last_mentioned_at=datetime(2026, 11, 28, tzinfo=UTC),
             stances={Stance.BULLISH: StanceCount(videos=2, creators=1)},
+            opinions=[
+                OpinionRecord(
+                    stance=Stance.BULLISH,
+                    conviction=Conviction.STRONG,
+                    video_id="video1",
+                    video_title="Why I buy <b>",
+                    creator_name="Creator",
+                    published_at=datetime(2026, 11, 28, tzinfo=UTC),
+                    timestamp_s=125,
+                )
+            ],
             profile=self.company_profile,
         )
         unconfirmed = [
@@ -371,6 +383,13 @@ def test_companies_page_lists_them_with_the_tab_marked() -> None:
     assert "Score 2: 2 bullish &minus; 0 bearish" in page
     assert '<span class="tag none">0 bearish</span>' in page
     assert "Bought more &lt;i&gt;." in page
+
+
+def test_an_opinion_chip_opens_its_videos_at_the_moment_said() -> None:
+    page = build_client(FakeVideoService([])).get("/companies").text
+    assert 'href="https://www.youtube.com/watch?v=video1&amp;t=125s"' in page
+    assert '<span class="strength strong">strong</span> Why I buy &lt;b&gt;' in page
+    assert "Creator &middot; 28 Nov 2026 &middot; at 2:05" in page
 
 
 def test_companies_page_marks_its_defaults_and_keeps_the_other_choices_in_links() -> None:

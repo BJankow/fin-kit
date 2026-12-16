@@ -101,6 +101,8 @@ They are described in [models/](src/tube/db/models/) and created by
   one by each company shows its listing's profile (what it does, market value, beta, P/E, with the
   source and date) and what the newest video says about it, and one in each Opinions cell how
   its score adds up. Bullish and bearish always show, 0 included, so the two compare at a glance.
+  Pointing at an opinion lists its videos, the strongest opinion first, then the newest; each
+  opens on YouTube at the earliest quote about the company.
   The links keep the search words (`?find=`)
 - `GET /companies/{company_key}`: everything said about one company, as a page; a listing's
   ticker gathers the mentions under every spelling it confirmed
