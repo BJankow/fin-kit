@@ -1,21 +1,30 @@
 import asyncio
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
-from tube.enums import Provider
+from tube.enums import Provider, WaitingScope
 from tube.repositories.extractions import ExtractionRepository, Producer
 from tube.repositories.videos import VideoRecord, VideoRepository
 from tube.schemas import InsightDraft
-from tube.services.extractions import ExtractionService, InsightChecker, Reader
+from tube.services.extractions import ExtractionService, InsightChecker, Reader, WaitingCount
 
 
 class FakeVideoRepository:
     def __init__(self) -> None:
         self.asked_fingerprints: list[str] = []
+        self.asked_published_after: list[datetime | None] = []
 
-    async def list_never_read(self, fingerprint: str, max_failures: int) -> list[VideoRecord]:
+    async def list_never_read(
+        self, fingerprint: str, max_failures: int, published_after: datetime | None = None
+    ) -> list[VideoRecord]:
         self.asked_fingerprints.append(fingerprint)
+        self.asked_published_after.append(published_after)
         return []
+
+    async def count_never_read(self, max_failures: int, published_after: datetime) -> tuple[int, int]:
+        self.asked_published_after.append(published_after)
+        return 3, 20
 
 
 class FakeExtractionRepository:
@@ -75,7 +84,24 @@ def test_failure_counts_for_the_reader_and_the_form(build_video_record: Callable
     service = build_service(fake_extraction_repository, fake_video_repository)
 
     asyncio.run(service.save_failure(build_video_record(), reader, "no JSON"))
-    asyncio.run(service.list_waiting(reader.fingerprint))
+    asyncio.run(service.list_waiting(reader.fingerprint, WaitingScope.ALL))
 
     assert fake_extraction_repository.failed == [("video1", "no JSON")]
     assert fake_video_repository.asked_fingerprints == [fake_extraction_repository.failed_producers[0].fingerprint]
+
+
+def test_new_waiting_videos_are_those_of_the_last_week_and_all_takes_those_on_hold_too() -> None:
+    fake_video_repository = FakeVideoRepository()
+    service = build_service(FakeExtractionRepository(), fake_video_repository)
+
+    asyncio.run(service.list_waiting(reader.fingerprint, WaitingScope.NEW))
+    asyncio.run(service.list_waiting(reader.fingerprint, WaitingScope.ALL))
+    waiting_count = asyncio.run(service.count_waiting())
+
+    new_since, everything, count_split = fake_video_repository.asked_published_after
+    assert new_since is not None
+    assert abs(datetime.now(UTC) - timedelta(days=7) - new_since) < timedelta(minutes=1)
+    assert everything is None
+    assert count_split is not None
+    assert abs(count_split - new_since) < timedelta(minutes=1)
+    assert waiting_count == WaitingCount(new=3, on_hold=20)

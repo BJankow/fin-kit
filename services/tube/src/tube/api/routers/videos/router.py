@@ -2,7 +2,8 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, status
 
-from tube.services.extractions import CheckedInsight, build_extraction_schema
+from tube.enums import WaitingScope
+from tube.services.extractions import CheckedInsight, WaitingCount, build_extraction_schema
 from tube.services.videos import TranscriptMissingError, VideoInsight, VideoNotFoundError, VideoService, VideoTranscript
 
 from .exceptions import TranscriptMissingHttp, VideoNotFoundHttp
@@ -43,14 +44,30 @@ def build_router(video_service: VideoService) -> APIRouter:
         fingerprint: Annotated[
             str, Query(description="Version of the reader. Videos it failed on too often are left out.")
         ],
+        scope: Annotated[
+            WaitingScope,
+            Query(
+                description="`new`: only videos published in the last week, as processed on schedule. `all`: also older ones on hold."
+            ),
+        ] = WaitingScope.ALL,
     ) -> list[VideoTranscript]:
-        """List videos of followed channels that have a transcript and were never read.
+        """List videos of followed channels that have a transcript and were never processed.
 
         \f
         :param fingerprint: version of the reader.
+        :param scope: only the new ones, or those on hold too.
         :returns: videos, newest first.
         """
-        return await video_service.list_waiting(fingerprint)
+        return await video_service.list_waiting(fingerprint, scope)
+
+    @router.get("/waiting/count")
+    async def count_waiting() -> WaitingCount:
+        """Count the videos waiting to be processed: new ones and those on hold. Those a reader gave up on are left out.
+
+        \f
+        :returns: the counts.
+        """
+        return await video_service.count_waiting()
 
     @router.get("/{video_id}/transcript")
     async def get_transcript(video_id: str) -> VideoTranscript:

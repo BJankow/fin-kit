@@ -32,6 +32,9 @@ value:
           limit:
             type: javascript
             expr: flow_input.limit
+          scope:
+            type: javascript
+            expr: flow_input.scope
       stop_after_if:
         expr: result.videos.length === 0
         skip_if_stopped: true
@@ -82,6 +85,7 @@ schema:
   order:
     - video_id
     - limit
+    - scope
     - model
   properties:
     video_id:
@@ -92,6 +96,13 @@ schema:
       type: integer
       description: At most this many waiting videos
       default: 1
+    scope:
+      type: string
+      description: 'new: only videos published in the last week, as on schedule. all: also older ones on hold'
+      enum:
+        - new
+        - all
+      default: all
     model:
       type: string
       description: Model the reader uses, as LM Studio spells it

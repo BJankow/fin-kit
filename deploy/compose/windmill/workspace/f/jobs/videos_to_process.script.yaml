@@ -25,6 +25,11 @@ schema:
       description: ''
       default: null
       originalType: string
+    scope:
+      type: string
+      description: ''
+      default: all
+      originalType: string
     video_id:
       type: string
       description: ''

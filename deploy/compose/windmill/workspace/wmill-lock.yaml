@@ -11,5 +11,5 @@ locks:
   f/jobs/save_company_profile: 9e5d800906129e5cd2685e6f410a3ba1ebc06335cf7a649aa514a4ebcfc65d86
   f/jobs/save_extraction: 2c5fa754c6bc323d87e3ee0a2887d9a7f78db9a9f72ab8897ef1dcaa7bfa5cb1
   f/jobs/save_result: 8f3ab9a5fa8c26828a82a1e8aff7e31007c6110488b4f1549eb1cbdce7c88323
-  f/jobs/videos_to_process: 4233f42b2cf3caff6addf84f63438f1846a015e69e6abf6805f9f13d41260a9e
+  f/jobs/videos_to_process: f06b23a3db862fdcea0fc27106d1523898a30f9c92f0b46d1b039b212cfd5145
   f/jobs/weekly_summary__flow+__flow_hash: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a

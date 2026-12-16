@@ -7,7 +7,9 @@ import urllib.request
 from typing import Any
 
 
-def main(reader: str, model: str, provider: str = "local", video_id: str = "", limit: int = 1) -> dict[str, Any]:
+def main(
+    reader: str, model: str, provider: str = "local", video_id: str = "", limit: int = 1, scope: str = "all"
+) -> dict[str, Any]:
     """List the videos with what the reader reads, and the reader as Tube records it.
 
     :param reader: path of the script that reads them.
@@ -15,6 +17,7 @@ def main(reader: str, model: str, provider: str = "local", video_id: str = "", l
     :param provider: who runs the model, as Tube names it.
     :param video_id: read only this video, also one already read; empty for the waiting ones.
     :param limit: at most this many waiting videos.
+    :param scope: `new` for videos of the last week only, as on schedule; `all` also takes those on hold.
     :returns: `reader` for Tube, and `videos`, each with its ID and the message for the reader.
     """
     if not model:
@@ -28,7 +31,9 @@ def main(reader: str, model: str, provider: str = "local", video_id: str = "", l
     if video_id:
         videos = [call_tube(f"videos/{video_id}/transcript")]
     else:
-        videos = call_tube(f"videos/waiting?fingerprint={urllib.parse.quote(fingerprint)}")[:limit]
+        # started through the API the flow passes no defaults, so an empty scope means all
+        query = urllib.parse.urlencode({"fingerprint": fingerprint, "scope": scope or "all"})
+        videos = call_tube(f"videos/waiting?{query}")[:limit]
     return {"reader": reader_record, "videos": [{"id": video["id"], "message": to_message(video)} for video in videos]}
 
 

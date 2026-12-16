@@ -1,6 +1,8 @@
 import hashlib
 import json
+from datetime import UTC, datetime, timedelta
 
+from tube.enums import WaitingScope
 from tube.logger import Logger
 from tube.repositories.extractions import ExtractionRepository, Producer
 from tube.repositories.videos import VideoRecord, VideoRepository
@@ -8,7 +10,7 @@ from tube.schemas import InsightDraft
 
 from .extraction_schema import build_extraction_schema
 from .insight_checker import InsightChecker
-from .schemas import CheckedInsight, Reader
+from .schemas import CheckedInsight, Reader, WaitingCount
 
 logger = Logger(__name__)
 
@@ -17,6 +19,8 @@ class ExtractionService:
     """Stores what readers outside Tube found in videos, keeping only what the transcript supports."""
 
     _max_failures = 3
+    # a video this new is processed on schedule; an older one waits until someone asks
+    _new_for = timedelta(days=7)
 
     def __init__(
         self,
@@ -42,13 +46,26 @@ class ExtractionService:
         schema = json.dumps(build_extraction_schema())
         self._schema_tag = f"schema:{hashlib.sha256(schema.encode()).hexdigest()[:12]}"
 
-    async def list_waiting(self, fingerprint: str) -> list[VideoRecord]:
-        """List videos waiting to be read, newest first. Results made with an older form are left alone.
+    async def list_waiting(self, fingerprint: str, waiting_scope: WaitingScope) -> list[VideoRecord]:
+        """List videos waiting to be processed, newest first. Results made with an older form are left alone.
 
         :param fingerprint: version of the reader; videos it failed on too often are left out.
-        :returns: videos of followed channels that have a transcript and were never read.
+        :param waiting_scope: only the new ones, or those on hold too.
+        :returns: videos of followed channels that have a transcript and were never processed.
         """
-        return await self._video_repository.list_never_read(self._tag(fingerprint), self._max_failures)
+        published_after = self._new_since() if waiting_scope == WaitingScope.NEW else None
+        return await self._video_repository.list_never_read(self._tag(fingerprint), self._max_failures, published_after)
+
+    async def count_waiting(self) -> WaitingCount:
+        """Count the videos waiting to be processed.
+
+        :returns: how many are new and how many on hold; those a reader gave up on are left out.
+        """
+        new, on_hold = await self._video_repository.count_never_read(self._max_failures, self._new_since())
+        return WaitingCount(new=new, on_hold=on_hold)
+
+    def _new_since(self) -> datetime:
+        return datetime.now(UTC) - self._new_for
 
     async def save_extraction(
         self, video_record: VideoRecord, reader: Reader, model_returned: str, insight_draft: InsightDraft

@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import Row, Select, func, select, update
+from sqlalchemy import Row, Select, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -70,11 +70,14 @@ class VideoRepository:
                 .values(transcript=[line.model_dump() for line in transcript])
             )
 
-    async def list_never_read(self, fingerprint: str, max_failures: int) -> list[VideoRecord]:
+    async def list_never_read(
+        self, fingerprint: str, max_failures: int, published_after: datetime | None = None
+    ) -> list[VideoRecord]:
         """List videos of followed channels that have a transcript the LLM has not read yet, newest first.
 
         :param fingerprint: version whose failures count; a new version gets new attempts.
         :param max_failures: leaves out videos that failed this many times.
+        :param published_after: leaves out videos published before; None keeps every one.
         :returns: the videos.
         """
         of_video = select(func.count()).where(ExtractionRow.video_id == VideoRow.id)
@@ -82,7 +85,7 @@ class VideoRepository:
         failures = of_video.where(
             ExtractionRow.status == ExtractionStatus.FAILED, ExtractionRow.fingerprint == fingerprint
         )
-        return await self._list(
+        statement = (
             self._select()
             .where(
                 CreatorRow.is_followed,
@@ -92,6 +95,36 @@ class VideoRepository:
             )
             .order_by(VideoRow.published_at.desc())
         )
+        if published_after is not None:
+            statement = statement.where(VideoRow.published_at >= published_after)
+        return await self._list(statement)
+
+    async def count_never_read(self, max_failures: int, published_after: datetime) -> tuple[int, int]:
+        """Count videos of followed channels that have a transcript the LLM has not read yet.
+
+        :param max_failures: leaves out videos that failed this many times with one version.
+        :param published_after: splits the count at this moment.
+        :returns: how many were published at or after it, and how many before.
+        """
+        done = exists().where(ExtractionRow.video_id == VideoRow.id, ExtractionRow.status == ExtractionStatus.DONE)
+        # any version: the count has no reader to ask for, and a given-up video waits for no one
+        given_up = exists(
+            select(ExtractionRow.fingerprint)
+            .where(ExtractionRow.video_id == VideoRow.id, ExtractionRow.status == ExtractionStatus.FAILED)
+            .group_by(ExtractionRow.fingerprint)
+            .having(func.count() >= max_failures)
+        )
+        is_new = VideoRow.published_at >= published_after
+        async with self._async_sessionmaker() as session:
+            row = (
+                await session.execute(
+                    select(func.count().filter(is_new), func.count().filter(~is_new))
+                    .select_from(VideoRow)
+                    .join(CreatorRow, CreatorRow.id == VideoRow.creator_id)
+                    .where(CreatorRow.is_followed, VideoRow.transcript.is_not(None), ~done, ~given_up)
+                )
+            ).one()
+            return row[0], row[1]
 
     async def list_recent(self, limit: int, creator_id: str | None = None) -> list[VideoRecord]:
         """List the newest videos.

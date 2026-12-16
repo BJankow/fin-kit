@@ -29,7 +29,10 @@ runs, with what it did or why it failed:
 2. In the same discovery Tube downloads their captions, Polish or English. A video without
    captions is tried again for 7 days.
 3. Process: `f/jobs/process_videos` takes the videos waiting in Tube, has a model fill in
-   [Tube's form](#the-form) for each one, and sends the answers back.
+   [Tube's form](#the-form) for each one, and sends the answers back. On schedule it takes only
+   new videos, published in the last week; older ones, such as a new channel's back catalogue,
+   stay on hold until a run started by hand asks for all, so a backlog never runs the model by
+   itself.
 4. Tube looks up every quote in the transcript and takes the timestamp from there. A quote
    it cannot find is rejected, and a company left without quotes is dropped with it.
 5. The result is saved.
@@ -156,8 +159,11 @@ They are described in [models/](src/tube/db/models/) and created by
   - `GET /api/videos/extraction-schema`: the JSON schema the reader fills in, its fields in the
     order to write them (evidence before verdicts). A reader passes it to the model as is: a copy
     stored in Windmill would come back with its fields sorted
-  - `GET /api/videos/waiting?fingerprint=...`: videos of followed channels with a transcript
-    and no result yet, the transcript as plain text
+  - `GET /api/videos/waiting?fingerprint=...&scope=...`: videos of followed channels with a
+    transcript and no result yet, newest first, the transcript as plain text; `scope=new` gives
+    only those published in the last week, `all` (the default) also those on hold
+  - `GET /api/videos/waiting/count`: how many videos wait, `new` and `on_hold`; videos a reader
+    gave up on are left out
   - `GET /api/videos/{video_id}/transcript`: the same for one video, also one already processed, to
     process it again
   - `PUT /api/videos/{video_id}/extraction`: stores the reader's answer as the video's current

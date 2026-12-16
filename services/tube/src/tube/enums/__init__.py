@@ -10,6 +10,7 @@ from .provider import Provider
 from .risk_flag import RiskFlag
 from .signal import Signal
 from .stance import Stance
+from .waiting_scope import WaitingScope
 
 __all__ = [
     "Action",
@@ -24,4 +25,5 @@ __all__ = [
     "RiskFlag",
     "Signal",
     "Stance",
+    "WaitingScope",
 ]

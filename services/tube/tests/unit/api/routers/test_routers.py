@@ -19,6 +19,7 @@ from tube.enums import (
     RiskFlag,
     Signal,
     Stance,
+    WaitingScope,
 )
 from tube.repositories.company_profiles import CompanyProfile, CompanyProfileRecord, CompanyToProfile
 from tube.repositories.creators import CreatorRecord, CreatorSummary
@@ -42,7 +43,7 @@ from tube.services.channels import (
     VideoDiscoverer,
 )
 from tube.services.company_profiles import CompanyProfileService
-from tube.services.extractions import CheckedInsight, InsightChecker, Reader
+from tube.services.extractions import CheckedInsight, InsightChecker, Reader, WaitingCount
 from tube.services.ideas import Idea, IdeaService
 from tube.services.prices import PriceService, PriceToFetch
 from tube.services.videos import (
@@ -113,17 +114,21 @@ class FakeVideoService:
         ]
         return CompanyList(companies=[company_record], unconfirmed=unconfirmed)
 
-    async def list_waiting(self, fingerprint: str) -> list[VideoTranscript]:
+    async def list_waiting(self, fingerprint: str, waiting_scope: WaitingScope) -> list[VideoTranscript]:
+        self.waiting_scope = waiting_scope
         return [
             VideoTranscript(
                 id="video1", title="Title", creator_name="Creator", published_on=date(2026, 11, 28), transcript="Text"
             )
         ]
 
+    async def count_waiting(self) -> WaitingCount:
+        return WaitingCount(new=3, on_hold=20)
+
     async def get_transcript(self, video_id: str) -> VideoTranscript:
         if self.raises:
             raise self.raises
-        return (await self.list_waiting(""))[0]
+        return (await self.list_waiting("", WaitingScope.ALL))[0]
 
     async def save_extraction(
         self, video_id: str, reader: Reader, model_returned: str, insight_draft: InsightDraft
@@ -349,6 +354,17 @@ def test_waiting_videos_need_the_readers_version() -> None:
     client = build_client(FakeVideoService([]))
     assert client.get("/api/videos/waiting").status_code == 422
     assert client.get("/api/videos/waiting", params={"fingerprint": "agent-hash"}).json()[0]["transcript"] == "Text"
+
+
+def test_waiting_videos_are_all_unless_only_new_ones_are_asked_for() -> None:
+    fake_video_service = FakeVideoService([])
+    client = build_client(fake_video_service)
+    client.get("/api/videos/waiting", params={"fingerprint": "agent-hash"})
+    assert fake_video_service.waiting_scope == WaitingScope.ALL
+    client.get("/api/videos/waiting", params={"fingerprint": "agent-hash", "scope": "new"})
+    assert fake_video_service.waiting_scope == WaitingScope.NEW
+    assert client.get("/api/videos/waiting", params={"fingerprint": "agent-hash", "scope": "old"}).status_code == 422
+    assert client.get("/api/videos/waiting/count").json() == {"new": 3, "on_hold": 20}
 
 
 def test_extraction_from_a_reader_is_saved(insight_draft: InsightDraft) -> None:

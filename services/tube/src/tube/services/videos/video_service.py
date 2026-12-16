@@ -1,11 +1,11 @@
 from datetime import UTC, datetime
 
-from tube.enums import CompanyOrder, Period
+from tube.enums import CompanyOrder, Period, WaitingScope
 from tube.repositories.company_profiles import CompanyProfileRecord, CompanyProfileRepository
 from tube.repositories.extractions import CompanyRecord, ExtractionRepository, MentionRecord
 from tube.repositories.videos import VideoRecord, VideoRepository
 from tube.schemas import InsightDraft
-from tube.services.extractions import CheckedInsight, ExtractionService, Reader
+from tube.services.extractions import CheckedInsight, ExtractionService, Reader, WaitingCount
 
 from .build_spelling_map import build_spelling_map
 from .exceptions import TranscriptMissingError, VideoNotFoundError
@@ -101,16 +101,24 @@ class VideoService:
             unconfirmed=await self._extraction_repository.list_unconfirmed(published_after),
         )
 
-    async def list_waiting(self, fingerprint: str) -> list[VideoTranscript]:
-        """List videos waiting to be read, with their transcripts as text.
+    async def list_waiting(self, fingerprint: str, waiting_scope: WaitingScope) -> list[VideoTranscript]:
+        """List videos waiting to be processed, with their transcripts as text.
 
         :param fingerprint: version of the reader; videos it failed on too often are left out.
+        :param waiting_scope: only the new ones, or those on hold too.
         :returns: videos, newest first.
         """
         return [
             self._to_video_transcript(video_record)
-            for video_record in await self._extraction_service.list_waiting(fingerprint)
+            for video_record in await self._extraction_service.list_waiting(fingerprint, waiting_scope)
         ]
+
+    async def count_waiting(self) -> WaitingCount:
+        """Count the videos waiting to be processed.
+
+        :returns: how many are new and how many on hold.
+        """
+        return await self._extraction_service.count_waiting()
 
     async def get_transcript(self, video_id: str) -> VideoTranscript:
         """Give one video with its transcript as text, read or not.

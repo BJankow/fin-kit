@@ -1,6 +1,7 @@
 summary: 5 minutes after each discovery
 args:
   limit: 20
+  scope: new
   model: qwen/qwen3.8-27b
   video_id: ''
 cron_version: v2
