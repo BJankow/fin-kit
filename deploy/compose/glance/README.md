@@ -2,8 +2,9 @@
 
 Back to [README](../../../README.md).
 
-The panel of fin-kit, with three pages: **World** shows exchange rates, prices and news,
-**Insights** shows what followed YouTube channels say about companies, and **Status** shows
+The panel of fin-kit, with three pages: **Insights**, the first, shows what followed YouTube
+channels say about companies, opening on Tube's Signals tab; **World** shows exchange rates,
+prices and news; and **Status** shows
 whether what they need is running. It is the
 ready-made [Glance](https://github.com/glanceapp/glance) image, so there is no code here,
 only settings. Start it as in [Docker Compose](../README.md).
