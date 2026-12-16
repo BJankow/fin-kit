@@ -1,13 +1,13 @@
 from pathlib import Path
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from tube.enums import CompanyOrder, Period
 from tube.services.channels import ChannelService
-from tube.services.ideas import IdeaService
 from tube.services.processing import ProcessingService
+from tube.services.signals import SignalService
 from tube.services.videos import VideoService, build_spelling_map
 
 from .ago import ago
@@ -17,14 +17,14 @@ from .respell import respell
 def build_router(
     video_service: VideoService,
     channel_service: ChannelService,
-    idea_service: IdeaService,
+    signal_service: SignalService,
     processing_service: ProcessingService,
 ) -> APIRouter:
     """Build the pages shown in Glance.
 
     :param video_service: gives them videos and companies.
     :param channel_service: gives them the followed channels.
-    :param idea_service: sets the companies' opinions against their prices.
+    :param signal_service: sets the companies' opinions against their prices.
     :param processing_service: says how the processing step stands.
     :returns: the router.
     """
@@ -34,6 +34,14 @@ def build_router(
     templates.env.filters["ago"] = ago
 
     @router.get("/")
+    async def open_first_tab() -> RedirectResponse:
+        """Open the first tab, Signals, as Glance's Insights page does.
+
+        :returns: the redirect.
+        """
+        return RedirectResponse("/signals")
+
+    @router.get("/newest")
     async def show_insights(request: Request) -> HTMLResponse:
         """Show the newest videos with their companies.
 
@@ -70,17 +78,17 @@ def build_router(
             },
         )
 
-    @router.get("/ideas")
-    async def show_ideas(request: Request, period: Period = Period.QUARTER) -> HTMLResponse:
+    @router.get("/signals")
+    async def show_signals(request: Request, period: Period = Period.QUARTER) -> HTMLResponse:
         """Show the companies with their opinions set against their prices, what stands out first.
 
         :param request: the request.
         :param period: counts only videos published within it.
         :returns: the page.
         """
-        ideas = await idea_service.list_ideas(period)
+        company_signals = await signal_service.list_company_signals(period)
         return templates.TemplateResponse(
-            request, "ideas.html", {"ideas": ideas, "period": period, "periods": list(Period)}
+            request, "signals.html", {"company_signals": company_signals, "period": period, "periods": list(Period)}
         )
 
     @router.get("/companies/{company_key}")

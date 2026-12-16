@@ -7,7 +7,7 @@ from tube.repositories.extractions import CompanyRecord
 from tube.repositories.prices import DailyPrice
 
 
-class Idea(BaseModel):
+class CompanySignal(BaseModel):
     """A company with its opinions set against its price, and what that is worth a look for."""
 
     company: CompanyRecord = Field(..., description="The company, its listing and each video's view of it.")

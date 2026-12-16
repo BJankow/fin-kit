@@ -90,7 +90,8 @@ They are described in [models/](src/tube/db/models/) and created by
 
 ## API
 
-- `GET /`: the Newest tab shown in Glance, a list in the style of Glance's own: per video the
+- `GET /`: opens the first tab, Signals, which Glance's Insights page shows first
+- `GET /newest`: the Newest tab, a list in the style of Glance's own: per video the
   YouTube thumbnail with the watch score in its corner (gold from 7, dim up to 4), the title, the
   companies a stock listing confirmed, under the listing's name, with an arrow for the creator's
   opinion (bullish or bearish first, neutral after; then the strongest words, then the most quoted)
@@ -119,7 +120,7 @@ They are described in [models/](src/tube/db/models/) and created by
   The links keep the search words (`?find=`)
 - `GET /companies/{company_key}`: everything said about one company, as a page, headed by its
   listing's name; a listing's ticker gathers the mentions under every spelling it confirmed
-- `GET /ideas`: the Ideas tab, the companies of the Companies tab (same `?period=`, 3 months by
+- `GET /signals`: the Signals tab, the first one, the companies of the Companies tab (same `?period=`, 3 months by
   default) with what the price did since the videos praised them. The price at a call is the
   adjusted close of the day the video came out, or the last trading day before it. The change
   compares the newest close with the mean of the bullish calls' prices. Code, not the model, sets

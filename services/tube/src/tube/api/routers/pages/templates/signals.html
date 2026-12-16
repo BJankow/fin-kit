@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "macros.html" as macros %}
-{% block title %}Ideas{% endblock %}
+{% block title %}Signals{% endblock %}
 {% block content %}
 {% set period_labels = {"month": "1 month", "quarter": "3 months", "year": "1 year", "all": "All"} %}
 {% set signal_labels = {"cheaper_than_praised": "cheaper than when praised", "opinion_turning": "opinion turning", "ran_up_since_praised": "ran up since praised"} %}
@@ -21,8 +21,8 @@
     ("", "Both adjusted for splits and dividends. The ⓘ in each row shows its numbers."),
   ]),
   ("Signal", [
-    ("Cheaper than when praised", "more bullish videos than bearish, and since praised −5% or lower. A bargain, or an idea that failed."),
-    ("Ran up since praised", "the same, +5% or higher. Part of the idea may be in the price already."),
+    ("Cheaper than when praised", "more bullish videos than bearish, and since praised −5% or lower. A bargain, or a call that failed."),
+    ("Ran up since praised", "the same, +5% or higher. Part of the call may be in the price already."),
     ("Opinion turning", "the newest video is less bullish than those before it: its score at least 0.5 below their average."),
     ("", "Score: bullish +1, neutral 0, bearish −1. The ⓘ in each row shows each check with its numbers."),
   ]),
@@ -38,11 +38,11 @@
 ] %}
 {% set info_icon %}<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v5M8 4.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>{% endset %}
 <article>
-  <p class="dim note">Facts to look at, not tips: a price below the bullish videos may mean a bargain or an idea that failed. Each signal is computed from the videos and the daily closes, never by a model.</p>
+  <p class="dim note">Facts to look at, not tips: a price below the bullish videos may mean a bargain or a call that failed. Each signal is computed from the videos and the daily closes, never by a model.</p>
   <div class="period">Videos from
     {% for each_period in periods %}<a href="?period={{ each_period }}" {% if each_period == period %}aria-current="true"{% endif %}>{{ period_labels[each_period] }}</a>{% endfor %}
   </div>
-  {% if ideas %}
+  {% if company_signals %}
   <table>
     <thead><tr>
       {% for heading, meaning in columns %}
@@ -50,9 +50,9 @@
       {% endfor %}
     </tr></thead>
     <tbody>
-    {% for idea in ideas %}
-    {% set company = idea.company %}
-    {% set latest = idea.latest_price %}
+    {% for company_signal in company_signals %}
+    {% set company = company_signal.company %}
+    {% set latest = company_signal.latest_price %}
     {% set currency = company.profile.currency if company.profile and company.profile.currency else "" %}
     <tr>
       <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.shown_name }}</a>
@@ -60,10 +60,10 @@
           {{ info_icon }}
           <span class="pop opinions-pop">
             <span class="name">{{ company.shown_name }} <span class="dim">{{ company.shown_ticker }}</span></span>
-            {{ macros.sparkline(idea.prices, idea.marks) }}
-            {% if latest %}<span class="dim">From {{ idea.prices[0].day.strftime("%d %b") }} to {{ latest.day.strftime("%d %b %Y") }}; now {{ "%.2f" | format(latest.close) }} {{ currency }}</span>{% else %}<span class="dim">No prices fetched yet.</span>{% endif %}
+            {{ macros.sparkline(company_signal.prices, company_signal.marks) }}
+            {% if latest %}<span class="dim">From {{ company_signal.prices[0].day.strftime("%d %b") }} to {{ latest.day.strftime("%d %b %Y") }}; now {{ "%.2f" | format(latest.close) }} {{ currency }}</span>{% else %}<span class="dim">No prices fetched yet.</span>{% endif %}
             {% for opinion in company.opinions | sort(attribute="published_at", reverse=true) %}
-            {% set call = idea.call_prices.get(opinion.video_id) %}
+            {% set call = company_signal.call_prices.get(opinion.video_id) %}
             <a class="opinion" href="https://www.youtube.com/watch?v={{ opinion.video_id | urlencode }}&amp;t={{ opinion.timestamp_s }}s" target="_blank" rel="noopener"><span class="{{ opinion.stance }}">{{ opinion.stance }}</span> {{ opinion.video_title | truncate(60) }} <span class="dim">{{ opinion.published_at.strftime("%d %b") }}{% if call %} &middot; at {{ "%.2f" | format(call.close) }}{% endif %}</span></a>
             {% endfor %}
           </span>
@@ -76,32 +76,32 @@
         {%- endfor %}
         <div class="dim">{{ company.creators }} channel{{ "s" if company.creators != 1 }}</div>
       </td>
-      {% set change = idea.change_since_praised %}
+      {% set change = company_signal.change_since_praised %}
       {% set bullish = company.stances.get("bullish").videos if company.stances.get("bullish") else 0 %}
       {% set bearish = company.stances.get("bearish").videos if company.stances.get("bearish") else 0 %}
       <td class="change">{% if change is not none %}{{ "%+.1f" | format(change * 100) }}%
         <span class="peek info" tabindex="0" aria-label="How the change of {{ company.shown_name }} adds up">{{ info_icon }}
           <span class="pop">
-            <span>{{ "%.2f" | format(latest.adjusted_close) }} ÷ {{ "%.2f" | format(idea.praised_price) }} − 1 = {{ "%+.1f" | format(change * 100) }}%</span>
+            <span>{{ "%.2f" | format(latest.adjusted_close) }} ÷ {{ "%.2f" | format(company_signal.praised_price) }} − 1 = {{ "%+.1f" | format(change * 100) }}%</span>
             <span class="dim">Newest close ({{ latest.day.strftime("%d %b") }}) ÷ praised price, the average close on the days of its {{ bullish }} bullish video{{ "s" if bullish != 1 }}; both adjusted for splits and dividends, so they may differ a little from the prices traded.</span>
           </span>
         </span>{% else %}<span class="dim">&ndash;</span>{% endif %}
         {% if latest %}<div class="dim">now {{ "%.2f" | format(latest.close) }} {{ currency }}</div>{% endif %}</td>
-      <td>{% for signal in idea.signals %}<span class="tag {{ 'warn' if signal == 'opinion_turning' else ('bullish' if signal == 'cheaper_than_praised' else '') }}">{{ signal_labels[signal] }}</span> {% else %}<span class="dim">&ndash;</span>{% endfor %}
+      <td>{% for signal in company_signal.signals %}<span class="tag {{ 'warn' if signal == 'opinion_turning' else ('bullish' if signal == 'cheaper_than_praised' else '') }}">{{ signal_labels[signal] }}</span> {% else %}<span class="dim">&ndash;</span>{% endfor %}
         <span class="peek info" tabindex="0" aria-label="Signal checks of {{ company.shown_name }}">{{ info_icon }}
           <span class="pop">
             {% set change_text = "%+.1f%%" | format(change * 100) if change is not none else "no price" %}
-            <span>{{ "✓" if "cheaper_than_praised" in idea.signals else "✗" }} Cheaper than when praised: {{ bullish }} bullish &gt; {{ bearish }} bearish, and {{ change_text }} ≤ −5%</span>
-            <span>{{ "✓" if "ran_up_since_praised" in idea.signals else "✗" }} Ran up since praised: {{ bullish }} bullish &gt; {{ bearish }} bearish, and {{ change_text }} ≥ +5%</span>
-            {% if idea.older_score is not none %}
-            <span>{{ "✓" if "opinion_turning" in idea.signals else "✗" }} Opinion turning: newest {{ "%+d" | format(idea.newest_score) }} ≤ {{ "%+.2f" | format(idea.older_score) }} − 0.5 = {{ "%+.2f" | format(idea.older_score - 0.5) }}</span>
-            <span class="dim">Scores: bullish +1, neutral 0, bearish −1; {{ "%+.2f" | format(idea.older_score) }} is the average of the {{ company.opinions | length - 1 }} video{{ "s" if company.opinions | length != 2 }} before the newest.</span>
+            <span>{{ "✓" if "cheaper_than_praised" in company_signal.signals else "✗" }} Cheaper than when praised: {{ bullish }} bullish &gt; {{ bearish }} bearish, and {{ change_text }} ≤ −5%</span>
+            <span>{{ "✓" if "ran_up_since_praised" in company_signal.signals else "✗" }} Ran up since praised: {{ bullish }} bullish &gt; {{ bearish }} bearish, and {{ change_text }} ≥ +5%</span>
+            {% if company_signal.older_score is not none %}
+            <span>{{ "✓" if "opinion_turning" in company_signal.signals else "✗" }} Opinion turning: newest {{ "%+d" | format(company_signal.newest_score) }} ≤ {{ "%+.2f" | format(company_signal.older_score) }} − 0.5 = {{ "%+.2f" | format(company_signal.older_score - 0.5) }}</span>
+            <span class="dim">Scores: bullish +1, neutral 0, bearish −1; {{ "%+.2f" | format(company_signal.older_score) }} is the average of the {{ company.opinions | length - 1 }} video{{ "s" if company.opinions | length != 2 }} before the newest.</span>
             {% else %}<span>✗ Opinion turning: one video, nothing to compare with</span>{% endif %}
           </span>
         </span></td>
-      <td>{% if idea.horizon %}{{ horizon_labels[idea.horizon] }}{% else %}<span class="dim">not said</span>{% endif %}</td>
+      <td>{% if company_signal.horizon %}{{ horizon_labels[company_signal.horizon] }}{% else %}<span class="dim">not said</span>{% endif %}</td>
       <td>
-        {% for flag in idea.flags %}<span class="tag">{{ flag_labels[flag] }}</span> {% endfor %}
+        {% for flag in company_signal.flags %}<span class="tag">{{ flag_labels[flag] }}</span> {% endfor %}
         {% set named = company.opinions | map(attribute="risks") | sum(start=[]) %}
         {% if named %}
         <span class="peek info" tabindex="0" aria-label="Risks named for {{ company.shown_name }}"><span class="dim">{{ named | length }} named</span>

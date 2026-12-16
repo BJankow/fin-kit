@@ -123,9 +123,9 @@
 {# ?bare: embedded on its own, as on Glance's Status page, with no tabs around it #}
 {% if "bare" not in request.query_params %}
 <nav>
-  <a href="/" {% if path == "/" %}aria-current="page"{% endif %}>Newest</a>
+  <a href="/signals" {% if path == "/signals" %}aria-current="page"{% endif %}>Signals</a>
+  <a href="/newest" {% if path == "/newest" %}aria-current="page"{% endif %}>Newest</a>
   <a href="/companies" {% if path.startswith("/companies") %}aria-current="page"{% endif %}>Companies</a>
-  <a href="/ideas" {% if path == "/ideas" %}aria-current="page"{% endif %}>Ideas</a>
   <a href="/channels" {% if path.startswith("/channels") %}aria-current="page"{% endif %}>Channels</a>
   <a href="/settings" {% if path == "/settings" %}aria-current="page"{% endif %}>Settings</a>
   {# a new tab: inside Glance the docs would be squeezed into Tube's box #}

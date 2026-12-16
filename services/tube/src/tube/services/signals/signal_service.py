@@ -7,7 +7,7 @@ from tube.repositories.extractions import CompanyRecord, OpinionRecord
 from tube.repositories.prices import DailyPrice, PriceRepository
 from tube.services.videos import VideoService
 
-from .schemas import Idea
+from .schemas import CompanySignal
 
 # a move smaller than this is daily noise for most shares, not a change since the call
 _MOVE = 0.05
@@ -19,7 +19,7 @@ _STANCE_SCORE = {Stance.BULLISH: 1, Stance.BEARISH: -1}
 _SIGNAL_ORDER = [Signal.CHEAPER_THAN_PRAISED, Signal.OPINION_TURNING, Signal.RAN_UP_SINCE_PRAISED]
 
 
-class IdeaService:
+class SignalService:
     """Sets what the videos say about each company against its price, so what stands out shows first."""
 
     def __init__(self, video_service: VideoService, price_repository: PriceRepository) -> None:
@@ -31,11 +31,11 @@ class IdeaService:
         self._video_service = video_service
         self._price_repository = price_repository
 
-    async def list_ideas(self, period: Period = Period.QUARTER) -> list[Idea]:
+    async def list_company_signals(self, period: Period = Period.QUARTER) -> list[CompanySignal]:
         """List every confirmed company with an opinion in the period, set against its price.
 
         :param period: counts only videos published within it.
-        :returns: ideas with a signal first (cheaper than praised, the biggest drop first; then opinion turning;
+        :returns: the companies, those with a signal first (cheaper than praised, the biggest drop first; then opinion turning;
             then ran up), then the rest by best opinion.
         """
         company_records = (await self._video_service.list_companies(period, CompanyOrder.BALANCE)).companies
@@ -45,12 +45,13 @@ class IdeaService:
         closes = await self._price_repository.list_closes(
             [company_record.key for company_record in company_records], min(opinion_days) - _LEAD
         )
-        ideas = [
-            self._to_idea(company_record, closes.get(company_record.key, [])) for company_record in company_records
+        company_signals = [
+            self._to_company_signal(company_record, closes.get(company_record.key, []))
+            for company_record in company_records
         ]
-        return sorted(ideas, key=_order)
+        return sorted(company_signals, key=_order)
 
-    def _to_idea(self, company_record: CompanyRecord, prices: list[DailyPrice]) -> Idea:
+    def _to_company_signal(self, company_record: CompanyRecord, prices: list[DailyPrice]) -> CompanySignal:
         call_prices = {
             opinion.video_id: price
             for opinion in company_record.opinions
@@ -64,7 +65,7 @@ class IdeaService:
         praised_price = mean(bullish_calls) if bullish_calls else None
         change = prices[-1].adjusted_close / praised_price - 1 if prices and praised_price else None
         newest_score, older_score = _scores(company_record.opinions)
-        return Idea(
+        return CompanySignal(
             company=company_record,
             prices=prices,
             call_prices=call_prices,
@@ -132,9 +133,9 @@ def _flags(company_record: CompanyRecord) -> list[RiskFlag]:
     return flags
 
 
-def _order(idea: Idea) -> tuple[int, float, int]:
-    first_signal = min((_SIGNAL_ORDER.index(signal) for signal in idea.signals), default=len(_SIGNAL_ORDER))
-    change = idea.change_since_praised
+def _order(company_signal: CompanySignal) -> tuple[int, float, int]:
+    first_signal = min((_SIGNAL_ORDER.index(signal) for signal in company_signal.signals), default=len(_SIGNAL_ORDER))
+    change = company_signal.change_since_praised
     # within cheaper than praised, the biggest drop first; elsewhere by best opinion
     by_change = change if change is not None and first_signal == 0 else 0.0
-    return first_signal, by_change, -idea.company.balance
+    return first_signal, by_change, -company_signal.company.balance

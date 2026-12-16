@@ -48,7 +48,6 @@ from tube.services.channels import (
 )
 from tube.services.company_profiles import CompanyProfileService
 from tube.services.extractions import CheckedInsight, InsightChecker, QueuedVideo, Reader, WaitingCount
-from tube.services.ideas import Idea, IdeaService
 from tube.services.prices import PriceService, PriceToFetch
 from tube.services.processing import (
     LocalServer,
@@ -58,6 +57,7 @@ from tube.services.processing import (
     ProcessingService,
     ProcessingStatus,
 )
+from tube.services.signals import CompanySignal, SignalService
 from tube.services.videos import (
     CompanyList,
     TranscriptMissingError,
@@ -229,18 +229,18 @@ class FakeProcessingService:
         )
 
 
-class FakeIdeaService:
+class FakeSignalService:
     def __init__(self, fake_video_service: "FakeVideoService") -> None:
         self.fake_video_service = fake_video_service
 
-    async def list_ideas(self, period: Period = Period.QUARTER) -> list[Idea]:
+    async def list_company_signals(self, period: Period = Period.QUARTER) -> list[CompanySignal]:
         company_record = (await self.fake_video_service.list_companies(period)).companies[0]
         prices = [
             DailyPrice(day=date(2026, 11, 27), close=120.0, adjusted_close=120.0),
             DailyPrice(day=date(2026, 12, 15), close=100.0, adjusted_close=100.0),
         ]
         return [
-            Idea(
+            CompanySignal(
                 company=company_record,
                 prices=prices,
                 call_prices={"video1": prices[0]},
@@ -370,15 +370,15 @@ def build_client(
     app.include_router(channels.build_router(channel_service), prefix="/api")
     app.include_router(companies.build_router(video_service, company_profile_service), prefix="/api")
     app.include_router(prices.build_router(cast(PriceService, fake_price_service or FakePriceService())), prefix="/api")
-    idea_service = cast(IdeaService, FakeIdeaService(fake_video_service))
+    signal_service = cast(SignalService, FakeSignalService(fake_video_service))
     processing_service = cast(ProcessingService, fake_processing_service or FakeProcessingService())
     app.include_router(processing.build_router(processing_service), prefix="/api")
-    app.include_router(pages.build_router(video_service, channel_service, idea_service, processing_service))
+    app.include_router(pages.build_router(video_service, channel_service, signal_service, processing_service))
     return TestClient(app)
 
 
 def test_page_shows_company_source_and_version(video_insight: VideoInsight) -> None:
-    page = build_client(FakeVideoService([video_insight])).get("/").text
+    page = build_client(FakeVideoService([video_insight])).get("/newest").text
     assert "/companies/SNT.WA" in page
     assert "watch?v=video1&amp;t=10s" in page
     assert 'aria-label="How this was read"' in page
@@ -392,10 +392,10 @@ def test_page_shows_company_source_and_version(video_insight: VideoInsight) -> N
 
 
 def test_newest_shows_only_confirmed_companies_under_their_listings_name(video_insight: VideoInsight) -> None:
-    page = build_client(FakeVideoService([video_insight])).get("/").text
+    page = build_client(FakeVideoService([video_insight])).get("/newest").text
     assert '<a href="/companies/SNT.WA">Synektik Spolka Akcyjna</a>' in page
     unconfirmed = video_insight.model_copy(update={"listings": {}})
-    assert "Synektik" not in build_client(FakeVideoService([unconfirmed])).get("/").text
+    assert "Synektik" not in build_client(FakeVideoService([unconfirmed])).get("/newest").text
 
 
 def test_company_page_is_headed_by_its_listing(video_insight: VideoInsight) -> None:
@@ -503,7 +503,7 @@ def test_channel_page_lists_only_its_videos_with_the_tab_marked(video_insight: V
     assert "Newest videos of" in page
     assert "watch?v=video1" in page
     assert '<a href="/channels" aria-current="page">' in page
-    assert 'href="/channels/UC1"' in client.get("/").text
+    assert 'href="/channels/UC1"' in client.get("/newest").text
     assert 'href="/channels/UC1"' in client.get("/channels").text
     assert client.get("/channels/UC9").status_code == 404
 
@@ -662,9 +662,17 @@ def _synektik_listing() -> CompanyProfileRecord:
     )
 
 
-def test_ideas_page_shows_the_change_since_praised_its_signal_and_its_risks() -> None:
-    page = build_client(FakeVideoService([])).get("/ideas").text
-    assert '<a href="/ideas" aria-current="page">Ideas</a>' in page
+def test_signals_is_the_first_tab_and_the_root_opens_it() -> None:
+    client = build_client(FakeVideoService([]))
+    response = client.get("/", follow_redirects=False)
+    assert response.headers["location"] == "/signals"
+    page = client.get("/newest").text
+    assert page.index('href="/signals"') < page.index('href="/newest"') < page.index('href="/companies"')
+
+
+def test_signals_page_shows_the_change_since_praised_its_signal_and_its_risks() -> None:
+    page = build_client(FakeVideoService([])).get("/signals").text
+    assert '<a href="/signals" aria-current="page">Signals</a>' in page
     assert "-16.7%" in page
     assert "cheaper than when praised" in page
     assert "one voice" in page

@@ -74,7 +74,7 @@
 {%- else %}{{ amount }}{% endif -%}
 {%- endmacro %}
 
-{# a column heading with an ⓘ whose pop-up holds one line per point, as on the Ideas tab #}
+{# a column heading with an ⓘ whose pop-up holds one line per point, as on the Signals tab #}
 {% macro info_heading(heading, lines, end=False) -%}
 <th>{{ heading }}<span class="peek info" tabindex="0" aria-label="About {{ heading }}"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v5M8 4.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="pop{% if end %} end{% endif %}">{% for line in lines %}<span>{{ line }}</span>{% endfor %}</span></span></th>
 {%- endmacro %}

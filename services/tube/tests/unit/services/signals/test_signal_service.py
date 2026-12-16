@@ -5,7 +5,7 @@ from typing import cast
 from tube.enums import Answer, CompanyOrder, Conviction, HoldingPeriod, Period, RiskFlag, Signal, Stance
 from tube.repositories.extractions import CompanyRecord, OpinionRecord, StanceCount
 from tube.repositories.prices import DailyPrice, PriceRepository
-from tube.services.ideas import Idea, IdeaService
+from tube.services.signals import CompanySignal, SignalService
 from tube.services.videos import CompanyList, VideoService
 
 # trading days: the 5th and 6th are a weekend
@@ -69,39 +69,45 @@ class FakePriceRepository:
         return {symbol: self.closes[symbol] for symbol in symbols if symbol in self.closes}
 
 
-def _list_ideas(company_records: list[CompanyRecord], closes: dict[str, list[float]]) -> list[Idea]:
-    idea_service = IdeaService(
+def _list_company_signals(company_records: list[CompanyRecord], closes: dict[str, list[float]]) -> list[CompanySignal]:
+    signal_service = SignalService(
         cast(VideoService, FakeVideoService(company_records)), cast(PriceRepository, FakePriceRepository(closes))
     )
-    return asyncio.run(idea_service.list_ideas())
+    return asyncio.run(signal_service.list_company_signals())
 
 
 def test_a_price_below_the_bullish_calls_is_cheaper_than_praised_with_a_weekend_call_at_fridays_close() -> None:
     praised = _company("DOWN", [_opinion("a", 1, Stance.BULLISH), _opinion("b", 5, Stance.BULLISH)])
-    (idea,) = _list_ideas([praised], {"DOWN": [100, 100, 100, 100, 90, 90]})
-    assert idea.call_prices["b"].day == date(2026, 12, 4)
-    assert round(idea.change_since_praised or 0, 3) == -0.1
-    assert idea.signals == [Signal.CHEAPER_THAN_PRAISED]
-    assert idea.marks == {date(2026, 12, 1): Stance.BULLISH, date(2026, 12, 4): Stance.BULLISH}
+    (company_signal,) = _list_company_signals([praised], {"DOWN": [100, 100, 100, 100, 90, 90]})
+    assert company_signal.call_prices["b"].day == date(2026, 12, 4)
+    assert round(company_signal.change_since_praised or 0, 3) == -0.1
+    assert company_signal.signals == [Signal.CHEAPER_THAN_PRAISED]
+    assert company_signal.marks == {date(2026, 12, 1): Stance.BULLISH, date(2026, 12, 4): Stance.BULLISH}
 
 
 def test_a_newest_video_less_bullish_turns_the_opinion_and_a_rise_ran_up() -> None:
     opinions = [_opinion("a", 1, Stance.BULLISH), _opinion("b", 2, Stance.BULLISH), _opinion("c", 7, Stance.NEUTRAL)]
-    (idea,) = _list_ideas([_company("UP", opinions)], {"UP": [100, 100, 100, 110, 110, 110]})
-    assert idea.signals == [Signal.OPINION_TURNING, Signal.RAN_UP_SINCE_PRAISED]
-    assert (idea.praised_price, idea.newest_score, idea.older_score) == (100, 0, 1)
+    (company_signal,) = _list_company_signals([_company("UP", opinions)], {"UP": [100, 100, 100, 110, 110, 110]})
+    assert company_signal.signals == [Signal.OPINION_TURNING, Signal.RAN_UP_SINCE_PRAISED]
+    assert (company_signal.praised_price, company_signal.newest_score, company_signal.older_score) == (100, 0, 1)
 
 
 def test_signals_come_first_the_biggest_drop_first_and_flags_say_one_voice_and_payment() -> None:
     quiet = _company("QUIET", [_opinion("q", 1, Stance.BULLISH)])
     small_drop = _company("SMALL", [_opinion("s", 1, Stance.BULLISH)])
     big_drop = _company("BIG", [_opinion("g", 1, Stance.BULLISH, paid=Answer.YES)])
-    ideas = _list_ideas([quiet, small_drop, big_drop], {"QUIET": [100, 101], "SMALL": [100, 94], "BIG": [100, 70]})
-    assert [idea.company.key for idea in ideas] == ["BIG", "SMALL", "QUIET"]
-    assert ideas[0].flags == [RiskFlag.ONE_VOICE, RiskFlag.PAYS_CREATOR]
-    assert ideas[0].horizon == HoldingPeriod.LONG
+    company_signals = _list_company_signals(
+        [quiet, small_drop, big_drop], {"QUIET": [100, 101], "SMALL": [100, 94], "BIG": [100, 70]}
+    )
+    assert [company_signal.company.key for company_signal in company_signals] == ["BIG", "SMALL", "QUIET"]
+    assert company_signals[0].flags == [RiskFlag.ONE_VOICE, RiskFlag.PAYS_CREATOR]
+    assert company_signals[0].horizon == HoldingPeriod.LONG
 
 
 def test_no_price_yet_gives_no_change_and_no_signal() -> None:
-    (idea,) = _list_ideas([_company("NEW", [_opinion("n", 1, Stance.BULLISH)])], {})
-    assert (idea.change_since_praised, idea.signals, idea.latest_price) == (None, [], None)
+    (company_signal,) = _list_company_signals([_company("NEW", [_opinion("n", 1, Stance.BULLISH)])], {})
+    assert (company_signal.change_since_praised, company_signal.signals, company_signal.latest_price) == (
+        None,
+        [],
+        None,
+    )
