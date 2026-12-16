@@ -486,7 +486,7 @@ def test_channels_page_is_for_browsing_and_settings_for_changing() -> None:
     client = build_client(FakeVideoService([]))
     channels_page = client.get("/channels").text
     assert "<td>6.5</td>" in channels_page
-    assert "<td>29 Sep &ndash; 28 Nov</td>" in channels_page
+    assert "<td>29 Sep &ndash; 28 Nov 2026</td>" in channels_page
     assert channels_page.count('class="channel-icon" src="https://yt3.example/icon=s88"') == 1
     assert "removed" in channels_page
     assert "data-unfollow" not in channels_page
@@ -684,7 +684,7 @@ def test_channels_page_shows_processing_the_queue_the_loaded_model_and_a_failing
     assert "12 min ago" in page
     assert 'class="dot down"></span>gpt-x' in page
     assert "invalid API key &lt;b&gt;" in page
-    assert page.index("Fresh &lt;b&gt;") < page.index("Older")
+    assert page.index("Fresh &lt;b&gt;") < page.index(">Older</a>")
     assert '<td class="when">02 Nov 2026</td>' in page
     assert '<span class="tag">on hold</span>' in page
 
@@ -696,6 +696,7 @@ def test_channels_page_offers_only_followed_channels_to_discover_and_a_waiting_q
     assert '<option value="UC0"' not in page
     assert 'max="2" value="2"' in page
     assert "Process all 2" in page
+    assert "watch score, not YouTube" in page
 
 
 def test_processing_starts_only_with_the_header() -> None:

@@ -6,16 +6,21 @@
 {% if channels %}
 <article>
   <table>
-    <thead><tr><th>Channel</th><th>Videos</th><th>Date span</th><th>Average score</th><th>Waiting</th></tr></thead>
+    <thead><tr><th>Channel</th>
+      {{ macros.info_heading("Videos", ["The channel's videos Tube has stored, processed or not."]) }}
+      {{ macros.info_heading("Date span", ["Published days of the oldest and the newest stored video.", "Older ones come in through Discover older videos, below."]) }}
+      {{ macros.info_heading("Average score", ["The model's watch score, not YouTube's: the reader rates each video it processes 1 to 10.", "1: the result on the Newest tab says it all. 10: worth watching in full.", "Averaged over the channel's processed videos."]) }}
+      {{ macros.info_heading("Waiting", ["Videos with captions that no reader has processed yet.", "New: published in the last week; processed at :05 each hour.", "On hold: older; processed only when you press Process, below."], end=True) }}
+    </tr></thead>
     <tbody>
     {% for channel in channels %}
     <tr{% if not channel.is_followed %} class="dim"{% endif %}>
       <td class="name">{{ macros.channel_icon(channel) }}<a href="/channels/{{ channel.id }}">{{ channel.name }}</a>{% if not channel.is_followed %} <span class="dim">removed</span>{% endif %}</td>
       <td>{{ channel.videos }}</td>
       {% set first, last = channel.first_published_at, channel.last_published_at %}
-      {#- the year only when the span crosses one -#}
-      {% set day_format = "%d %b" if first and first.year == last.year else "%d %b %Y" %}
-      <td>{% if first %}{{ first.strftime(day_format) }} &ndash; {{ last.strftime(day_format) }}{% endif %}</td>
+      {#- the year once when both days share it -#}
+      {% set first_format = "%d %b" if first and first.year == last.year else "%d %b %Y" %}
+      <td>{% if first %}{{ first.strftime(first_format) }} &ndash; {{ last.strftime("%d %b %Y") }}{% endif %}</td>
       <td>{{ "%.1f" | format(channel.average_watch_score) if channel.average_watch_score is not none else "" }}</td>
       {% set waiting = status.queue | selectattr("creator_id", "equalto", channel.id) | list %}
       {% set new = waiting | selectattr("is_new") | list | length %}
