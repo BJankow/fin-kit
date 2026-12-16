@@ -26,4 +26,8 @@ docker compose -f deploy/compose/compose.yml logs -f tube
 - `tube-migration` creates and updates the tables before Tube starts, then ends.
 - Tube calls no model, so it needs no key and no model server. The model is chosen in
   [Windmill](../windmill/README.md#the-model-server).
+- Tube starts after `windmill-setup`, which writes `data/secrets/windmill_token`: the token the
+  Channels tab's Process buttons start `f/jobs/process_videos` with. It may only start that flow
+  and read its runs and schedule. Setup checks it at every start and writes a new one when
+  Windmill no longer accepts it; delete the file to force that.
 - Tube has no login and is published only on this machine.

@@ -42,7 +42,8 @@ services:
       retries: 5
       start_period: 60s
 
-  # fills a fresh Windmill with the agents and jobs from git, later changes nothing
+  # fills a fresh Windmill with the agents and jobs from git, later changes nothing but a
+  # Tube token that stopped working
   windmill-setup:
     image: ghcr.io/windmill-labs/windmill:1.908.1
     # root: the image keeps its wmill tool in /root
@@ -52,6 +53,8 @@ services:
       - ./setup:/setup:ro
       - ./workspace:/workspace:ro
       - ./data/secrets:/run/secrets:ro
+      # writable: it writes Tube's token for starting the processing flow
+      - ../tube/data/secrets:/run/tube-secrets
     depends_on:
       windmill:
         condition: service_healthy

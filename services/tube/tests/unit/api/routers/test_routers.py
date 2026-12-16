@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from tube.api.routers import channels, companies, discoveries, pages, prices, processing, videos
 from tube.clients.lm_studio import ServerModel
+from tube.clients.windmill import WindmillUnavailableError
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
 from tube.enums import (
     Answer,
@@ -49,7 +50,14 @@ from tube.services.company_profiles import CompanyProfileService
 from tube.services.extractions import CheckedInsight, InsightChecker, QueuedVideo, Reader, WaitingCount
 from tube.services.ideas import Idea, IdeaService
 from tube.services.prices import PriceService, PriceToFetch
-from tube.services.processing import LocalServer, ProcessingService, ProcessingStatus
+from tube.services.processing import (
+    LocalServer,
+    NothingWaitingError,
+    ProcessingRun,
+    ProcessingRunningError,
+    ProcessingService,
+    ProcessingStatus,
+)
 from tube.services.videos import (
     CompanyList,
     TranscriptMissingError,
@@ -166,8 +174,14 @@ class FakeVideoService:
 
 
 class FakeProcessingService:
-    def __init__(self, is_up: bool = True) -> None:
+    def __init__(self, is_up: bool = True, raises: Exception | None = None) -> None:
         self.is_up = is_up
+        self.raises = raises
+
+    async def start(self, limit: int | None) -> ProcessingRun:
+        if self.raises:
+            raise self.raises
+        return ProcessingRun(job_id="job1", limit=limit or 23, model="qwen/qwen3.8-27b")
 
     async def get_status(self) -> ProcessingStatus:
         loaded = [ServerModel(id="qwen/qwen3.8-27b", is_loaded=True, context_length=32768)]
@@ -675,11 +689,32 @@ def test_channels_page_shows_processing_the_queue_the_loaded_model_and_a_failing
     assert '<span class="tag">on hold</span>' in page
 
 
-def test_channels_page_offers_only_followed_channels_to_discover() -> None:
+def test_channels_page_offers_only_followed_channels_to_discover_and_a_waiting_queue_to_process() -> None:
     page = build_client(FakeVideoService([])).get("/channels").text
     assert '<form id="discover">' in page
-    assert '<option value="UC1">' in page
-    assert '<option value="UC0">' not in page
+    assert '<option value="UC1" data-first="2026-09-29">' in page
+    assert '<option value="UC0"' not in page
+    assert 'max="2" value="2"' in page
+    assert "Process all 2" in page
+
+
+def test_processing_starts_only_with_the_header() -> None:
+    client = build_client(FakeVideoService([]))
+    assert client.post("/api/processing", json={"limit": 5}).status_code == 422
+    response = client.post("/api/processing", json={"limit": 5}, headers={"X-Tube-Action": "process"})
+    assert response.status_code == 202
+    assert response.json() == {"job_id": "job1", "limit": 5, "model": "qwen/qwen3.8-27b"}
+    assert client.post("/api/processing", json={"limit": 0}, headers={"X-Tube-Action": "process"}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("error", "status"),
+    [(NothingWaitingError(), 409), (ProcessingRunningError(), 409), (WindmillUnavailableError(), 502)],
+)
+def test_processing_errors(error: Exception, status: int) -> None:
+    client = build_client(FakeVideoService([]), fake_processing_service=FakeProcessingService(raises=error))
+    response = client.post("/api/processing", json={}, headers={"X-Tube-Action": "process"})
+    assert response.status_code == status
 
 
 def test_channels_page_says_how_to_start_a_server_that_does_not_answer() -> None:

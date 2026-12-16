@@ -6,7 +6,7 @@
 {% if channels %}
 <article>
   <table>
-    <thead><tr><th>Channel</th><th>Videos</th><th>Videos from</th><th>Average score</th><th>Waiting</th></tr></thead>
+    <thead><tr><th>Channel</th><th>Videos</th><th>Date span</th><th>Average score</th><th>Waiting</th></tr></thead>
     <tbody>
     {% for channel in channels %}
     <tr{% if not channel.is_followed %} class="dim"{% endif %}>
@@ -33,14 +33,14 @@
 <article>
   <form id="discover">
     <select name="channel_id" aria-label="Channel">
-      {% for channel in followed %}<option value="{{ channel.id }}">{{ channel.name }}</option>{% endfor %}
+      {% for channel in followed %}<option value="{{ channel.id }}" data-first="{{ channel.first_published_at.strftime('%Y-%m-%d') if channel.first_published_at else '' }}">{{ channel.name }}</option>{% endfor %}
     </select>
-    <input type="date" name="published_from" aria-label="From" required>
-    <input type="date" name="published_to" aria-label="To" required>
+    <label>From <input type="date" name="published_from" required></label>
+    <label>to <input type="date" name="published_to" required></label>
     <button type="submit">Preview</button>
     <button type="button" id="discover-span" hidden>Discover</button>
   </form>
-  <p class="dim" id="discover-result">Saves the videos' details and captions, then puts them on hold: nothing is processed until you ask.</p>
+  <p class="dim" id="discover-result">Both days included; filled in with the month before the oldest video Tube has. Saves the videos' details and captions, then puts them on hold: nothing is processed until you ask.</p>
   <p class="warn" id="discover-error" role="alert" hidden></p>
 </article>
 {% endif %}
@@ -54,6 +54,16 @@
     <div><span class="count">{{ status.waiting.on_hold }}</span> on hold
       <div class="dim">older; processed only when you ask</div></div>
   </div>
+
+  {% if status.queue %}
+  <form id="process">
+    <label>Process <input type="number" name="limit" min="1" max="{{ status.queue | length }}" value="{{ [5, status.queue | length] | min }}" required> newest</label>
+    <button type="submit">Process</button>
+    <button type="button" id="process-all">Process all {{ status.queue | length }}</button>
+  </form>
+  <p class="dim" id="process-result">Starts a run in Windmill now, on hold videos included, with the hourly run's model. One run at a time.</p>
+  <p class="warn" id="process-error" role="alert" hidden></p>
+  {% endif %}
 
   {% if status.queue %}
   <details class="queue-list"{% if status.queue | length <= 8 %} open{% endif %}>
@@ -105,15 +115,65 @@
   {% else %}<p class="dim">No reader has processed a video yet.</p>{% endif %}
 </article>
 <script>
-  // a status to glance at, as on Glance's Status page: it keeps itself current, but never under a running discovery
+  // a status to glance at, as on Glance's Status page: it keeps itself current, but never under a form in use
   let busy = false;
-  setInterval(() => { if (!busy && !document.querySelector("#discover :focus")) location.reload(); }, 60000);
+  setInterval(() => { if (!busy && !document.querySelector("form :focus")) location.reload(); }, 60000);
+
+  const processForm = document.getElementById("process");
+  if (processForm) {
+    const result = document.getElementById("process-result");
+    const error = document.getElementById("process-error");
+
+    async function process(button, limit) {
+      busy = true;
+      button.disabled = true;
+      error.hidden = true;
+      try {
+        const response = await fetch("/api/processing", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Tube-Action": "process" },
+          body: JSON.stringify({ limit }),
+        });
+        const body = await response.json();
+        if (response.ok) {
+          result.textContent = `Started: up to ${body.limit} videos with ${body.model}. The queue shrinks as each is done; this page reloads every minute.`;
+        } else {
+          error.textContent = typeof body.detail === "string" ? body.detail : "That is not a number of videos.";
+          error.hidden = false;
+        }
+      } catch {
+        error.textContent = "Tube did not answer. Is it still running?";
+        error.hidden = false;
+      }
+      button.disabled = false;
+      busy = false;
+    }
+
+    processForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      process(processForm.querySelector("[type=submit]"), Number(processForm.limit.value));
+    });
+    document.getElementById("process-all").addEventListener("click", (event) => process(event.target, null));
+  }
 
   const form = document.getElementById("discover");
   if (form) {
     const result = document.getElementById("discover-result");
     const error = document.getElementById("discover-error");
     const discover = document.getElementById("discover-span");
+    // the month before the oldest video Tube has, where older ones begin
+    const fill = () => {
+      const first = form.channel_id.selectedOptions[0].dataset.first;
+      const to = first ? new Date(first) : new Date();
+      to.setUTCDate(to.getUTCDate() - 1);
+      const from = new Date(to);
+      from.setUTCMonth(from.getUTCMonth() - 1);
+      form.published_to.value = to.toISOString().slice(0, 10);
+      form.published_from.value = from.toISOString().slice(0, 10);
+    };
+    fill();
+    form.channel_id.addEventListener("change", fill);
+
     const span = () => ({
       channel_id: form.channel_id.value,
       published_from: form.published_from.value,

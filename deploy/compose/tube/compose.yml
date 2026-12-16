@@ -8,6 +8,7 @@ x-tube: &tube
       required: false
   volumes:
     - ../database/data/secrets:/run/database-secrets:ro
+    - ./data/secrets:/run/secrets:ro
   extra_hosts:
     # this machine, to say on the Processing tab whether LM Studio answers
     - host.docker.internal:host-gateway
@@ -34,6 +35,9 @@ services:
       - "127.0.0.1:${TUBE_PORT}:8000"
     depends_on:
       tube-migration:
+        condition: service_completed_successfully
+      # it writes the token Tube starts the processing flow with
+      windmill-setup:
         condition: service_completed_successfully
     healthcheck:
       # the image has no curl or wget

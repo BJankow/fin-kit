@@ -90,6 +90,10 @@ resource is **not**: let the form save it as a variable, and read the diff befor
 It works one way. `windmill-setup` fills only a fresh Windmill from `workspace/`, so it
 never undoes what you changed in Windmill; editing the files changes nothing there.
 
+At every start it also checks Tube's token, `../tube/data/secrets/windmill_token`, and makes a
+new one, labelled `tube`, when Windmill no longer accepts it. Its scopes let Tube only start
+`f/jobs/process_videos`, read jobs and read schedules.
+
 ## The model server
 
 The agents and `process_videos` use LM Studio, which runs on this machine outside Docker and is

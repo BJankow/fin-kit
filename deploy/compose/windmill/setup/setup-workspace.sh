@@ -7,6 +7,25 @@ set -euo pipefail
 source /setup/login.sh
 UNFINISHED="fin-kit (setup not finished)"
 
+# Tube starts the processing flow by hand with a token of its own, which may do nothing else
+write_tube_token() {
+    local file=/run/tube-secrets/windmill_token
+    # kept while it still works; a reset Windmill no longer knows it
+    if [[ -s "$file" ]] && curl -sf -o /dev/null --config <(printf 'header = "Authorization: Bearer %s"\n' "$(cat "$file")") \
+        "$API/w/fin-kit/schedules/get/f/jobs/process_videos"; then
+        return
+    fi
+    call "$API/users/tokens/list" | jq -r '.[] | select(.label == "tube") | .token_prefix' | while read -r prefix; do
+        call -X DELETE "$API/users/tokens/delete/$prefix" >/dev/null
+    done
+    jq -n '{label: "tube", workspace_id: "fin-kit",
+            scopes: ["jobs:run:flows:f/jobs/process_videos", "jobs:read", "schedules:read"]}' |
+        (umask 077; call --json @- "$API/users/tokens/create" >"$file")
+    # Tube runs as the user who owns its secrets folder
+    chown --reference=/run/tube-secrets "$file"
+    echo "Token for Tube written to tube/data/secrets/windmill_token"
+}
+
 PASSWORD="$(cat /run/secrets/admin_password)"
 if ! TOKEN="$(login "$PASSWORD")"; then
     # Windmill's own default, the same in every new installation
@@ -18,6 +37,7 @@ fi
 NAME="$(call "$API/workspaces/list" | jq -r '.[] | select(.id == "fin-kit") | .name')"
 if [[ -n "$NAME" && "$NAME" != "$UNFINISHED" ]]; then
     echo "Workspace fin-kit is already there, left as it is"
+    write_tube_token
     exit 0
 fi
 if [[ -z "$NAME" ]]; then
@@ -36,6 +56,8 @@ if [[ "$(call "$API/w/fin-kit/variables/exists/f/jobs/results_password")" == fal
         '{path: "f/jobs/results_password", $value, is_secret: true, description: "Password of the database agents"}' |
         call --json @- "$API/w/fin-kit/variables/create" >/dev/null
 fi
+
+write_tube_token
 
 # last, so a setup that was cut off is done again by the next start
 call --json '{"new_name": "fin-kit"}' "$API/w/fin-kit/workspaces/change_workspace_name" >/dev/null

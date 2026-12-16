@@ -10,6 +10,8 @@ from yt_dlp import YoutubeDL
 from tube.api.routers import channels, companies, discoveries, pages, prices, processing, videos
 from tube.clients.lm_studio import LmStudioClient
 from tube.clients.lm_studio import Settings as LmStudioSettings
+from tube.clients.windmill import Settings as WindmillSettings
+from tube.clients.windmill import WindmillClient
 from tube.clients.youtube import YOUTUBE_DL_OPTIONS, YoutubeClient
 from tube.db import Settings as DbSettings
 from tube.repositories.company_profiles import CompanyProfileRepository
@@ -27,12 +29,18 @@ from tube.services.videos import VideoService
 from tube.settings import Settings
 
 
-def build_app(settings: Settings, db_settings: DbSettings, lm_studio_settings: LmStudioSettings) -> FastAPI:
+def build_app(
+    settings: Settings,
+    db_settings: DbSettings,
+    lm_studio_settings: LmStudioSettings,
+    windmill_settings: WindmillSettings,
+) -> FastAPI:
     """Build every collaborator once and the app around them.
 
     :param settings: settings of the service.
     :param db_settings: connection to Postgres.
     :param lm_studio_settings: where the local model server is, to say whether it answers.
+    :param windmill_settings: where Windmill is, to start a processing run.
     :returns: the app.
     """
     engine = create_async_engine(db_settings.url, pool_pre_ping=True)
@@ -65,7 +73,10 @@ def build_app(settings: Settings, db_settings: DbSettings, lm_studio_settings: L
     )
     channel_service = ChannelService(youtube_client, creator_repository)
     processing_service = ProcessingService(
-        extraction_service, extraction_repository, LmStudioClient(http_client, lm_studio_settings)
+        extraction_service,
+        extraction_repository,
+        LmStudioClient(http_client, lm_studio_settings),
+        WindmillClient(http_client, windmill_settings),
     )
 
     @asynccontextmanager

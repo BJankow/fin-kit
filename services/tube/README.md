@@ -35,7 +35,7 @@ runs, with what it did or why it failed:
    [Tube's form](#the-form) for each one, and sends the answers back. On schedule it takes only
    new videos, published in the last week; older ones, such as a new channel's back catalogue,
    stay on hold until a run started by hand asks for all, so a backlog never runs the model by
-   itself.
+   itself. The Channels tab starts such a run: Process N newest, or Process all.
 4. Tube looks up every quote in the transcript and takes the timestamp from there. A quote
    it cannot find is rejected, and a company left without quotes is dropped with it.
 5. The result is saved.
@@ -147,7 +147,8 @@ They are described in [models/](src/tube/db/models/) and created by
   LM Studio's server with a pulsing green dot per loaded model, or red with the command that
   starts it; and one row per reader, a model at a provider, with what it processed in the last
   24 hours and its last error when its newest attempt failed. It reloads itself every minute,
-  except while the Discover older videos form is in use.
+  except while one of its forms is in use. Process N newest and Process all start a run at once,
+  as below.
   Tube only asks LM Studio which models it holds (`LM_STUDIO_URL`); running them stays Windmill's
   job
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the
@@ -157,6 +158,12 @@ They are described in [models/](src/tube/db/models/) and created by
   a new channel's shows after the next discovery
 - `GET /docs`: the API's documentation, which FastAPI writes; the API link after the tabs opens it
 - `GET /api/processing`: the processing part of the Channels tab, as JSON
+- `POST /api/processing` with `{"limit": N}`, or `{}` for every video waiting, and the header
+  `X-Tube-Action: process`: has Windmill run `f/jobs/process_videos` now with `scope: all`, so
+  videos on hold come too, newest first, with the model its hourly schedule passes. Tube still
+  runs no model: it only queues the run (`WINDMILL_URL`, and a token that may do nothing else,
+  written by Windmill's setup). Answers 202 with the run's job ID; 409 while a run is going or
+  due, the hourly one included, or when nothing waits; 502 when Windmill does not answer
 - `GET /api/channels`, `POST /api/channels`, `DELETE /api/channels/{channel_id}`: the same,
   as JSON
 - `GET /api/videos`: the newest videos with their results, as the reader wrote them; each company
