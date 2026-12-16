@@ -47,7 +47,7 @@
 {%- endmacro %}
 
 {% macro channel_icon(channel) -%}
-{#- hot-linked from YouTube: the check looks the address up again daily, as it changes with the picture -#}
+{#- hot-linked from YouTube: each discovery looks the address up again once a day, as it changes with the picture -#}
 {% if channel.icon_url %}<img class="channel-icon" src="{{ channel.icon_url }}" alt="" width="20" height="20" loading="lazy" referrerpolicy="no-referrer">{% endif %}
 {%- endmacro %}
 

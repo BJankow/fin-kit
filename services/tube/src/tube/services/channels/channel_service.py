@@ -33,7 +33,7 @@ class ChannelService:
     async def follow(self, channel_link: str) -> CreatorRecord:
         """Follow a channel.
 
-        .. note:: Its newest videos get their captions at the next check, and Windmill's reader reads them after.
+        .. note:: Its newest videos get their captions at the next discovery, and Windmill's reader processes them after.
 
         :param channel_link: link to the channel, its @name or its ID.
         :returns: the channel.

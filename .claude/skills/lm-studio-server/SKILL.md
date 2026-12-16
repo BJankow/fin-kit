@@ -1,6 +1,6 @@
 ---
 name: lm-studio-server
-description: Run LM Studio on this machine as the LLM server for fin-kit's Windmill (the video_reader script, agents) - the address containers can reach, loading models on request so each reader or agent can use its own model, per-model context length, where each setting is stored, and how to check it all from the containers. Use whenever the user starts, configures or debugs LM Studio or the local model, asks why read_videos or an agent cannot reach the model, adds an agent with a different local model, or asks about the "Local model" tile on Glance, even if they don't say "LM Studio".
+description: Run LM Studio on this machine as the LLM server for fin-kit's Windmill (the video_reader script, agents) - the address containers can reach, loading models on request so each reader or agent can use its own model, per-model context length, where each setting is stored, and how to check it all from the containers. Use whenever the user starts, configures or debugs LM Studio or the local model, asks why process_videos or an agent cannot reach the model, adds an agent with a different local model, or asks about the "Local model" tile on Glance, even if they don't say "LM Studio".
 ---
 
 # LM Studio as fin-kit's LLM server
@@ -14,8 +14,8 @@ form.
 ## The goal: every agent can use its own model
 
 The server is the only shared part. Each Windmill agent names its model in its own Model
-field; the `read_videos` flow takes its model as the `model` input, set in
-`f/jobs/read_videos.schedule.yaml`. LM Studio loads whichever model a request names. So:
+field; the `process_videos` flow takes its model as the `model` input, set in
+`f/jobs/process_videos.schedule.yaml`. LM Studio loads whichever model a request names. So:
 
 - Do not preload a model with `lms load` as the normal way to run. It ties everything to one
   model. Load by hand only to test.
@@ -66,8 +66,8 @@ request after the server came up loaded qwen with context 200192 (its saved 2000
 1h, and it generated about 53 tokens/s on the 24 GB card, so it fit there. Lowering it to
 32768 would free graphics memory; not done.
 
-Windmill's flow `f/jobs/read_videos` reads waiting videos at :05 and :35 each hour, five
-minutes after each check. So the model may be loaded and busy without anyone pressing Run:
+Windmill's flow `f/jobs/process_videos` processes waiting videos at :05 each hour, five
+minutes after each discovery. So the model may be loaded and busy without anyone pressing Run:
 look at that flow's runs in Windmill. It skips itself when the server does not answer.
 
 ## Check, one step at a time

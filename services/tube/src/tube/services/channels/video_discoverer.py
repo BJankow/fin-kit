@@ -6,21 +6,21 @@ from tube.logger import Logger
 from tube.repositories.creators import CreatorRepository
 from tube.repositories.videos import NewVideo, VideoRepository
 
-from .exceptions import CheckRunningError
-from .schemas import CheckReport
+from .exceptions import DiscoveryRunningError
+from .schemas import DiscoveryReport
 
 logger = Logger(__name__)
 
 
-class ChannelWatcher:
+class VideoDiscoverer:
     """Finds new videos and downloads their captions, once per call.
 
-    It has no timer of its own: Windmill's job f/jobs/check_videos decides when, so every check
-    shows up among its runs. Reading them is a reader's job, such as Windmill's f/jobs/read_videos.
+    It has no timer of its own: Windmill's job f/jobs/discover_videos decides when, so every discovery
+    shows up among its runs. Processing them is a reader's job, run by Windmill's f/jobs/process_videos.
     """
 
     _keep_trying_captions = timedelta(days=7)
-    # a channel changes its picture rarely; a day late is fine, and a failed lookup retries at the next check
+    # a channel changes its picture rarely; a day late is fine, and a failed lookup retries at the next discovery
     _icon_age = timedelta(days=1)
 
     def __init__(
@@ -30,7 +30,7 @@ class ChannelWatcher:
         video_repository: VideoRepository,
         caption_pause: timedelta = timedelta(seconds=5),
     ) -> None:
-        """Create the watcher.
+        """Create the discoverer.
 
         :param youtube_client: reads the feeds and captions.
         :param creator_repository: holds the list of followed channels.
@@ -43,15 +43,15 @@ class ChannelWatcher:
         self._caption_pause = caption_pause
         self._lock = asyncio.Lock()
 
-    async def check_once(self) -> CheckReport:
-        """Check every followed channel once and download the captions of what is new.
+    async def discover_once(self) -> DiscoveryReport:
+        """Discover each followed channel's new videos once and download their captions.
 
-        :returns: what the check did.
-        :raises CheckRunningError: when another check is still running.
+        :returns: what the discovery did.
+        :raises DiscoveryRunningError: when another discovery is still running.
         """
-        # refused, not queued: a second caller waiting here would only repeat the same check
+        # refused, not queued: a second caller waiting here would only repeat the same discovery
         if self._lock.locked():
-            raise CheckRunningError
+            raise DiscoveryRunningError
         async with self._lock:
             creator_records = await self._creator_repository.list_followed()
             new_videos = 0
@@ -59,13 +59,15 @@ class ChannelWatcher:
                 new_videos += await self._find_videos(creator_record.id)
             transcripts = await self._download_transcripts()
             icons = await self._refresh_icons()
-        return CheckReport(channels=len(creator_records), new_videos=new_videos, transcripts=transcripts, icons=icons)
+        return DiscoveryReport(
+            channels=len(creator_records), new_videos=new_videos, transcripts=transcripts, icons=icons
+        )
 
     async def _find_videos(self, channel_id: str) -> int:
         try:
             channel_feed = await self._youtube_client.fetch_feed(channel_id)
         except (ChannelNotFoundError, YoutubeUnavailableError) as error:
-            logger.warning("Could not check channel %s: %r", channel_id, error)
+            logger.warning("Could not read the feed of channel %s: %r", channel_id, error)
             return 0
         added = await self._video_repository.add_new(
             channel_id,

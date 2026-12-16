@@ -136,7 +136,7 @@ class VideoService:
         :raises TranscriptMissingError: when it has no transcript to check the quotes against.
         """
         video_record = await self._find_with_transcript(video_id)
-        return await self._extraction_service.save_reading(video_record, reader, model_returned, insight_draft)
+        return await self._extraction_service.save_extraction(video_record, reader, model_returned, insight_draft)
 
     async def save_failure(self, video_id: str, reader: Reader, error: str) -> None:
         """Store a reading made outside Tube that gave no usable answer.

@@ -1,4 +1,4 @@
-"""Has Tube check its followed channels once: new videos and their captions. Reading them is f/jobs/read_videos."""
+"""Has Tube discover its followed channels' new videos once, with their captions. Processing them is f/jobs/process_videos."""
 
 import json
 import urllib.error
@@ -7,15 +7,15 @@ from typing import Any
 
 
 def main() -> dict[str, Any]:
-    """Run one check in Tube and wait until it is done.
+    """Run one discovery in Tube and wait until it is done.
 
     :returns: how many channels, new videos and transcripts.
     """
     request = urllib.request.Request(
-        "http://tube:8000/api/checks", method="POST", headers={"X-Tube-Action": "check"}
+        "http://tube:8000/api/discoveries", method="POST", headers={"X-Tube-Action": "discover"}
     )
     try:
-        # 2 hours of silence, and Tube says nothing until the check is done, so this bounds the check:
+        # 2 hours of silence, and Tube says nothing until the discovery is done, so this bounds it:
         # without it a Tube restart left the run waiting forever and blocked every other job
         with urllib.request.urlopen(request, timeout=2 * 60 * 60) as response:
             return json.load(response)

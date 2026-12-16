@@ -1,3 +1,3 @@
-from .check_report import CheckReport
+from .discovery_report import DiscoveryReport
 
-__all__ = ["CheckReport"]
+__all__ = ["DiscoveryReport"]

@@ -1,4 +1,4 @@
-summary: Every 30 minutes
+summary: Every hour
 args: {}
 cron_version: v2
 email: admin@windmill.dev
@@ -6,6 +6,6 @@ enabled: true
 is_flow: false
 no_flow_overlap: true
 schedule: 0 0 * * * *
-script_path: f/jobs/check_videos
+script_path: f/jobs/discover_videos
 timezone: Europe/Warsaw
 ws_error_handler_muted: false

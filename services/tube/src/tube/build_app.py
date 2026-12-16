@@ -6,7 +6,7 @@ from fastapi import APIRouter, FastAPI
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from youtube_transcript_api import YouTubeTranscriptApi
 
-from tube.api.routers import channels, checks, companies, pages, prices, videos
+from tube.api.routers import channels, companies, discoveries, pages, prices, videos
 from tube.clients.youtube import YoutubeClient
 from tube.db import Settings as DbSettings
 from tube.repositories.company_profiles import CompanyProfileRepository
@@ -14,7 +14,7 @@ from tube.repositories.creators import CreatorRepository
 from tube.repositories.extractions import ExtractionRepository
 from tube.repositories.prices import PriceRepository
 from tube.repositories.videos import VideoRepository
-from tube.services.channels import ChannelService, ChannelWatcher
+from tube.services.channels import ChannelService, VideoDiscoverer
 from tube.services.company_profiles import CompanyProfileService
 from tube.services.extractions import ExtractionService, InsightChecker
 from tube.services.ideas import IdeaService
@@ -53,7 +53,7 @@ def build_app(settings: Settings, db_settings: DbSettings) -> FastAPI:
     price_repository = PriceRepository(sessionmaker)
     price_service = PriceService(price_repository)
     idea_service = IdeaService(video_service, price_repository)
-    channel_watcher = ChannelWatcher(
+    video_discoverer = VideoDiscoverer(
         youtube_client=youtube_client,
         creator_repository=creator_repository,
         video_repository=video_repository,
@@ -70,7 +70,7 @@ def build_app(settings: Settings, db_settings: DbSettings) -> FastAPI:
     api_router = APIRouter(prefix="/api")
     api_router.include_router(videos.build_router(video_service))
     api_router.include_router(channels.build_router(channel_service))
-    api_router.include_router(checks.build_router(channel_watcher))
+    api_router.include_router(discoveries.build_router(video_discoverer))
     api_router.include_router(companies.build_router(video_service, company_profile_service))
     api_router.include_router(prices.build_router(price_service))
 

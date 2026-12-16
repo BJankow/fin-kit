@@ -6,7 +6,7 @@ Follows YouTube channels and keeps, for each new video, which companies the crea
 about and what they said. The result is JSON in Postgres, shown on the Insights page of
 [Glance](../../deploy/compose/glance/README.md).
 
-Tube calls no model. A reader outside it, Windmill's job `f/jobs/read_videos`, fills in
+Tube calls no model. A reader outside it, run by Windmill's job `f/jobs/process_videos`, fills in
 Tube's form for each video; Tube checks the answer against the transcript and stores it.
 
 ## Follow a channel
@@ -14,8 +14,8 @@ Tube's form for each video; Tube checks the answer against the transcript and st
 On the Insights page, open the Settings tab, paste a link such as
 `https://www.youtube.com/@zawodinwestor` and click Add. The list is saved in the database.
 
-- A new channel's newest videos, up to 15, are found at the next check and then read.
-- Removing a channel keeps its videos and results, but nothing more is read from it. A
+- A new channel's newest videos, up to 15, are found at the next discovery and then processed.
+- Removing a channel keeps its videos and results, but nothing more is processed from it. A
   video already handed to a reader is still saved.
 
 ## How it works
@@ -24,11 +24,11 @@ Tube has no timer of its own and calls no model. Two jobs in
 [Windmill](../../deploy/compose/windmill/README.md) drive it, so each step shows there among the
 runs, with what it did or why it failed:
 
-1. `f/jobs/check_videos`, every hour, has Tube read each followed channel's feed and
+1. Discover: `f/jobs/discover_videos`, every hour, has Tube read each followed channel's feed and
    save the new videos. Shorts are skipped.
-2. In the same check Tube downloads their captions, Polish or English. A video without
+2. In the same discovery Tube downloads their captions, Polish or English. A video without
    captions is tried again for 7 days.
-3. `f/jobs/read_videos` takes the videos waiting in Tube, has a model fill in
+3. Process: `f/jobs/process_videos` takes the videos waiting in Tube, has a model fill in
    [Tube's form](#the-form) for each one, and sends the answers back.
 4. Tube looks up every quote in the transcript and takes the timestamp from there. A quote
    it cannot find is rejected, and a company left without quotes is dropped with it.
@@ -66,7 +66,7 @@ Tube adds itself.
 
 A result is outdated when its form differs from the one Tube serves now. So is every result
 made before Tube stopped calling the model. Insights marks outdated results, but nothing is
-read again by itself. To read one video again, run `f/jobs/read_videos` in Windmill with its
+processed again by itself. To process one video again, run `f/jobs/process_videos` in Windmill with its
 `video_id`. The new result is shown from then on. The old one stays in the database.
 
 ## Tables
@@ -138,8 +138,8 @@ They are described in [models/](src/tube/db/models/) and created by
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the
   channel's name in a video's dim line opens it too
 - `GET /settings`: the Settings tab, to add and remove channels. A channel's picture is shown from
-  YouTube's address, which a check looks up again once a day, since it changes with the picture;
-  a new channel's shows after the next check
+  YouTube's address, which each discovery looks up again once a day, since it changes with the picture;
+  a new channel's shows after the next discovery
 - `GET /docs`: the API's documentation, which FastAPI writes; the API link after the tabs opens it
 - `GET /api/channels`, `POST /api/channels`, `DELETE /api/channels/{channel_id}`: the same,
   as JSON
@@ -148,18 +148,18 @@ They are described in [models/](src/tube/db/models/) and created by
   are left out), `spellings` the reader's misspellings with the listing's name the pages show
 - `GET /api/companies/{company_key}/mentions`: the same as the company page, as JSON: each mention
   as the reader wrote it, with the `listing` that confirmed the company, or null
-- `POST /api/checks`: checks every channel once, downloads the new captions and looks up the
-  pictures not looked up for a day; answers when
-  done. Refused with 409 while another check runs
-- For a reader, such as Windmill's `f/jobs/read_videos`. `fingerprint` is the reader's version;
+- `POST /api/discoveries`: discovers each channel's new videos once, downloads their captions and
+  looks up the pictures not looked up for a day; answers when done. Refused with 409 while another
+  discovery runs
+- For a reader, such as the one Windmill's `f/jobs/process_videos` runs. `fingerprint` is the reader's version;
   its failures count apart from other versions:
   - `GET /api/videos/extraction-schema`: the JSON schema the reader fills in, its fields in the
     order to write them (evidence before verdicts). A reader passes it to the model as is: a copy
     stored in Windmill would come back with its fields sorted
   - `GET /api/videos/waiting?fingerprint=...`: videos of followed channels with a transcript
     and no result yet, the transcript as plain text
-  - `GET /api/videos/{video_id}/transcript`: the same for one video, also one already read, to
-    read it again
+  - `GET /api/videos/{video_id}/transcript`: the same for one video, also one already processed, to
+    process it again
   - `PUT /api/videos/{video_id}/extraction`: stores the reader's answer as the video's current
     result, after dropping quotes not found in the transcript; answers with what was kept
   - `POST /api/videos/{video_id}/failures`: records a reading with no usable answer; after a few,
@@ -194,7 +194,7 @@ real database are in [Development](../../docs/development.md#end-to-end-tests).
 
 ## Good to know
 
-- While the model server is off, `f/jobs/read_videos` is skipped and the videos wait; nothing
+- While the model server is off, `f/jobs/process_videos` is skipped and the videos wait; nothing
   is lost. A video whose answer was unusable 3 times is left alone until the reader or the
   form changes.
 - Captions are automatic, so names can be misspelled in quotes. The reader corrects the name

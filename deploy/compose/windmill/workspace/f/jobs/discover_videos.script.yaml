@@ -1,6 +1,6 @@
-summary: Check Tube's channels for new videos and captions
+summary: Discover new videos and captions of Tube's channels
 description: ''
-lock: '!inline f/jobs/check_videos.script.lock'
+lock: '!inline f/jobs/discover_videos.script.lock'
 kind: script
 schema:
   $schema: https://json-schema.org/draft/2020-12/schema

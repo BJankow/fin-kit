@@ -1,6 +1,6 @@
 from .channel_service import ChannelService
-from .channel_watcher import ChannelWatcher
-from .exceptions import ChannelNotFollowedError, CheckRunningError
-from .schemas import CheckReport
+from .exceptions import ChannelNotFollowedError, DiscoveryRunningError
+from .schemas import DiscoveryReport
+from .video_discoverer import VideoDiscoverer
 
-__all__ = ["ChannelNotFollowedError", "ChannelService", "ChannelWatcher", "CheckReport", "CheckRunningError"]
+__all__ = ["ChannelNotFollowedError", "ChannelService", "DiscoveryReport", "DiscoveryRunningError", "VideoDiscoverer"]

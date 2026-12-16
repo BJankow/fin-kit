@@ -1,5 +1,5 @@
-summary: Read videos
-description: 'Lets the reader f/agents/video_reader read videos from Tube and saves what it found there. Skipped while the model server is down or nothing waits.'
+summary: Process videos
+description: 'Lets the reader f/agents/video_reader process videos from Tube and saves what it found there. Skipped while the model server is down or nothing waits.'
 value:
   modules:
     - id: server
@@ -15,10 +15,10 @@ value:
         expr: result === false
         skip_if_stopped: true
     - id: videos
-      summary: Videos to read
+      summary: Videos to process
       value:
         type: script
-        path: f/jobs/videos_to_read
+        path: f/jobs/videos_to_process
         input_transforms:
           reader:
             type: static
@@ -65,7 +65,7 @@ value:
             summary: Save it in Tube
             value:
               type: script
-              path: f/jobs/save_reading
+              path: f/jobs/save_extraction
               input_transforms:
                 video_id:
                   type: javascript
@@ -86,7 +86,7 @@ schema:
   properties:
     video_id:
       type: string
-      description: Read only this video, also one already read. Empty for the videos waiting in Tube
+      description: Process only this video, also one already processed. Empty for the videos waiting in Tube
       default: ''
     limit:
       type: integer

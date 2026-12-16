@@ -8,7 +8,7 @@ from tube.clients.youtube import ChannelFeed, FeedVideo, YoutubeClient, YoutubeU
 from tube.repositories.creators import CreatorRecord, CreatorRepository
 from tube.repositories.videos import NewVideo, VideoRecord, VideoRepository
 from tube.schemas import TranscriptLine
-from tube.services.channels import ChannelService, ChannelWatcher, CheckReport, CheckRunningError
+from tube.services.channels import ChannelService, DiscoveryReport, DiscoveryRunningError, VideoDiscoverer
 
 
 class FakeYoutubeClient:
@@ -78,52 +78,52 @@ class FakeVideoRepository:
         self.transcripts[video_id] = transcript
 
 
-def _build_channel_watcher(
+def _build_video_discoverer(
     fake_creator_repository: FakeCreatorRepository,
-) -> tuple[ChannelWatcher, FakeVideoRepository]:
+) -> tuple[VideoDiscoverer, FakeVideoRepository]:
     fake_video_repository = FakeVideoRepository()
-    channel_watcher = ChannelWatcher(
+    video_discoverer = VideoDiscoverer(
         cast(YoutubeClient, FakeYoutubeClient()),
         cast(CreatorRepository, fake_creator_repository),
         cast(VideoRepository, fake_video_repository),
         caption_pause=timedelta(0),
     )
-    return channel_watcher, fake_video_repository
+    return video_discoverer, fake_video_repository
 
 
-def test_check_reports_what_it_did_and_a_failed_picture_waits_for_the_next() -> None:
+def test_discovery_reports_what_it_did_and_a_failed_picture_waits_for_the_next() -> None:
     fake_creator_repository = FakeCreatorRepository(
         [CreatorRecord(id="UC1", name="One"), CreatorRecord(id="UC2", name="Two")]
     )
-    channel_watcher, fake_video_repository = _build_channel_watcher(fake_creator_repository)
+    video_discoverer, fake_video_repository = _build_video_discoverer(fake_creator_repository)
 
-    check_report = asyncio.run(channel_watcher.check_once())
+    discovery_report = asyncio.run(video_discoverer.discover_once())
 
-    assert check_report == CheckReport(channels=2, new_videos=2, transcripts=2, icons=1)
+    assert discovery_report == DiscoveryReport(channels=2, new_videos=2, transcripts=2, icons=1)
     assert set(fake_video_repository.transcripts) == {"video of UC1", "video of UC2"}
     assert fake_creator_repository.icons == {"UC1": "icon of UC1"}
     assert datetime.now(UTC) - fake_creator_repository.icons_checked_before > timedelta(hours=23)
 
 
-def test_second_check_is_refused_while_one_runs() -> None:
+def test_second_discovery_is_refused_while_one_runs() -> None:
     async def run() -> None:
         fake_creator_repository = FakeCreatorRepository([])
         fake_creator_repository.may_finish.clear()
-        channel_watcher, _ = _build_channel_watcher(fake_creator_repository)
-        first = asyncio.create_task(channel_watcher.check_once())
+        video_discoverer, _ = _build_video_discoverer(fake_creator_repository)
+        first = asyncio.create_task(video_discoverer.discover_once())
         async with asyncio.timeout(5):
             await fake_creator_repository.started.wait()
-            with pytest.raises(CheckRunningError):
-                await channel_watcher.check_once()
+            with pytest.raises(DiscoveryRunningError):
+                await video_discoverer.discover_once()
             fake_creator_repository.may_finish.set()
             await first
         # free again once the first is done
-        await channel_watcher.check_once()
+        await video_discoverer.discover_once()
 
     asyncio.run(run())
 
 
-def test_follow_saves_the_channel_without_checking_it() -> None:
+def test_follow_saves_the_channel_without_discovering_its_videos() -> None:
     fake_creator_repository = FakeCreatorRepository([])
     channel_service = ChannelService(
         cast(YoutubeClient, FakeYoutubeClient()), cast(CreatorRepository, fake_creator_repository)

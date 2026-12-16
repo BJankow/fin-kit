@@ -1,4 +1,4 @@
 from .channel_not_followed_error import ChannelNotFollowedError
-from .check_running_error import CheckRunningError
+from .discovery_running_error import DiscoveryRunningError
 
-__all__ = ["ChannelNotFollowedError", "CheckRunningError"]
+__all__ = ["ChannelNotFollowedError", "DiscoveryRunningError"]

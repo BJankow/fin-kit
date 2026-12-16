@@ -50,7 +50,7 @@ class ExtractionService:
         """
         return await self._video_repository.list_never_read(self._tag(fingerprint), self._max_failures)
 
-    async def save_reading(
+    async def save_extraction(
         self, video_record: VideoRecord, reader: Reader, model_returned: str, insight_draft: InsightDraft
     ) -> CheckedInsight:
         """Check the quotes of a reading and store it as the video's current result.

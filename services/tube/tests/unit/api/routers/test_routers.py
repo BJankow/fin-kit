@@ -6,7 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from tube.api.routers import channels, checks, companies, pages, prices, videos
+from tube.api.routers import channels, companies, discoveries, pages, prices, videos
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
 from tube.enums import (
     Answer,
@@ -37,9 +37,9 @@ from tube.schemas import InsightDraft
 from tube.services.channels import (
     ChannelNotFollowedError,
     ChannelService,
-    ChannelWatcher,
-    CheckReport,
-    CheckRunningError,
+    DiscoveryReport,
+    DiscoveryRunningError,
+    VideoDiscoverer,
 )
 from tube.services.company_profiles import CompanyProfileService
 from tube.services.extractions import CheckedInsight, InsightChecker, Reader
@@ -433,32 +433,32 @@ def test_unfollow_unknown_channel() -> None:
     assert client.delete("/api/channels/UC9").status_code == 404
 
 
-class FakeChannelWatcher:
+class FakeVideoDiscoverer:
     def __init__(self, raises: Exception | None = None) -> None:
         self.raises = raises
 
-    async def check_once(self) -> CheckReport:
+    async def discover_once(self) -> DiscoveryReport:
         if self.raises:
             raise self.raises
-        return CheckReport(channels=2, new_videos=1, transcripts=1, icons=0)
+        return DiscoveryReport(channels=2, new_videos=1, transcripts=1, icons=0)
 
 
-def build_checks_client(fake_channel_watcher: FakeChannelWatcher) -> TestClient:
+def build_discoveries_client(fake_video_discoverer: FakeVideoDiscoverer) -> TestClient:
     app = FastAPI()
-    app.include_router(checks.build_router(cast(ChannelWatcher, fake_channel_watcher)), prefix="/api")
+    app.include_router(discoveries.build_router(cast(VideoDiscoverer, fake_video_discoverer)), prefix="/api")
     return TestClient(app)
 
 
-def test_check_needs_the_header_and_reports() -> None:
-    client = build_checks_client(FakeChannelWatcher())
-    assert client.post("/api/checks").status_code == 422
-    response = client.post("/api/checks", headers={"X-Tube-Action": "check"})
+def test_discovery_needs_the_header_and_reports() -> None:
+    client = build_discoveries_client(FakeVideoDiscoverer())
+    assert client.post("/api/discoveries").status_code == 422
+    response = client.post("/api/discoveries", headers={"X-Tube-Action": "discover"})
     assert response.json() == {"channels": 2, "new_videos": 1, "transcripts": 1, "icons": 0}
 
 
-def test_second_check_is_refused() -> None:
-    client = build_checks_client(FakeChannelWatcher(raises=CheckRunningError()))
-    assert client.post("/api/checks", headers={"X-Tube-Action": "check"}).status_code == 409
+def test_second_discovery_is_refused() -> None:
+    client = build_discoveries_client(FakeVideoDiscoverer(raises=DiscoveryRunningError()))
+    assert client.post("/api/discoveries", headers={"X-Tube-Action": "discover"}).status_code == 409
 
 
 def test_companies_page_lists_them_with_the_tab_marked() -> None:

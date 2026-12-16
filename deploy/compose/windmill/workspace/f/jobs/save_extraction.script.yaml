@@ -1,16 +1,11 @@
-summary: Save what a reader read in Tube
+summary: Save a reader's extraction in Tube
 description: ''
-lock: '!inline f/jobs/save_reading.script.lock'
+lock: '!inline f/jobs/save_extraction.script.lock'
 kind: script
 schema:
   $schema: https://json-schema.org/draft/2020-12/schema
   type: object
   properties:
-    video_id:
-      type: string
-      description: ''
-      default: null
-      originalType: string
     reader:
       type: object
       description: ''
@@ -19,6 +14,11 @@ schema:
       type: object
       description: ''
       default: null
+    video_id:
+      type: string
+      description: ''
+      default: null
+      originalType: string
   required:
     - video_id
     - reader

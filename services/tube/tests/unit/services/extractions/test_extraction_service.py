@@ -53,7 +53,7 @@ def test_reading_is_checked_and_saved_as_the_readers_with_tubes_form(
     fake_extraction_repository = FakeExtractionRepository()
     service = build_service(fake_extraction_repository)
 
-    checked_insight = asyncio.run(service.save_reading(build_video_record(), reader, "qwen-real", insight_draft))
+    checked_insight = asyncio.run(service.save_extraction(build_video_record(), reader, "qwen-real", insight_draft))
 
     saved = fake_extraction_repository.done[0]
     assert saved["model_returned"] == "qwen-real"
