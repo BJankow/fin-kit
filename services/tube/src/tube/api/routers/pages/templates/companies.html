@@ -20,7 +20,8 @@
   </div>
   {% if companies %}
   <p class="dim" id="nothing-found" hidden>No company matches.</p>
-  <div class="table"><table>
+  {#- no scrolling wrapper: it scrolls up and down too, and the hidden pop-ups of the last rows gave it a second scroll bar -#}
+  <table>
     <thead><tr>
       {% for each_order, heading, meaning, sorting in columns %}
       <th {% if each_order == order %}aria-sort="{{ 'ascending' if order == 'name' else 'descending' }}"{% endif %}><a class="sort {{ 'up' if each_order == 'name' else 'down' }} keeps-find" href="{{ here(new_order=each_order) }}">{{ heading }}</a>
@@ -86,7 +87,7 @@
     </tr>
     {% endfor %}
     </tbody>
-  </table></div>
+  </table>
   {% elif find %}<p class="dim">No company matches "{{ find }}".</p>
   {% elif period == "all" %}<p class="dim">No company mentioned yet.</p>
   {% else %}<p class="dim">No company mentioned in videos from the last {{ period_labels[period] }}.</p>{% endif %}
