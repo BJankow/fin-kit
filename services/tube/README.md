@@ -127,7 +127,8 @@ They are described in [models/](src/tube/db/models/) and created by
   period the bullish and bearish videos state most often. Risks flag one voice (one channel
   only), a creator paid by the company, and big swings (beta above 1.5), next to how many risks
   the videos named. Pointing at a company shows its price line since a week before the first
-  call, with a dot per call, and the videos with the price at each. It is a list to check, not
+  call, with a dot per call, and the videos with the price at each; pointing at a view lists its
+  videos, as on the Companies tab. It is a list to check, not
   advice
 - `GET /channels`: the Channels tab, to browse: every followed channel, and removed ones that left
   videos, with how many videos, the newest and their average watch score; a name opens its page

@@ -49,7 +49,8 @@
         <div class="dim">{{ company.shown_ticker or "" }}</div></td>
       <td>
         {%- for stance in ["bullish", "bearish", "neutral"] if company.stances.get(stance) %}
-        <span class="tag {{ stance }}">{{ company.stances[stance].videos }} {{ stance }}</span>
+        {%- set tag %}<span class="tag {{ stance }}">{{ company.stances[stance].videos }} {{ stance }}</span>{% endset %}
+        {{ macros.opinion_chip(company, stance, tag) }}
         {%- endfor %}
         <div class="dim">{{ company.creators }} channel{{ "s" if company.creators != 1 }}</div>
       </td>

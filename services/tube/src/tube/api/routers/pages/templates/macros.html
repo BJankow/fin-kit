@@ -34,6 +34,18 @@
 {% macro clock(seconds) -%}{{ "%d:%02d" | format(seconds // 60, seconds % 60) }}{%- endmacro %}
 
 {# a price line: adjusted closes, each video's day marked in the colour of its view #}
+{% macro opinion_chip(company, stance, tag) -%}
+{#- a chip that lists the company's videos taking this view -#}
+<span class="peek opinions" tabindex="0" aria-label="{{ stance | capitalize }} videos about {{ company.shown_name }}">{{ tag }}
+  <span class="pop">
+    <span class="dim">{{ stance | capitalize }} videos, the strongest first; a click opens the video where it is said</span>
+    {% for opinion in company.opinions if opinion.stance == stance %}
+    <a class="opinion" href="https://www.youtube.com/watch?v={{ opinion.video_id | urlencode }}&amp;t={{ opinion.timestamp_s }}s" target="_blank" rel="noopener"><span class="strength {{ opinion.conviction }}">{{ opinion.conviction }}</span> {{ opinion.video_title | truncate(70) }} <span class="dim">{{ opinion.creator_name }} &middot; {{ opinion.published_at.strftime("%d %b %Y") }} &middot; at {{ clock(opinion.timestamp_s) }}</span></a>
+    {% endfor %}
+  </span>
+</span>
+{%- endmacro %}
+
 {% macro sparkline(prices, marks, width=300, height=60) -%}
 {%- if prices | length > 1 -%}
 {%- set values = prices | map(attribute="adjusted_close") | list -%}

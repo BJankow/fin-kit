@@ -557,3 +557,4 @@ def test_ideas_page_shows_the_change_since_praised_its_signal_and_its_risks() ->
     assert "years" in page
     assert '<circle class="bullish"' in page
     assert "Why I buy &lt;b&gt;" in page
+    assert 'aria-label="Bullish videos about' in page
