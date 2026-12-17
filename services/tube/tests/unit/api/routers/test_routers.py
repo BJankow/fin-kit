@@ -734,7 +734,7 @@ def test_channels_page_offers_only_followed_channels_to_discover_and_a_waiting_q
     assert '<option value="UC1" data-first="2026-09-29">' in page
     assert '<option value="UC0"' not in page
     assert 'max="2" value="2"' in page
-    assert "Process all 2" in page
+    assert "Process all (2)" in page
     assert "watch score, not YouTube" in page
 
 
@@ -874,6 +874,6 @@ def test_processing_one_video_errors(error: Exception, status: int) -> None:
 def test_the_process_buttons_stay_in_place_but_off_when_there_is_nothing_to_take() -> None:
     client = build_client(FakeVideoService([]), fake_processing_service=FakeProcessingService(is_idle=True))
     page = client.get("/channels").text
-    assert '<button type="button" id="process-all" disabled>Process all 0</button>' in page
+    assert '<button type="button" id="process-all" disabled>Process all (0)</button>' in page
     assert '<button type="button" id="process-outdated" disabled>Reprocess outdated (0)</button>' in page
     assert "Nothing waits and nothing is outdated" in page
