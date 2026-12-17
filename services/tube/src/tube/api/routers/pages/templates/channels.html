@@ -58,22 +58,36 @@
 {% endif %}
 
 {% set server = status.local_server %}
+{% set run = status.current_run %}
 <h3 class="widget-title">Processing</h3>
 <article class="processing">
+  {% if run %}
+  <p class="running"><span class="dot up"></span>Processing now:
+    {% if run.video_id %}one video again
+    {%- elif run.total is none %}checking the model server and listing the videos
+    {%- else %}video {{ [run.done + 1, run.total] | min }} of {{ run.total }}{% if run.scope != "all" %} ({{ run.scope }}){% endif %}{% endif %}
+    <span class="dim">&middot; {% if run.started_at %}started {{ run.started_at | ago }}{% else %}waiting for a worker{% endif %}</span></p>
+  {% endif %}
   <div class="queue">
     <div><span class="count{% if status.waiting.new %} live{% endif %}">{{ status.waiting.new }}</span> new
       <div class="dim">published in the last week; processed at :05 each hour</div></div>
     <div><span class="count">{{ status.waiting.on_hold }}</span> on hold
       <div class="dim">older; processed only when you ask</div></div>
+    <div><span class="count">{{ status.outdated }}</span> outdated
+      <div class="dim">processed with an older form; again only when you ask</div></div>
   </div>
 
-  {% if status.queue %}
+  {% if status.queue or status.outdated %}
+  {% set off = " disabled" if run else "" %}
   <form id="process">
-    <label>Process <input type="number" name="limit" min="1" max="{{ status.queue | length }}" value="{{ [5, status.queue | length] | min }}" required> newest</label>
-    <button type="submit">Process</button>
-    <button type="button" id="process-all">Process all {{ status.queue | length }}</button>
+    {% if status.queue %}
+    <label>Process <input type="number" name="limit" min="1" max="{{ status.queue | length }}" value="{{ [5, status.queue | length] | min }}" required{{ off }}> newest</label>
+    <button type="submit"{{ off }}>Process</button>
+    <button type="button" id="process-all"{{ off }}>Process all {{ status.queue | length }}</button>
+    {% endif %}
+    {% if status.outdated %}<button type="button" id="process-outdated"{{ off }}>Process {{ status.outdated }} outdated again</button>{% endif %}
   </form>
-  <p class="dim" id="process-result">Starts a run in Windmill now, on hold videos included, with the hourly run's model. One run at a time.</p>
+  <p class="dim" id="process-result">{% if run %}One run at a time: the buttons come back when this one ends.{% else %}Starts a run in Windmill now, on hold videos included, with the hourly run's model. One run at a time.{% endif %}</p>
   <p class="warn" id="process-error" role="alert" hidden></p>
   {% endif %}
 
@@ -127,16 +141,17 @@
   {% else %}<p class="dim">No reader has processed a video yet.</p>{% endif %}
 </article>
 <script>
-  // a status to glance at, as on Glance's Status page: it keeps itself current, but never under a form in use
+  // a status to glance at, as on Glance's Status page: it keeps itself current, but never under a form in use;
+  // more often while a run goes, to follow it
   let busy = false;
-  setInterval(() => { if (!busy && !document.querySelector("form :focus")) location.reload(); }, 60000);
+  setInterval(() => { if (!busy && !document.querySelector("form :focus")) location.reload(); }, {{ 15000 if run else 60000 }});
 
   const processForm = document.getElementById("process");
   if (processForm) {
     const result = document.getElementById("process-result");
     const error = document.getElementById("process-error");
 
-    async function process(button, limit) {
+    async function process(button, limit, scope) {
       busy = true;
       button.disabled = true;
       error.hidden = true;
@@ -144,11 +159,12 @@
         const response = await fetch("/api/processing", {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Tube-Action": "process" },
-          body: JSON.stringify({ limit }),
+          body: JSON.stringify({ limit, scope }),
         });
         const body = await response.json();
         if (response.ok) {
-          result.textContent = `Started: up to ${body.limit} videos with ${body.model}. The queue shrinks as each is done; this page reloads every minute.`;
+          result.textContent = `Started: up to ${body.limit} videos with ${body.model}.`;
+          setTimeout(() => location.reload(), 2000);
         } else {
           error.textContent = typeof body.detail === "string" ? body.detail : "That is not a number of videos.";
           error.hidden = false;
@@ -163,9 +179,10 @@
 
     processForm.addEventListener("submit", (event) => {
       event.preventDefault();
-      process(processForm.querySelector("[type=submit]"), Number(processForm.limit.value));
+      process(processForm.querySelector("[type=submit]"), Number(processForm.limit.value), "all");
     });
-    document.getElementById("process-all").addEventListener("click", (event) => process(event.target, null));
+    document.getElementById("process-all")?.addEventListener("click", (event) => process(event.target, null, "all"));
+    document.getElementById("process-outdated")?.addEventListener("click", (event) => process(event.target, null, "outdated"));
   }
 
   const form = document.getElementById("discover");

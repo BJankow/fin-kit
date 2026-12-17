@@ -105,7 +105,7 @@ class VideoService:
         """List videos waiting to be processed, with their transcripts as text.
 
         :param fingerprint: version of the reader; videos it failed on too often are left out.
-        :param waiting_scope: only the new ones, or those on hold too.
+        :param waiting_scope: only the new ones, those on hold too, or those whose result is outdated.
         :returns: videos, newest first.
         """
         return [

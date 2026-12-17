@@ -50,6 +50,7 @@ from tube.services.company_profiles import CompanyProfileService
 from tube.services.extractions import CheckedInsight, InsightChecker, QueuedVideo, Reader, WaitingCount
 from tube.services.prices import PriceService, PriceToFetch
 from tube.services.processing import (
+    CurrentRun,
     LocalServer,
     NothingWaitingError,
     ProcessingRun,
@@ -174,19 +175,36 @@ class FakeVideoService:
 
 
 class FakeProcessingService:
-    def __init__(self, is_up: bool = True, raises: Exception | None = None) -> None:
+    def __init__(
+        self, is_up: bool = True, raises: Exception | None = None, current_run: CurrentRun | None = None
+    ) -> None:
         self.is_up = is_up
         self.raises = raises
+        self.current_run = current_run
+        self.started: list[tuple[int | None, WaitingScope]] = []
+        self.started_videos: list[str] = []
 
-    async def start(self, limit: int | None) -> ProcessingRun:
+    async def start(self, limit: int | None, waiting_scope: WaitingScope = WaitingScope.ALL) -> ProcessingRun:
         if self.raises:
             raise self.raises
+        self.started.append((limit, waiting_scope))
         return ProcessingRun(job_id="job1", limit=limit or 23, model="qwen/qwen3.8-27b")
+
+    async def start_video(self, video_id: str) -> ProcessingRun:
+        if self.raises:
+            raise self.raises
+        self.started_videos.append(video_id)
+        return ProcessingRun(job_id="job1", limit=1, model="qwen/qwen3.8-27b")
+
+    async def find_current_run(self) -> CurrentRun | None:
+        return self.current_run
 
     async def get_status(self) -> ProcessingStatus:
         loaded = [ServerModel(id="qwen/qwen3.8-27b", is_loaded=True, context_length=32768)]
         return ProcessingStatus(
             waiting=WaitingCount(new=3, on_hold=20),
+            outdated=4,
+            current_run=self.current_run,
             queue=[
                 QueuedVideo(
                     id="new1",
@@ -785,3 +803,62 @@ def test_span_discovery_errors(raises: Exception, status_code: int) -> None:
         client.post("/api/discoveries/span", json=span, headers={"X-Tube-Action": "discover"}).status_code
         == status_code
     )
+
+
+def test_outdated_videos_are_counted_and_processed_again_by_scope() -> None:
+    fake_processing_service = FakeProcessingService()
+    client = build_client(FakeVideoService([]), fake_processing_service=fake_processing_service)
+    page = client.get("/channels").text
+    assert '<span class="count">4</span> outdated' in page
+    assert "Process 4 outdated again" in page
+    body = {"limit": None, "scope": "outdated"}
+    assert client.post("/api/processing", json=body, headers={"X-Tube-Action": "process"}).status_code == 202
+    assert fake_processing_service.started == [(None, WaitingScope.OUTDATED)]
+
+
+def test_a_run_going_shows_how_far_it_got_and_turns_the_buttons_off(video_insight: VideoInsight) -> None:
+    current_run = CurrentRun(
+        job_id="job1", started_at=None, video_id=None, scope=WaitingScope.OUTDATED, done=1, total=4
+    )
+    client = build_client(
+        FakeVideoService([video_insight]), fake_processing_service=FakeProcessingService(current_run=current_run)
+    )
+    page = client.get("/channels").text
+    assert "video 2 of 4 (outdated)" in page
+    assert "waiting for a worker" in page
+    assert '<button type="button" id="process-all" disabled>' in page
+    assert 'data-video="video1" disabled' in client.get("/newest").text
+
+
+def test_the_video_being_processed_again_says_so_in_place_of_its_button(video_insight: VideoInsight) -> None:
+    current_run = CurrentRun(job_id="job1", started_at=None, video_id="video1", scope=None, done=0, total=None)
+    client = build_client(
+        FakeVideoService([video_insight]), fake_processing_service=FakeProcessingService(current_run=current_run)
+    )
+    assert "Processing now:\n    one video again" in client.get("/channels").text
+    page = client.get("/newest").text
+    assert "processing it again now" in page
+    assert 'data-video="video1"' not in page
+
+
+def test_one_video_is_processed_again_only_with_the_header(video_insight: VideoInsight) -> None:
+    fake_processing_service = FakeProcessingService()
+    client = build_client(FakeVideoService([video_insight]), fake_processing_service=fake_processing_service)
+    assert (
+        '<button type="button" class="process-again" data-video="video1">Process again</button>'
+        in client.get("/newest").text
+    )
+    assert client.post("/api/processing/videos/video1").status_code == 422
+    response = client.post("/api/processing/videos/video1", headers={"X-Tube-Action": "process"})
+    assert response.status_code == 202
+    assert fake_processing_service.started_videos == ["video1"]
+
+
+@pytest.mark.parametrize(
+    ("error", "status"),
+    [(VideoNotFoundError(), 404), (TranscriptMissingError(), 409), (ProcessingRunningError(), 409)],
+)
+def test_processing_one_video_errors(error: Exception, status: int) -> None:
+    client = build_client(FakeVideoService([]), fake_processing_service=FakeProcessingService(raises=error))
+    response = client.post("/api/processing/videos/v1", headers={"X-Tube-Action": "process"})
+    assert response.status_code == status

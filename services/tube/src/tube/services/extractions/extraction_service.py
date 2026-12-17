@@ -47,12 +47,17 @@ class ExtractionService:
         self._schema_tag = f"schema:{hashlib.sha256(schema.encode()).hexdigest()[:12]}"
 
     async def list_waiting(self, fingerprint: str, waiting_scope: WaitingScope) -> list[VideoRecord]:
-        """List videos waiting to be processed, newest first. Results made with an older form are left alone.
+        """List videos waiting to be processed, newest first.
 
         :param fingerprint: version of the reader; videos it failed on too often are left out.
-        :param waiting_scope: only the new ones, or those on hold too.
-        :returns: videos of followed channels that have a transcript and were never processed.
+        :param waiting_scope: only the new ones, those on hold too, or those whose result is outdated.
+        :returns: videos of followed channels that have a transcript and were never processed; for
+            outdated, those processed with an older form instead.
         """
+        if waiting_scope == WaitingScope.OUTDATED:
+            return await self._video_repository.list_outdated(
+                self._schema_tag, self._tag(fingerprint), self._max_failures
+            )
         published_after = self._new_since() if waiting_scope == WaitingScope.NEW else None
         return await self._video_repository.list_never_read(self._tag(fingerprint), self._max_failures, published_after)
 
@@ -73,6 +78,13 @@ class ExtractionService:
         :returns: how many are new and how many on hold; those a reader gave up on are left out.
         """
         return WaitingCount.of(await self.list_queue())
+
+    async def count_outdated(self) -> int:
+        """Count the videos whose current result was made with an older form.
+
+        :returns: how many; those a reader of this form gave up on are left out.
+        """
+        return await self._video_repository.count_outdated(self._schema_tag, self._max_failures)
 
     def _new_since(self) -> datetime:
         return datetime.now(UTC) - self._new_for

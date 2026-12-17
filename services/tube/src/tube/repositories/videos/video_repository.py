@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import Row, Select, exists, func, select, update
+from sqlalchemy import ColumnElement, Row, Select, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -107,6 +107,74 @@ class VideoRepository:
         if published_after is not None:
             statement = statement.where(VideoRow.published_at >= published_after)
         return await self._list(statement)
+
+    async def list_outdated(self, form_tag: str, fingerprint: str, max_failures: int) -> list[VideoRecord]:
+        """List videos of followed channels whose current result was made with another form, newest first.
+
+        :param form_tag: the form's version, which ends the fingerprint of every result made with it.
+        :param fingerprint: version whose failures count; a new version gets new attempts.
+        :param max_failures: leaves out videos that failed this many times.
+        :returns: the videos, with their transcripts.
+        """
+        failures = select(func.count()).where(
+            ExtractionRow.video_id == VideoRow.id,
+            ExtractionRow.status == ExtractionStatus.FAILED,
+            ExtractionRow.fingerprint == fingerprint,
+        )
+        statement = (
+            self._select()
+            .where(
+                CreatorRow.is_followed,
+                VideoRow.transcript.is_not(None),
+                self._has_outdated_result(form_tag),
+                failures.scalar_subquery() < max_failures,
+            )
+            .order_by(VideoRow.published_at.desc())
+        )
+        return await self._list(statement)
+
+    async def count_outdated(self, form_tag: str, max_failures: int) -> int:
+        """Count videos of followed channels whose current result was made with another form.
+
+        :param form_tag: the form's version, which ends the fingerprint of every result made with it.
+        :param max_failures: leaves out videos that failed this many times with one version of this form.
+        :returns: how many.
+        """
+        # any reader of this form: the count has no reader to ask for
+        given_up = exists(
+            select(ExtractionRow.fingerprint)
+            .where(
+                ExtractionRow.video_id == VideoRow.id,
+                ExtractionRow.status == ExtractionStatus.FAILED,
+                ExtractionRow.fingerprint.endswith(f" {form_tag}"),
+            )
+            .group_by(ExtractionRow.fingerprint)
+            .having(func.count() >= max_failures)
+        )
+        async with self._async_sessionmaker() as session:
+            return (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(VideoRow)
+                    .join(CreatorRow, CreatorRow.id == VideoRow.creator_id)
+                    .where(
+                        CreatorRow.is_followed,
+                        VideoRow.transcript.is_not(None),
+                        self._has_outdated_result(form_tag),
+                        ~given_up,
+                    )
+                )
+                or 0
+            )
+
+    @staticmethod
+    def _has_outdated_result(form_tag: str) -> ColumnElement[bool]:
+        return exists().where(
+            ExtractionRow.video_id == VideoRow.id,
+            ExtractionRow.is_current,
+            ExtractionRow.status == ExtractionStatus.DONE,
+            ~ExtractionRow.fingerprint.endswith(f" {form_tag}"),
+        )
 
     async def list_unprocessed(self, max_failures: int) -> list[UnprocessedVideo]:
         """List videos of followed channels that have a transcript the LLM has not read yet, without it.

@@ -10,8 +10,15 @@ from tube.services.processing import (
     ProcessingService,
     ProcessingStatus,
 )
+from tube.services.videos import TranscriptMissingError, VideoNotFoundError
 
-from .exceptions import NothingWaitingHttp, ProcessingRunningHttp, WindmillUnavailableHttp
+from .exceptions import (
+    NothingWaitingHttp,
+    ProcessingRunningHttp,
+    TranscriptMissingHttp,
+    VideoNotFoundHttp,
+    WindmillUnavailableHttp,
+)
 from .schemas import ProcessingStart
 
 
@@ -40,19 +47,47 @@ def build_router(processing_service: ProcessingService) -> APIRouter:
             Header(description="Must be sent. A page from another site cannot, so it cannot start runs."),
         ],
     ) -> ProcessingRun:
-        """Have Windmill process waiting videos now, newest first, those on hold included, with the hourly run's model.
+        """Have Windmill process waiting videos now, newest first, with the hourly run's model.
 
-        Answers once the run is queued; the Channels tab shows the queue shrink.
+        Answers once the run is queued; the Channels tab shows how far it got.
 
         \f
-        :param processing_start: how many.
+        :param processing_start: which and how many.
         :param x_tube_action: proof that the request does not come from another site.
         :returns: the run.
         """
         try:
-            return await processing_service.start(processing_start.limit)
+            return await processing_service.start(processing_start.limit, processing_start.scope)
         except NothingWaitingError as error:
             raise NothingWaitingHttp from error
+        except ProcessingRunningError as error:
+            raise ProcessingRunningHttp from error
+        except WindmillUnavailableError as error:
+            raise WindmillUnavailableHttp from error
+
+    @router.post("/videos/{video_id}", status_code=status.HTTP_202_ACCEPTED)
+    async def start_video(
+        video_id: str,
+        x_tube_action: Annotated[
+            Literal["process"],
+            Header(description="Must be sent. A page from another site cannot, so it cannot start runs."),
+        ],
+    ) -> ProcessingRun:
+        """Have Windmill process one video now, also one processed before, with the hourly run's model.
+
+        The new result is shown from then on; the old one stays in the database.
+
+        \f
+        :param video_id: YouTube video ID.
+        :param x_tube_action: proof that the request does not come from another site.
+        :returns: the run.
+        """
+        try:
+            return await processing_service.start_video(video_id)
+        except VideoNotFoundError as error:
+            raise VideoNotFoundHttp from error
+        except TranscriptMissingError as error:
+            raise TranscriptMissingHttp from error
         except ProcessingRunningError as error:
             raise ProcessingRunningHttp from error
         except WindmillUnavailableError as error:

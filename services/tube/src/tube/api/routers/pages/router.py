@@ -49,7 +49,8 @@ def build_router(
         :returns: the page.
         """
         videos = await video_service.list_recent(limit=30)
-        return templates.TemplateResponse(request, "insights.html", {"videos": videos})
+        current_run = await processing_service.find_current_run()
+        return templates.TemplateResponse(request, "insights.html", {"videos": videos, "current_run": current_run})
 
     @router.get("/companies")
     async def show_companies(
@@ -130,8 +131,12 @@ def build_router(
         :returns: the page.
         """
         videos = await video_service.list_recent(limit=30, creator_id=channel_id)
+        current_run = await processing_service.find_current_run()
         return templates.TemplateResponse(
-            request, "insights.html", {"videos": videos, "channel_id": channel_id}, 200 if videos else 404
+            request,
+            "insights.html",
+            {"videos": videos, "channel_id": channel_id, "current_run": current_run},
+            200 if videos else 404,
         )
 
     @router.get("/settings")

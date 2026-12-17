@@ -8,3 +8,5 @@ class WaitingScope(StrEnum):
     NEW = "new"
     # older ones too, on hold until someone asks, so a backlog never runs the model by itself
     ALL = "all"
+    # processed before, with an older form; read again only when someone asks
+    OUTDATED = "outdated"

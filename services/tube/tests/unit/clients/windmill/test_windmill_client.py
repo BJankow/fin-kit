@@ -54,6 +54,44 @@ def test_a_started_flow_gives_its_bare_job_id() -> None:
     assert sent == [b'{"limit":2}']
 
 
+def test_no_run_going_is_none() -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[])
+
+    assert call(respond, lambda windmill_client: windmill_client.find_run("f/jobs/process_videos")) is None
+
+
+@pytest.mark.parametrize(
+    ("modules", "expected_done", "expected_total"),
+    [
+        # still listing the videos: the loop has not started
+        ([{"id": "videos", "type": "InProgress"}, {"id": "each", "type": "WaitingForPriorSteps"}], 0, None),
+        # in the loop, on its second item of three
+        ([{"id": "each", "type": "InProgress", "iterator": {"index": 1, "itered": ["a", "b", "c"]}}], 1, 3),
+        # the loop done, the flow closing
+        ([{"id": "each", "type": "Success", "flow_jobs": ["x", "y"]}], 2, 2),
+    ],
+)
+def test_a_run_going_says_how_far_its_loop_got(
+    modules: list[dict[str, Any]], expected_done: int, expected_total: int | None
+) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/w/fin-kit/jobs/queue/list":
+            return httpx.Response(200, json=[{"id": "job1"}])
+        assert request.url.path == "/api/w/fin-kit/jobs_u/get/job1"
+        job = {
+            "id": "job1",
+            "args": {"limit": 3},
+            "started_at": "2026-12-17T09:00:00Z",
+            "flow_status": {"modules": modules},
+        }
+        return httpx.Response(200, json=job)
+
+    flow_run = call(respond, lambda windmill_client: windmill_client.find_run("f/jobs/process_videos"))
+    assert flow_run is not None
+    assert (flow_run.args, flow_run.loop_done, flow_run.loop_total) == ({"limit": 3}, expected_done, expected_total)
+
+
 @pytest.mark.parametrize(
     "respond",
     [

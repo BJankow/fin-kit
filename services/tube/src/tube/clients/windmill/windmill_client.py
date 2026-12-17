@@ -3,6 +3,7 @@ from typing import Any
 import httpx
 
 from .exceptions import WindmillUnavailableError
+from .schemas import FlowRun
 from .settings import Settings
 
 
@@ -31,6 +32,33 @@ class WindmillClient:
         """
         params = {"script_path_exact": flow_path, "scheduled_for_before_now": "true"}
         return len(await self._call("GET", "/jobs/queue/list", params=params))
+
+    async def find_run(self, flow_path: str) -> FlowRun | None:
+        """Find a flow's run that is going or due now, and how far its loop got.
+
+        :param flow_path: the flow's path, such as f/jobs/process_videos.
+        :returns: the run, or None when there is none; a flow that allows no overlap has at most one.
+        :raises WindmillUnavailableError: when Windmill does not answer or refuses.
+        """
+        params = {"script_path_exact": flow_path, "scheduled_for_before_now": "true"}
+        queued_jobs = await self._call("GET", "/jobs/queue/list", params=params)
+        if not queued_jobs:
+            return None
+        job = await self._call("GET", f"/jobs_u/get/{queued_jobs[0]['id']}")
+        loop_done, loop_total = 0, None
+        for module in (job.get("flow_status") or {}).get("modules", []):
+            # a loop keeps its items while it runs; once done, only the jobs it started for them
+            if module.get("iterator"):
+                loop_done, loop_total = module["iterator"]["index"], len(module["iterator"]["itered"])
+            elif module.get("flow_jobs") is not None and module.get("type") == "Success":
+                loop_done = loop_total = len(module["flow_jobs"])
+        return FlowRun(
+            job_id=job["id"],
+            args=job.get("args") or {},
+            started_at=job.get("started_at"),
+            loop_done=loop_done,
+            loop_total=loop_total,
+        )
 
     async def read_schedule_args(self, schedule_path: str) -> dict[str, Any]:
         """Read the inputs a schedule passes to its flow.

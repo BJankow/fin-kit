@@ -98,10 +98,11 @@ schema:
       default: 1
     scope:
       type: string
-      description: 'new: only videos published in the last week, as on schedule. all: also older ones on hold'
+      description: 'new: only videos published in the last week, as on schedule. all: also older ones on hold. outdated: instead, videos processed with an older form, again'
       enum:
         - new
         - all
+        - outdated
       default: all
     model:
       type: string

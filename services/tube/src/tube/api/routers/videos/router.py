@@ -47,15 +47,15 @@ def build_router(video_service: VideoService) -> APIRouter:
         scope: Annotated[
             WaitingScope,
             Query(
-                description="`new`: only videos published in the last week, as processed on schedule. `all`: also older ones on hold."
+                description="`new`: only videos published in the last week, as processed on schedule. `all`: also older ones on hold. `outdated`: instead, videos processed with an older form, to read again."
             ),
         ] = WaitingScope.ALL,
     ) -> list[VideoTranscript]:
-        """List videos of followed channels that have a transcript and were never processed.
+        """List videos of followed channels that have a transcript and were never processed, or, for `outdated`, were processed with an older form.
 
         \f
         :param fingerprint: version of the reader.
-        :param scope: only the new ones, or those on hold too.
+        :param scope: only the new ones, those on hold too, or those whose result is outdated.
         :returns: videos, newest first.
         """
         return await video_service.list_waiting(fingerprint, scope)

@@ -22,6 +22,14 @@ class FakeVideoRepository:
         self.asked_published_after.append(published_after)
         return []
 
+    async def list_outdated(self, form_tag: str, fingerprint: str, max_failures: int) -> list[VideoRecord]:
+        self.asked_outdated = (form_tag, fingerprint)
+        return []
+
+    async def count_outdated(self, form_tag: str, max_failures: int) -> int:
+        self.counted_outdated = form_tag
+        return 2
+
     async def list_unprocessed(self, max_failures: int) -> list[UnprocessedVideo]:
         now = datetime.now(UTC)
         return [
@@ -117,3 +125,18 @@ def test_new_waiting_videos_are_those_of_the_last_week_and_all_takes_those_on_ho
         ("old", False),
     ]
     assert asyncio.run(service.count_waiting()) == WaitingCount(new=2, on_hold=1)
+
+
+def test_outdated_videos_are_those_whose_result_lacks_the_current_form() -> None:
+    fake_video_repository = FakeVideoRepository()
+    service = build_service(FakeExtractionRepository(), fake_video_repository)
+
+    asyncio.run(service.list_waiting(reader.fingerprint, WaitingScope.OUTDATED))
+
+    form_tag, fingerprint = fake_video_repository.asked_outdated
+    assert form_tag.startswith("schema:")
+    # a failure counts for this reader with this form, as for videos never processed
+    assert fingerprint == f"{reader.fingerprint} {form_tag}"
+    assert fake_video_repository.asked_fingerprints == []
+    assert asyncio.run(service.count_outdated()) == 2
+    assert fake_video_repository.counted_outdated == form_tag

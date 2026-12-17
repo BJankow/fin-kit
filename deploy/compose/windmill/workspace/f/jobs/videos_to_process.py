@@ -17,7 +17,8 @@ def main(
     :param provider: who runs the model, as Tube names it.
     :param video_id: read only this video, also one already read; empty for the waiting ones.
     :param limit: at most this many waiting videos.
-    :param scope: `new` for videos of the last week only, as on schedule; `all` also takes those on hold.
+    :param scope: `new` for videos of the last week only, as on schedule; `all` also takes those on hold;
+        `outdated` takes instead those processed with an older form.
     :returns: `reader` for Tube, and `videos`, each with its ID and the message for the reader.
     """
     if not model:

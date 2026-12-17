@@ -74,6 +74,7 @@ def build_app(
     channel_service = ChannelService(youtube_client, creator_repository)
     processing_service = ProcessingService(
         extraction_service,
+        video_service,
         extraction_repository,
         LmStudioClient(http_client, lm_studio_settings),
         WindmillClient(http_client, windmill_settings),

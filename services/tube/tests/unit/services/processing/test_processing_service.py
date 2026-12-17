@@ -5,22 +5,26 @@ from typing import Any, cast
 import pytest
 
 from tube.clients.lm_studio import LmStudioClient, ModelServerDownError, ServerModel
-from tube.clients.windmill import WindmillClient
+from tube.clients.windmill import FlowRun, WindmillClient, WindmillUnavailableError
+from tube.enums import WaitingScope
 from tube.repositories.extractions import ExtractionRepository, ReaderActivity
 from tube.services.extractions import ExtractionService, QueuedVideo
 from tube.services.processing import (
+    CurrentRun,
     LocalServer,
     NothingWaitingError,
     ProcessingRun,
     ProcessingRunningError,
     ProcessingService,
 )
+from tube.services.videos import VideoNotFoundError, VideoService, VideoTranscript
 
 qwen = ServerModel(id="qwen", is_loaded=True, context_length=32768)
 
 
 class FakeExtractionService:
-    def __init__(self, waiting: int = 0) -> None:
+    def __init__(self, waiting: int = 0, outdated: int = 0) -> None:
+        self.outdated = outdated
         self.queue = [
             QueuedVideo(
                 id=f"v{index}",
@@ -35,6 +39,18 @@ class FakeExtractionService:
 
     async def list_queue(self) -> list[QueuedVideo]:
         return self.queue
+
+    async def count_outdated(self) -> int:
+        return self.outdated
+
+
+class FakeVideoService:
+    async def get_transcript(self, video_id: str) -> VideoTranscript:
+        if video_id != "v9":
+            raise VideoNotFoundError
+        return VideoTranscript(
+            id="v9", title="t", creator_name="c", published_on=datetime(2026, 12, 1).date(), transcript="text"
+        )
 
 
 class FakeExtractionRepository:
@@ -54,9 +70,16 @@ class FakeLmStudioClient:
 
 
 class FakeWindmillClient:
-    def __init__(self, runs: int = 0) -> None:
+    def __init__(self, runs: int = 0, flow_run: FlowRun | None = None, is_up: bool = True) -> None:
         self.runs = runs
+        self.flow_run = flow_run
+        self.is_up = is_up
         self.started: list[tuple[str, dict[str, Any]]] = []
+
+    async def find_run(self, flow_path: str) -> FlowRun | None:
+        if not self.is_up:
+            raise WindmillUnavailableError("down")
+        return self.flow_run
 
     async def count_runs(self, flow_path: str) -> int:
         return self.runs
@@ -70,10 +93,11 @@ class FakeWindmillClient:
 
 
 def _build(
-    is_up: bool = True, waiting: int = 0, windmill_client: FakeWindmillClient | None = None
+    is_up: bool = True, waiting: int = 0, windmill_client: FakeWindmillClient | None = None, outdated: int = 0
 ) -> ProcessingService:
     return ProcessingService(
-        cast(ExtractionService, FakeExtractionService(waiting)),
+        cast(ExtractionService, FakeExtractionService(waiting, outdated)),
+        cast(VideoService, FakeVideoService()),
         cast(ExtractionRepository, FakeExtractionRepository()),
         cast(LmStudioClient, FakeLmStudioClient(is_up)),
         cast(WindmillClient, windmill_client or FakeWindmillClient()),
@@ -113,3 +137,62 @@ def test_no_second_run_while_one_goes() -> None:
 def test_no_run_when_nothing_waits() -> None:
     with pytest.raises(NothingWaitingError):
         asyncio.run(_build(waiting=0).start(None))
+
+
+def test_a_run_of_outdated_videos_takes_as_many_as_are_outdated() -> None:
+    windmill_client = FakeWindmillClient()
+    processing_run = asyncio.run(
+        _build(waiting=3, outdated=2, windmill_client=windmill_client).start(None, WaitingScope.OUTDATED)
+    )
+    assert processing_run.limit == 2
+    assert windmill_client.started[0][1]["scope"] == "outdated"
+
+
+def test_no_run_of_outdated_videos_when_none_is_outdated() -> None:
+    with pytest.raises(NothingWaitingError):
+        asyncio.run(_build(waiting=3).start(None, WaitingScope.OUTDATED))
+
+
+def test_one_video_is_processed_again_by_its_id() -> None:
+    windmill_client = FakeWindmillClient()
+    asyncio.run(_build(windmill_client=windmill_client).start_video("v9"))
+    assert windmill_client.started == [
+        ("f/jobs/process_videos", {"limit": 1, "scope": "all", "model": "qwen", "video_id": "v9"})
+    ]
+
+
+def test_an_unknown_video_is_not_sent_to_windmill() -> None:
+    windmill_client = FakeWindmillClient()
+    with pytest.raises(VideoNotFoundError):
+        asyncio.run(_build(windmill_client=windmill_client).start_video("v0"))
+    with pytest.raises(ProcessingRunningError):
+        asyncio.run(_build(windmill_client=FakeWindmillClient(runs=1)).start_video("v9"))
+    assert windmill_client.started == []
+
+
+started_at = datetime(2026, 12, 17, 9, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("args", "expected_video_id", "expected_scope"),
+    [
+        ({"video_id": "v9", "scope": "all", "limit": 1}, "v9", None),
+        ({"video_id": "", "scope": "outdated", "limit": 2}, None, WaitingScope.OUTDATED),
+        # the hourly run's inputs come from its schedule; a run without a scope takes all
+        ({}, None, WaitingScope.ALL),
+    ],
+)
+def test_the_current_run_says_what_it_processes_and_how_far_it_got(
+    args: dict[str, Any], expected_video_id: str | None, expected_scope: WaitingScope | None
+) -> None:
+    flow_run = FlowRun(job_id="job1", args=args, started_at=started_at, loop_done=1, loop_total=2)
+    status = asyncio.run(_build(outdated=4, windmill_client=FakeWindmillClient(flow_run=flow_run)).get_status())
+    assert status.outdated == 4
+    assert status.current_run == CurrentRun(
+        job_id="job1", started_at=started_at, video_id=expected_video_id, scope=expected_scope, done=1, total=2
+    )
+
+
+def test_windmill_not_answering_shows_no_run_rather_than_an_error() -> None:
+    status = asyncio.run(_build(windmill_client=FakeWindmillClient(is_up=False)).get_status())
+    assert status.current_run is None
