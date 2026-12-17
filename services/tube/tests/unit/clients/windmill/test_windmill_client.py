@@ -7,6 +7,7 @@ import pytest
 from pydantic import SecretStr
 
 from tube.clients.windmill import Settings, WindmillClient, WindmillUnavailableError
+from tube.enums import JobState
 
 
 def call[T](respond: Callable[[httpx.Request], httpx.Response], use: Callable[[WindmillClient], Awaitable[T]]) -> T:
@@ -16,20 +17,6 @@ def call[T](respond: Callable[[httpx.Request], httpx.Response], use: Callable[[W
             return await use(WindmillClient(http_client, settings))
 
     return asyncio.run(run())
-
-
-def test_runs_are_counted_by_flow_path_leaving_out_those_queued_for_later() -> None:
-    requests: list[httpx.Request] = []
-
-    def respond(request: httpx.Request) -> httpx.Response:
-        requests.append(request)
-        return httpx.Response(200, json=[{"id": "a"}])
-
-    assert call(respond, lambda windmill_client: windmill_client.count_runs("f/jobs/process_videos")) == 1
-    assert requests[0].url.path == "/api/w/fin-kit/jobs/queue/list"
-    assert requests[0].url.params["script_path_exact"] == "f/jobs/process_videos"
-    assert requests[0].url.params["scheduled_for_before_now"] == "true"
-    assert requests[0].headers["Authorization"] == "Bearer secret"
 
 
 def test_a_schedule_gives_its_args() -> None:
@@ -54,11 +41,14 @@ def test_a_started_flow_gives_its_bare_job_id() -> None:
     assert sent == [b'{"limit":2}']
 
 
-def test_no_run_going_is_none() -> None:
+def test_no_run_going_is_an_empty_list() -> None:
     def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["script_path_start"] == "f/jobs/"
+        assert request.url.params["scheduled_for_before_now"] == "true"
+        assert request.headers["Authorization"] == "Bearer secret"
         return httpx.Response(200, json=[])
 
-    assert call(respond, lambda windmill_client: windmill_client.find_run("f/jobs/process_videos")) is None
+    assert call(respond, lambda windmill_client: windmill_client.list_active("f/jobs/")) == []
 
 
 @pytest.mark.parametrize(
@@ -81,15 +71,37 @@ def test_a_run_going_says_how_far_its_loop_got(
         assert request.url.path == "/api/w/fin-kit/jobs_u/get/job1"
         job = {
             "id": "job1",
+            "script_path": "f/jobs/process_videos",
             "args": {"limit": 3},
             "started_at": "2026-12-17T09:00:00Z",
             "flow_status": {"modules": modules},
         }
         return httpx.Response(200, json=job)
 
-    flow_run = call(respond, lambda windmill_client: windmill_client.find_run("f/jobs/process_videos"))
-    assert flow_run is not None
-    assert (flow_run.args, flow_run.loop_done, flow_run.loop_total) == ({"limit": 3}, expected_done, expected_total)
+    (flow_run,) = call(respond, lambda windmill_client: windmill_client.list_active("f/jobs/"))
+    assert (flow_run.path, flow_run.state, flow_run.args) == ("f/jobs/process_videos", JobState.RUNNING, {"limit": 3})
+    assert (flow_run.loop_done, flow_run.loop_total) == (expected_done, expected_total)
+
+
+def test_finished_runs_say_how_they_ended_leaving_out_windmills_own_work() -> None:
+    jobs = [
+        {"id": "a", "script_path": "f/jobs/process_videos", "job_kind": "flow", "success": True, "duration_ms": 9},
+        {"id": "b", "script_path": "f/jobs/check_companies", "job_kind": "flow", "success": False},
+        {"id": "c", "script_path": "f/jobs/fetch_prices", "job_kind": "script", "success": False, "canceled": True},
+        {"id": "d", "script_path": "f/jobs/process_videos", "job_kind": "flowdependencies", "success": True},
+    ]
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/w/fin-kit/jobs/completed/list"
+        assert request.url.params["is_skipped"] == "false"
+        return httpx.Response(200, json=jobs)
+
+    flow_runs = call(respond, lambda windmill_client: windmill_client.list_finished("f/jobs/", 20))
+    assert [(flow_run.job_id, flow_run.state) for flow_run in flow_runs] == [
+        ("a", JobState.DONE),
+        ("b", JobState.FAILED),
+        ("c", JobState.CANCELED),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -101,4 +113,4 @@ def test_a_run_going_says_how_far_its_loop_got(
 )
 def test_a_refusal_or_silence_is_unavailable(respond: Callable[[httpx.Request], httpx.Response]) -> None:
     with pytest.raises(WindmillUnavailableError):
-        call(respond, lambda windmill_client: windmill_client.count_runs("f/jobs/process_videos"))
+        call(respond, lambda windmill_client: windmill_client.list_active("f/jobs/"))

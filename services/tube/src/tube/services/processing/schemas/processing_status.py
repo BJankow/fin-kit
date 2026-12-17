@@ -12,8 +12,8 @@ class ProcessingStatus(BaseModel):
 
     waiting: WaitingCount = Field(..., description="How many videos wait to be processed.")
     outdated: int = Field(..., description="Videos processed with an older form, read again only when asked.")
-    current_run: CurrentRun | None = Field(
-        ..., description="The run going or due now; None when there is none or Windmill does not answer."
+    current_runs: list[CurrentRun] = Field(
+        ..., description="The runs going or due now, newest first; none when Windmill does not answer."
     )
     queue: list[QueuedVideo] = Field(
         ..., description="The videos waiting, newest first, the order processing takes them in."

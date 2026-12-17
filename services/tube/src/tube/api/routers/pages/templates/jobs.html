@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+{% macro job_rows(jobs, finished) -%}
+{% for job in jobs %}
+<tr>
+  <td class="name">
+    {%- if job.state == "running" %}<span class="dot up"></span>
+    {%- elif job.state == "failed" %}<span class="dot down"></span>
+    {%- else %}<span class="dot idle"></span>{% endif %}{{ job.name }}</td>
+  <td class="{{ 'bearish' if job.state == 'failed' else ('dim' if job.state in ('queued', 'canceled') else '') }}">{{ job.state }}</td>
+  <td class="when">{% if job.started_at %}{{ job.started_at.strftime("%d %b %H:%M") }} UTC <span class="dim">{{ job.started_at | ago }}</span>{% else %}<span class="dim">waiting for a worker</span>{% endif %}</td>
+  {% if finished %}
+  <td>{% if job.duration_ms is not none %}{% set seconds = job.duration_ms // 1000 %}{% if seconds >= 60 %}{{ seconds // 60 }} min {{ seconds % 60 }} s{% else %}{{ seconds }} s{% endif %}{% endif %}</td>
+  {% else %}
+  <td>{{ job.progress }}</td>
+  {% endif %}
+  <td class="dim">{{ job.detail }}</td>
+  <td class="dim">{{ (job.job_id or "inside Tube")[:13] }}</td>
+</tr>
+{% endfor %}
+{%- endmacro %}
+
+<h3 class="widget-title">Going now</h3>
+<article>
+  {% if not job_list.windmill_answers %}<p class="warn">Windmill does not answer, so its jobs are missing here.</p>{% endif %}
+  {% if job_list.active %}
+  <table>
+    <thead><tr><th>Job</th><th>State</th><th>Started</th><th>How far</th><th>Asked for</th><th>ID</th></tr></thead>
+    <tbody>{{ job_rows(job_list.active, false) }}</tbody>
+  </table>
+  {% else %}<p class="dim">No job is going. The hourly ones start at :00 (Discover) and :05 (Process).</p>{% endif %}
+  <p class="dim">Process runs may go side by side: each claims videos no other run holds, one at a time, and the graphics card reads one video at a time, whichever run asks. A discovery of older videos runs inside Tube, one at a time.</p>
+</article>
+
+<h3 class="widget-title">Finished lately</h3>
+<article>
+  {% if job_list.finished %}
+  <table>
+    <thead><tr><th>Job</th><th>State</th><th>Started</th><th>Took</th><th></th><th>ID</th></tr></thead>
+    <tbody>{{ job_rows(job_list.finished, true) }}</tbody>
+  </table>
+  <p class="dim">The last {{ job_list.finished | length }}; runs that found nothing to do are left out.</p>
+  {% else %}<p class="dim">No job finished lately.</p>{% endif %}
+</article>
+<script>
+  // follows the jobs as they go
+  setInterval(() => location.reload(), {{ 15000 if job_list.active else 60000 }});
+</script>
+{% endblock %}

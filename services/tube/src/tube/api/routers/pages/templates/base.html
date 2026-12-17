@@ -67,7 +67,7 @@
   .info.warn { color: var(--bad); }
   .info.warn::after { content: ""; position: absolute; top: -2px; right: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--bad); }
   .info > .pop { width: min(320px, 80vw); line-height: 1.5; overflow-wrap: anywhere; }
-  th .info, td .info { margin-left: 6px; } td .pop { white-space: normal; color: var(--text); font-size: 12px; } .tag.none { color: var(--dim); }
+  th .info, td .info { margin-left: 6px; } td .pop { white-space: normal; color: var(--text); font-size: 12px; } .tag.none { color: var(--dim); } .tag.live { color: var(--main); border-color: var(--main); }
   th .pop { font-size: 12px; text-transform: none; color: var(--text); white-space: normal; }
   .pop.end { left: auto; right: 0; }  /* the last column's would run past the table's right edge */
   .opinions-pop { width: min(420px, 80vw) !important; }
@@ -131,6 +131,7 @@
   <a href="/companies" {% if path.startswith("/companies") %}aria-current="page"{% endif %}>Companies</a>
   <a href="/newest" {% if path == "/newest" %}aria-current="page"{% endif %}>Newest</a>
   <a href="/channels" {% if path.startswith("/channels") %}aria-current="page"{% endif %}>Channels</a>
+  <a href="/jobs" {% if path == "/jobs" %}aria-current="page"{% endif %}>Jobs</a>
   <a href="/settings" {% if path == "/settings" %}aria-current="page"{% endif %}>Settings</a>
   {# a new tab: inside Glance the docs would be squeezed into Tube's box #}
   <a href="/docs" target="_blank" rel="noopener" title="Tube's API, for development">API &#8599;</a>

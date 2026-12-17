@@ -120,6 +120,30 @@ class VideoService:
         """
         return await self._extraction_service.count_waiting()
 
+    async def claim(
+        self, job_id: str, fingerprint: str, waiting_scope: WaitingScope, video_id: str | None
+    ) -> VideoTranscript | None:
+        """Hand a job the next video to read, or the one it names, and hold it for that job until it is saved.
+
+        :param job_id: the job that reads it.
+        :param fingerprint: version of the reader; videos it failed on too often are left out.
+        :param waiting_scope: only the new ones, those on hold too, or those whose result is outdated.
+        :param video_id: this one video, read before or not; None for the next waiting one.
+        :returns: the video with its transcript as text, or None when no free one waits.
+        """
+        if video_id:
+            video_record = await self._extraction_service.claim(job_id, video_id)
+        else:
+            video_record = await self._extraction_service.claim_next(job_id, fingerprint, waiting_scope)
+        return None if video_record is None else self._to_video_transcript(video_record)
+
+    async def list_claimed(self) -> dict[str, str]:
+        """List the videos jobs hold now.
+
+        :returns: the job holding each, by video ID.
+        """
+        return await self._extraction_service.list_claimed()
+
     async def get_transcript(self, video_id: str) -> VideoTranscript:
         """Give one video with its transcript as text, read or not.
 

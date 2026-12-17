@@ -36,43 +36,63 @@ value:
             type: javascript
             expr: flow_input.scope
       stop_after_if:
-        expr: result.videos.length === 0
+        expr: result.count === 0
         skip_if_stopped: true
     - id: each
-      summary: One video at a time
+      summary: One video at a time, each claimed in Tube so no other run reads it
       value:
         type: forloopflow
         iterator:
           type: javascript
-          expr: results.videos.videos
+          expr: 'Array.from({ length: results.videos.count }, (_, turn) => turn)'
         skip_failures: true
         parallel: false
         modules:
+          - id: claim
+            summary: Claim the next free video
+            value:
+              type: script
+              path: f/jobs/claim_video
+              input_transforms:
+                reader:
+                  type: javascript
+                  expr: results.videos.reader
+                scope:
+                  type: javascript
+                  expr: flow_input.scope
+                video_id:
+                  type: javascript
+                  expr: flow_input.video_id
           - id: reader
-            summary: Read the transcript
+            summary: Read the transcript on the gpu worker, one reading at a time; skipped when another run took the last free video
             continue_on_error: true
+            skip_if:
+              expr: '!results.claim'
             value:
               type: script
               path: f/agents/video_reader
+              tag_override: gpu
               input_transforms:
                 server:
                   type: static
                   value: '$res:f/models/local_llm'
                 message:
                   type: javascript
-                  expr: flow_input.iter.value.message
+                  expr: results.claim.message
                 model:
                   type: javascript
                   expr: results.videos.reader.model_requested
           - id: save
-            summary: Save it in Tube
+            summary: Save it in Tube, which frees the video
+            skip_if:
+              expr: '!results.claim'
             value:
               type: script
               path: f/jobs/save_extraction
               input_transforms:
                 video_id:
                   type: javascript
-                  expr: flow_input.iter.value.id
+                  expr: results.claim.id
                 reader:
                   type: javascript
                   expr: results.videos.reader

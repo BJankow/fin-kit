@@ -32,6 +32,7 @@ value:
             value:
               type: script
               path: f/agents/company_checker
+              tag_override: gpu
               input_transforms:
                 server:
                   type: static

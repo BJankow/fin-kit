@@ -2,6 +2,8 @@ from typing import Any
 
 import httpx
 
+from tube.enums import JobState
+
 from .exceptions import WindmillUnavailableError
 from .schemas import FlowRun
 from .settings import Settings
@@ -23,42 +25,65 @@ class WindmillClient:
         self._api = f"{settings.url.rstrip('/')}/api/w/{settings.workspace}"
         self._headers = {"Authorization": f"Bearer {settings.token.get_secret_value()}"}
 
-    async def count_runs(self, flow_path: str) -> int:
-        """Count a flow's runs that are going or due now; one its schedule has queued for later does not count.
+    async def list_active(self, path_start: str) -> list[FlowRun]:
+        """List the runs going or due now, with their inputs and how far their loops got.
 
-        :param flow_path: the flow's path, such as f/jobs/process_videos.
-        :returns: how many.
+        :param path_start: the start of the paths to list, such as f/jobs/ for every job.
+        :returns: the runs, newest first; one a schedule queued for later is left out.
         :raises WindmillUnavailableError: when Windmill does not answer or refuses.
         """
-        params = {"script_path_exact": flow_path, "scheduled_for_before_now": "true"}
-        return len(await self._call("GET", "/jobs/queue/list", params=params))
+        params = {"script_path_start": path_start, "is_flow_step": "false", "scheduled_for_before_now": "true"}
+        flow_runs = []
+        for queued_job in await self._call("GET", "/jobs/queue/list", params=params):
+            # the list leaves out inputs and the flow's progress: the job itself has them
+            job = await self._call("GET", f"/jobs_u/get/{queued_job['id']}")
+            loop_done, loop_total = 0, None
+            for module in (job.get("flow_status") or {}).get("modules", []):
+                # a running loop gives its position and length (Windmill 1.908); once done, only the jobs it started
+                if module.get("iterator"):
+                    loop_done, loop_total = module["iterator"].get("index", 0), module["iterator"].get("itered_len")
+                elif module.get("flow_jobs") is not None and module.get("type") == "Success":
+                    loop_done = loop_total = len(module["flow_jobs"])
+            flow_runs.append(
+                FlowRun(
+                    job_id=job["id"],
+                    path=job.get("script_path") or "",
+                    state=JobState.RUNNING if job.get("started_at") else JobState.QUEUED,
+                    args=job.get("args") or {},
+                    started_at=job.get("started_at"),
+                    duration_ms=None,
+                    loop_done=loop_done,
+                    loop_total=loop_total,
+                )
+            )
+        return flow_runs
 
-    async def find_run(self, flow_path: str) -> FlowRun | None:
-        """Find a flow's run that is going or due now, and how far its loop got.
+    async def list_finished(self, path_start: str, limit: int) -> list[FlowRun]:
+        """List the runs that finished, newest first, leaving out those that found nothing to do.
 
-        :param flow_path: the flow's path, such as f/jobs/process_videos.
-        :returns: the run, or None when there is none; a flow that allows no overlap has at most one.
+        :param path_start: the start of the paths to list, such as f/jobs/ for every job.
+        :param limit: at most this many.
+        :returns: the runs, without their inputs.
         :raises WindmillUnavailableError: when Windmill does not answer or refuses.
         """
-        params = {"script_path_exact": flow_path, "scheduled_for_before_now": "true"}
-        queued_jobs = await self._call("GET", "/jobs/queue/list", params=params)
-        if not queued_jobs:
-            return None
-        job = await self._call("GET", f"/jobs_u/get/{queued_jobs[0]['id']}")
-        loop_done, loop_total = 0, None
-        for module in (job.get("flow_status") or {}).get("modules", []):
-            # a running loop gives its position and length (Windmill 1.908); once done, only the jobs it started
-            if module.get("iterator"):
-                loop_done, loop_total = module["iterator"].get("index", 0), module["iterator"].get("itered_len")
-            elif module.get("flow_jobs") is not None and module.get("type") == "Success":
-                loop_done = loop_total = len(module["flow_jobs"])
-        return FlowRun(
-            job_id=job["id"],
-            args=job.get("args") or {},
-            started_at=job.get("started_at"),
-            loop_done=loop_done,
-            loop_total=loop_total,
-        )
+        params = {"script_path_start": path_start, "is_flow_step": "false", "is_skipped": "false", "per_page": limit}
+        return [
+            FlowRun(
+                job_id=job["id"],
+                path=job.get("script_path") or "",
+                state=JobState.CANCELED
+                if job.get("canceled")
+                else (JobState.DONE if job.get("success") else JobState.FAILED),
+                args={},
+                started_at=job.get("started_at"),
+                duration_ms=job.get("duration_ms"),
+                loop_done=0,
+                loop_total=None,
+            )
+            for job in await self._call("GET", "/jobs/completed/list", params=params)
+            # Windmill's own work after a flow changes, not a job of ours
+            if job.get("job_kind") in {"flow", "script"}
+        ]
 
     async def read_schedule_args(self, schedule_path: str) -> dict[str, Any]:
         """Read the inputs a schedule passes to its flow.

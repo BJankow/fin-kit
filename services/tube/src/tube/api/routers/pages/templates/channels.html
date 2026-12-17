@@ -67,17 +67,17 @@
 {% endif %}
 
 {% set server = status.local_server %}
-{% set run = status.current_run %}
+{% set runs = status.current_runs %}
 <h3 class="widget-title">Processing</h3>
 <article class="processing">
-  {% if run %}
+  {% for run in runs %}
   <p class="running"><span class="dot up"></span>
     {%- if run.video_id %}Reprocessing now: one video
     {%- else %}Processing now:
     {% if run.total is none %}checking the model server and listing the videos
     {%- else %}video {{ [run.done + 1, run.total] | min }} of {{ run.total }}{% if run.scope != "all" %} ({{ run.scope }}){% endif %}{% endif %}{% endif %}
-    <span class="dim">&middot; {% if run.started_at %}started {{ run.started_at | ago }}{% else %}waiting for a worker{% endif %}</span></p>
-  {% endif %}
+    <span class="dim">&middot; {% if run.started_at %}started {{ run.started_at | ago }}{% else %}waiting for a worker{% endif %}{% if loop.last %} &middot; <a href="/jobs">all jobs</a>{% endif %}</span></p>
+  {% endfor %}
   <div class="queue">
     <div><span class="count{% if status.waiting.new %} live{% endif %}">{{ status.waiting.new }}</span> new
       <div class="dim">published in the last week; processed at :05 each hour</div></div>
@@ -87,10 +87,11 @@
       <div class="dim">processed with an older form; again only when you ask</div></div>
   </div>
 
-  {#- always shown, so you know where they are; off while a run goes or when there is nothing to take #}
-  {% set waiting = status.queue | length %}
-  {% set waiting_off = " disabled" if run or not waiting else "" %}
-  {% set outdated_off = " disabled" if run or not status.outdated else "" %}
+  {#- always shown, so you know where they are; off when there is nothing to take. A run going does not
+      turn them off: a second run takes only videos the first does not hold #}
+  {% set waiting = status.queue | rejectattr("is_claimed") | list | length %}
+  {% set waiting_off = "" if waiting else " disabled" %}
+  {% set outdated_off = "" if status.outdated else " disabled" %}
   <form id="process">
     <label>Process <input type="number" name="limit" min="1" max="{{ waiting }}" value="{{ [5, waiting] | min }}" required{{ waiting_off }}> newest</label>
     <button type="submit"{{ waiting_off }}>Process (<span id="process-count">{{ [5, waiting] | min }}</span> of {{ waiting }})</button>
@@ -98,9 +99,8 @@
     <button type="button" id="process-outdated"{{ outdated_off }}>Reprocess outdated ({{ status.outdated }})</button>
   </form>
   <p class="dim" id="process-result">
-    {%- if run %}One run at a time: the buttons come back when this one ends.
-    {%- elif not waiting and not status.outdated %}Nothing waits and nothing is outdated: the buttons turn on when there is.
-    {%- else %}Starts a run in Windmill now, with the hourly run's model. One run at a time.{% endif %}</p>
+    {%- if not waiting and not status.outdated %}Nothing waits that a run does not hold already, and nothing is outdated: the buttons turn on when there is.
+    {%- else %}Starts a run in Windmill now, with the hourly run's model, beside any run going: each takes only videos no other run holds, and the graphics card reads one at a time.{% endif %}</p>
   <p class="warn" id="process-error" role="alert" hidden></p>
 
   {% if status.queue %}
@@ -113,7 +113,7 @@
         <td class="when">{{ queued_video.published_at.strftime("%d %b %Y") }}</td>
         <td>{{ queued_video.creator_name }}</td>
         <td><a href="https://www.youtube.com/watch?v={{ queued_video.id | urlencode }}" target="_blank" rel="noopener">{{ queued_video.title | truncate(80) }}</a></td>
-        <td>{% if queued_video.is_new %}<span class="tag bullish">new</span>{% else %}<span class="tag">on hold</span>{% endif %}</td>
+        <td>{% if queued_video.is_claimed %}<span class="tag live">processing</span>{% elif queued_video.is_new %}<span class="tag bullish">new</span>{% else %}<span class="tag">on hold</span>{% endif %}</td>
       </tr>
       {% endfor %}
       </tbody>
@@ -156,7 +156,7 @@
   // a status to glance at, as on Glance's Status page: it keeps itself current, but never under a form in use;
   // more often while a run or a discovery goes, to follow it
   let busy = false;
-  setInterval(() => { if (!busy && !document.querySelector("form :focus")) location.reload(); }, {{ 15000 if run or discovery else 60000 }});
+  setInterval(() => { if (!busy && !document.querySelector("form :focus")) location.reload(); }, {{ 15000 if runs or discovery else 60000 }});
 
   const processForm = document.getElementById("process");
   {

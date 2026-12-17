@@ -22,6 +22,7 @@ from tube.repositories.videos import VideoRepository
 from tube.services.channels import ChannelService, VideoDiscoverer
 from tube.services.company_profiles import CompanyProfileService
 from tube.services.extractions import ExtractionService, InsightChecker
+from tube.services.jobs import JobService
 from tube.services.prices import PriceService
 from tube.services.processing import ProcessingService
 from tube.services.signals import SignalService
@@ -72,13 +73,15 @@ def build_app(
         video_repository=video_repository,
     )
     channel_service = ChannelService(youtube_client, creator_repository)
+    windmill_client = WindmillClient(http_client, windmill_settings)
     processing_service = ProcessingService(
         extraction_service,
         video_service,
         extraction_repository,
         LmStudioClient(http_client, lm_studio_settings),
-        WindmillClient(http_client, windmill_settings),
+        windmill_client,
     )
+    job_service = JobService(windmill_client, video_discoverer)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -102,6 +105,8 @@ def build_app(
 
     app.include_router(api_router)
     app.include_router(
-        pages.build_router(video_service, channel_service, signal_service, processing_service, video_discoverer)
+        pages.build_router(
+            video_service, channel_service, signal_service, processing_service, video_discoverer, job_service
+        )
     )
     return app

@@ -1,0 +1,24 @@
+summary: Claim the next video for a reader
+description: ''
+lock: '!inline f/jobs/claim_video.script.lock'
+kind: script
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties:
+    reader:
+      type: object
+      description: ''
+      default: null
+    scope:
+      type: string
+      description: ''
+      default: all
+      originalType: string
+    video_id:
+      type: string
+      description: ''
+      default: ''
+      originalType: string
+  required:
+    - reader

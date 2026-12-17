@@ -19,6 +19,9 @@ class ExtractionService:
     """Stores what readers outside Tube found in videos, keeping only what the transcript supports."""
 
     _max_failures = 3
+    # a reading takes minutes and waits its turn on the graphics card behind at most one other;
+    # long enough for both, short enough that a crashed job's video comes back soon
+    _lease = timedelta(minutes=30)
     # a video this new is processed on schedule; an older one waits until someone asks
     _new_for = timedelta(days=7)
 
@@ -60,6 +63,39 @@ class ExtractionService:
             )
         published_after = self._new_since() if waiting_scope == WaitingScope.NEW else None
         return await self._video_repository.list_never_read(self._tag(fingerprint), self._max_failures, published_after)
+
+    async def claim_next(self, job_id: str, fingerprint: str, waiting_scope: WaitingScope) -> VideoRecord | None:
+        """Hand a job the newest video list_waiting would give, so no other job takes it until it is saved.
+
+        :param job_id: the job that reads it.
+        :param fingerprint: version of the reader; videos it failed on too often are left out.
+        :param waiting_scope: only the new ones, those on hold too, or those whose result is outdated.
+        :returns: the video, or None when no free one waits.
+        """
+        if waiting_scope == WaitingScope.OUTDATED:
+            return await self._video_repository.claim_outdated(
+                job_id, self._lease, self._schema_tag, self._tag(fingerprint), self._max_failures
+            )
+        published_after = self._new_since() if waiting_scope == WaitingScope.NEW else None
+        return await self._video_repository.claim_never_read(
+            job_id, self._lease, self._tag(fingerprint), self._max_failures, published_after
+        )
+
+    async def claim(self, job_id: str, video_id: str) -> VideoRecord | None:
+        """Hand a job one video, read before or not, unless another job holds it.
+
+        :param job_id: the job that reads it.
+        :param video_id: YouTube video ID.
+        :returns: the video, or None when it is not stored, has no transcript or another job holds it.
+        """
+        return await self._video_repository.claim(job_id, self._lease, video_id)
+
+    async def list_claimed(self) -> dict[str, str]:
+        """List the videos jobs hold now.
+
+        :returns: the job holding each, by video ID.
+        """
+        return await self._video_repository.list_claimed()
 
     async def list_queue(self) -> list[QueuedVideo]:
         """List the videos waiting to be processed, in the order processing takes them.
@@ -116,6 +152,7 @@ class ExtractionService:
             len(checked_insight.rejected_quotes),
             checked_insight.quotes_total,
         )
+        await self._video_repository.release(video_record.id)
         return checked_insight
 
     async def save_failure(self, video_record: VideoRecord, reader: Reader, error: str) -> None:
@@ -126,6 +163,7 @@ class ExtractionService:
         :param error: what went wrong.
         """
         await self._extraction_repository.save_failed(video_record.id, self._producer_of(reader), error)
+        await self._video_repository.release(video_record.id)
 
     def is_outdated(self, producer: Producer) -> bool:
         """Say whether a result was made with a form other than the one Tube serves now.

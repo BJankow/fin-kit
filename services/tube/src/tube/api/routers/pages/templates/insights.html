@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% import "macros.html" as macros %}
-{% macro process_again(video, current_run) -%}
-{% if current_run and current_run.video_id == video.id %}<span class="dim">reprocessing now</span>
-{%- else %}<button type="button" class="process-again" data-video="{{ video.id }}"{% if current_run %} disabled title="A run is going; one at a time"{% endif %}>Reprocess</button> <span class="dim" role="status"></span>{% endif %}
+{% macro process_again(video, claimed) -%}
+{% if video.id in claimed %}<span class="dim">processing now</span>
+{%- else %}<button type="button" class="process-again" data-video="{{ video.id }}">Reprocess</button> <span class="dim" role="status"></span>{% endif %}
 {%- endmacro %}
 {% block content %}
 {% if channel_id %}
@@ -64,7 +64,7 @@
     </span>
     </summary>
     <div class="more">
-      <p class="again">{{ process_again(video, current_run) }}{% if video.is_outdated %} <span class="warn">outdated: read with an older form</span>{% endif %}</p>
+      <p class="again">{{ process_again(video, claimed) }}{% if video.is_outdated %} <span class="warn">outdated: read with an older form</span>{% endif %}</p>
       <p class="dim">Worth watching {{ insight.watch_score }}/10: {{ insight.watch_score_reason | respell(video.spellings) }}</p>
       <p>{{ insight.summary | respell(video.spellings) }}</p>
       {% if companies %}
@@ -95,7 +95,7 @@
   </details>
   {% else %}
   <div class="meta">{{ meta }}<span class="sep">&bull;</span>
-    {%- if extraction %}<span class="warn">reading failed: {{ extraction.error }}</span> <span class="again">{{ process_again(video, current_run) }}</span>
+    {%- if extraction %}<span class="warn">reading failed: {{ extraction.error }}</span> <span class="again">{{ process_again(video, claimed) }}</span>
     {%- elif video.has_transcript %}waiting to be read
     {%- else %}waiting for the captions{% endif %}</div>
   {% endif %}
@@ -108,12 +108,11 @@
   // the icon sits in the line that opens "more"; a click on it shows its details, not the table
   for (const info of document.querySelectorAll(".info")) info.addEventListener("click", (event) => event.preventDefault());
 
-  // one run at a time: once one starts, every other button waits for the next page
-  const againButtons = document.querySelectorAll(".process-again");
-  for (const button of againButtons) {
+  // each run holds only its own video, so other buttons stay on
+  for (const button of document.querySelectorAll(".process-again")) {
     button.addEventListener("click", async () => {
       const result = button.nextElementSibling;
-      for (const other of againButtons) other.disabled = true;
+      button.disabled = true;
       try {
         const response = await fetch(`/api/processing/videos/${encodeURIComponent(button.dataset.video)}`, {
           method: "POST",
@@ -128,7 +127,7 @@
       } catch {
         result.textContent = "Tube did not answer. Is it still running?";
       }
-      for (const other of againButtons) other.disabled = false;
+      button.disabled = false;
     });
   }
 </script>

@@ -5,6 +5,7 @@ from .conviction import Conviction
 from .discovery_step import DiscoveryStep
 from .extraction_status import ExtractionStatus
 from .holding_period import HoldingPeriod
+from .job_state import JobState
 from .period import Period
 from .profile_status import ProfileStatus
 from .provider import Provider
@@ -21,6 +22,7 @@ __all__ = [
     "DiscoveryStep",
     "ExtractionStatus",
     "HoldingPeriod",
+    "JobState",
     "Period",
     "ProfileStatus",
     "Provider",

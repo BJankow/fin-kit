@@ -6,16 +6,16 @@ from tube.clients.windmill import WindmillUnavailableError
 from tube.services.processing import (
     NothingWaitingError,
     ProcessingRun,
-    ProcessingRunningError,
     ProcessingService,
     ProcessingStatus,
+    VideoClaimedError,
 )
 from tube.services.videos import TranscriptMissingError, VideoNotFoundError
 
 from .exceptions import (
     NothingWaitingHttp,
-    ProcessingRunningHttp,
     TranscriptMissingHttp,
+    VideoClaimedHttp,
     VideoNotFoundHttp,
     WindmillUnavailableHttp,
 )
@@ -49,7 +49,8 @@ def build_router(processing_service: ProcessingService) -> APIRouter:
     ) -> ProcessingRun:
         """Have Windmill process waiting videos now, newest first, with the hourly run's model.
 
-        Answers once the run is queued; the Channels tab shows how far it got.
+        Runs may go side by side: each claims videos no other run holds, one at a time, and the graphics
+        card reads one video at a time. Answers once the run is queued; the Jobs tab shows how far it got.
 
         \f
         :param processing_start: which and how many.
@@ -60,8 +61,6 @@ def build_router(processing_service: ProcessingService) -> APIRouter:
             return await processing_service.start(processing_start.limit, processing_start.scope)
         except NothingWaitingError as error:
             raise NothingWaitingHttp from error
-        except ProcessingRunningError as error:
-            raise ProcessingRunningHttp from error
         except WindmillUnavailableError as error:
             raise WindmillUnavailableHttp from error
 
@@ -88,8 +87,8 @@ def build_router(processing_service: ProcessingService) -> APIRouter:
             raise VideoNotFoundHttp from error
         except TranscriptMissingError as error:
             raise TranscriptMissingHttp from error
-        except ProcessingRunningError as error:
-            raise ProcessingRunningHttp from error
+        except VideoClaimedError as error:
+            raise VideoClaimedHttp from error
         except WindmillUnavailableError as error:
             raise WindmillUnavailableHttp from error
 

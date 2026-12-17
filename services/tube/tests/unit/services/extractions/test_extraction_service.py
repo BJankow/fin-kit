@@ -14,6 +14,7 @@ class FakeVideoRepository:
     def __init__(self) -> None:
         self.asked_fingerprints: list[str] = []
         self.asked_published_after: list[datetime | None] = []
+        self.released: list[str] = []
 
     async def list_never_read(
         self, fingerprint: str, max_failures: int, published_after: datetime | None = None
@@ -21,6 +22,21 @@ class FakeVideoRepository:
         self.asked_fingerprints.append(fingerprint)
         self.asked_published_after.append(published_after)
         return []
+
+    async def release(self, video_id: str) -> None:
+        self.released.append(video_id)
+
+    async def claim_outdated(
+        self, job_id: str, lease: timedelta, form_tag: str, fingerprint: str, max_failures: int
+    ) -> VideoRecord | None:
+        self.claimed = (job_id, lease, "outdated", fingerprint)
+        return None
+
+    async def claim_never_read(
+        self, job_id: str, lease: timedelta, fingerprint: str, max_failures: int, published_after: datetime | None
+    ) -> VideoRecord | None:
+        self.claimed = (job_id, lease, "never read", fingerprint)
+        return None
 
     async def list_outdated(self, form_tag: str, fingerprint: str, max_failures: int) -> list[VideoRecord]:
         self.asked_outdated = (form_tag, fingerprint)
@@ -34,7 +50,12 @@ class FakeVideoRepository:
         now = datetime.now(UTC)
         return [
             UnprocessedVideo(
-                id=video_id, title=video_id, creator_id="UC1", creator_name="Creator", published_at=now - age
+                id=video_id,
+                title=video_id,
+                creator_id="UC1",
+                creator_name="Creator",
+                published_at=now - age,
+                is_claimed=False,
             )
             for video_id, age in [
                 ("fresh", timedelta(days=1)),
@@ -140,3 +161,21 @@ def test_outdated_videos_are_those_whose_result_lacks_the_current_form() -> None
     assert fake_video_repository.asked_fingerprints == []
     assert asyncio.run(service.count_outdated()) == 2
     assert fake_video_repository.counted_outdated == form_tag
+
+
+def test_a_claim_holds_the_video_for_the_reader_and_saving_frees_it(
+    build_video_record: Callable[..., VideoRecord],
+) -> None:
+    fake_video_repository = FakeVideoRepository()
+    service = build_service(FakeExtractionRepository(), fake_video_repository)
+
+    asyncio.run(service.claim_next("job1", reader.fingerprint, WaitingScope.OUTDATED))
+    job_id, lease, kind, fingerprint = fake_video_repository.claimed
+    assert (job_id, kind) == ("job1", "outdated")
+    assert fingerprint.startswith(f"{reader.fingerprint} schema:")
+    assert lease == timedelta(minutes=30)
+    asyncio.run(service.claim_next("job2", reader.fingerprint, WaitingScope.ALL))
+    assert fake_video_repository.claimed[2] == "never read"
+
+    asyncio.run(service.save_failure(build_video_record(), reader, "no JSON"))
+    assert fake_video_repository.released == ["video1"]

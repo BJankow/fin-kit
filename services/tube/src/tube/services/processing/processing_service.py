@@ -8,7 +8,7 @@ from tube.repositories.extractions import ExtractionRepository
 from tube.services.extractions import ExtractionService, WaitingCount
 from tube.services.videos import VideoService
 
-from .exceptions import NothingWaitingError, ProcessingRunningError
+from .exceptions import NothingWaitingError, VideoClaimedError
 from .schemas import CurrentRun, LocalServer, ProcessingRun, ProcessingStatus
 
 logger = Logger(__name__)
@@ -54,46 +54,51 @@ class ProcessingService:
         return ProcessingStatus(
             waiting=WaitingCount.of(queue),
             outdated=await self._extraction_service.count_outdated(),
-            current_run=await self.find_current_run(),
+            current_runs=await self.list_current_runs(),
             queue=queue,
             readers=await self._extraction_repository.list_reader_activity(datetime.now(UTC) - self._recent),
             local_server=await self._ask_local_server(),
         )
 
-    async def find_current_run(self) -> CurrentRun | None:
-        """Ask Windmill for the processing run going or due now, the hourly one included.
+    async def list_current_runs(self) -> list[CurrentRun]:
+        """Ask Windmill for the processing runs going or due now, the hourly one included.
 
-        :returns: the run and how far it got; None when there is none or Windmill does not answer.
+        :returns: the runs and how far each got, newest first; none when Windmill does not answer.
         """
         try:
-            flow_run = await self._windmill_client.find_run(self._flow_path)
+            flow_runs = await self._windmill_client.list_active(self._flow_path)
         except WindmillUnavailableError as error:
-            logger.warning("Could not ask Windmill for the processing run: %r", error)
-            return None
-        if flow_run is None:
-            return None
-        video_id = flow_run.args.get("video_id") or None
-        return CurrentRun(
-            job_id=flow_run.job_id,
-            started_at=flow_run.started_at,
-            video_id=video_id,
-            # a run started without a scope takes all, as the flow does
-            scope=None if video_id else WaitingScope(flow_run.args.get("scope") or WaitingScope.ALL),
-            done=flow_run.loop_done,
-            total=flow_run.loop_total,
-        )
+            logger.warning("Could not ask Windmill for the processing runs: %r", error)
+            return []
+        current_runs = []
+        for flow_run in flow_runs:
+            video_id = flow_run.args.get("video_id") or None
+            current_runs.append(
+                CurrentRun(
+                    job_id=flow_run.job_id,
+                    started_at=flow_run.started_at,
+                    video_id=video_id,
+                    # a run started without a scope takes all, as the flow does
+                    scope=None if video_id else WaitingScope(flow_run.args.get("scope") or WaitingScope.ALL),
+                    done=flow_run.loop_done,
+                    total=flow_run.loop_total,
+                )
+            )
+        return current_runs
 
     async def start(self, limit: int | None, waiting_scope: WaitingScope = WaitingScope.ALL) -> ProcessingRun:
-        """Ask Windmill to process waiting videos now, newest first.
+        """Ask Windmill to process waiting videos now, newest first, beside any run going.
 
-        :param limit: at most this many; None for every video waiting.
+        Each run claims its videos one at a time, so two runs never read the same video, and the
+        graphics card reads one video at a time whichever run asks.
+
+        :param limit: at most this many; None for every free video waiting.
         :param waiting_scope: the new ones, those on hold too, or those whose result is outdated.
         :returns: the run.
-        :raises NothingWaitingError: when no video waits.
-        :raises ProcessingRunningError: when a run is going or due, the hourly one included.
+        :raises NothingWaitingError: when no free video waits.
         :raises WindmillUnavailableError: when Windmill does not answer or refuses.
         """
-        waiting = await self._count_waiting(waiting_scope)
+        waiting = await self._count_free(waiting_scope)
         if not waiting:
             raise NothingWaitingError
         limit = min(limit or waiting, waiting)
@@ -106,21 +111,27 @@ class ProcessingService:
         :returns: the run.
         :raises VideoNotFoundError: when the video is not stored.
         :raises TranscriptMissingError: when it has no transcript yet.
-        :raises ProcessingRunningError: when a run is going or due, the hourly one included.
+        :raises VideoClaimedError: when a job holds it now.
         :raises WindmillUnavailableError: when Windmill does not answer or refuses.
         """
         await self._video_service.get_transcript(video_id)
+        if video_id in await self._video_service.list_claimed():
+            raise VideoClaimedError(video_id)
         return await self._run(limit=1, waiting_scope=WaitingScope.ALL, video_id=video_id)
 
-    async def _count_waiting(self, waiting_scope: WaitingScope) -> int:
+    async def _count_free(self, waiting_scope: WaitingScope) -> int:
         if waiting_scope == WaitingScope.OUTDATED:
             return await self._extraction_service.count_outdated()
         queue = await self._extraction_service.list_queue()
-        return len([queued_video for queued_video in queue if waiting_scope == WaitingScope.ALL or queued_video.is_new])
+        return len(
+            [
+                queued_video
+                for queued_video in queue
+                if not queued_video.is_claimed and (waiting_scope == WaitingScope.ALL or queued_video.is_new)
+            ]
+        )
 
     async def _run(self, limit: int, waiting_scope: WaitingScope, video_id: str) -> ProcessingRun:
-        if await self._windmill_client.count_runs(self._flow_path):
-            raise ProcessingRunningError
         # the schedule's model, so a run by hand reads as the hourly one does
         model = (await self._windmill_client.read_schedule_args(self._flow_path))["model"]
         job_id = await self._windmill_client.run_flow(

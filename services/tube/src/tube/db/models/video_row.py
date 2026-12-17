@@ -21,3 +21,7 @@ class VideoRow(Base):
     transcript: Mapped[list[dict[str, Any]] | None] = mapped_column(
         JSONB(none_as_null=True), comment="Caption lines; null until downloaded"
     )
+    claimed_by: Mapped[str | None] = mapped_column(comment="Windmill job processing the video now; null when none")
+    claimed_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), comment="When the claim lapses, so a crashed job frees its video"
+    )

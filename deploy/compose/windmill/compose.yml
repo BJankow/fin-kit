@@ -42,6 +42,30 @@ services:
       retries: 5
       start_period: 60s
 
+  # the graphics card's one worker: steps tagged gpu (the video reader, the company checker) run only
+  # here, one at a time, so two jobs never share the card; the server's own worker skips them
+  windmill-worker-gpu:
+    image: ghcr.io/windmill-labs/windmill:1.908.1
+    restart: unless-stopped
+    user: "${WINDMILL_UID}:${WINDMILL_GID}"
+    environment:
+      MODE: worker
+      WORKER_GROUP: gpu
+      WORKER_TAGS: gpu
+      DATABASE_URL_FILE: /run/secrets/database_url
+      ALLOW_PRIVATE_AI_BASE_URLS: ${WINDMILL_LOCAL_LLM}
+      DISABLE_STATS: "true"
+    volumes:
+      - ./data/secrets:/run/secrets:ro
+      # its own: two workers installing into one cache could trip over each other
+      - ./data/cache-gpu:/tmp/windmill/cache
+    extra_hosts:
+      # this machine, for a local LLM server running outside Docker
+      - host.docker.internal:host-gateway
+    depends_on:
+      windmill:
+        condition: service_healthy
+
   # fills a fresh Windmill with the agents and jobs from git, later changes nothing but a
   # Tube token that stopped working
   windmill-setup:

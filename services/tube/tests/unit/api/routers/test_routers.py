@@ -17,6 +17,7 @@ from tube.enums import (
     DiscoveryStep,
     ExtractionStatus,
     HoldingPeriod,
+    JobState,
     Period,
     ProfileStatus,
     RiskFlag,
@@ -50,15 +51,16 @@ from tube.services.channels import (
 )
 from tube.services.company_profiles import CompanyProfileService
 from tube.services.extractions import CheckedInsight, InsightChecker, QueuedVideo, Reader, WaitingCount
+from tube.services.jobs import Job, JobList, JobService
 from tube.services.prices import PriceService, PriceToFetch
 from tube.services.processing import (
     CurrentRun,
     LocalServer,
     NothingWaitingError,
     ProcessingRun,
-    ProcessingRunningError,
     ProcessingService,
     ProcessingStatus,
+    VideoClaimedError,
 )
 from tube.services.signals import CompanySignal, SignalService
 from tube.services.videos import (
@@ -81,6 +83,20 @@ class FakeVideoService:
         self.video_insights = video_insights
         self.raises = raises
         self.company_profile = company_profile
+        self.claimed: dict[str, str] = {}
+
+    async def list_claimed(self) -> dict[str, str]:
+        return self.claimed
+
+    async def claim(
+        self, job_id: str, fingerprint: str, waiting_scope: WaitingScope, video_id: str | None
+    ) -> VideoTranscript | None:
+        self.claims = (job_id, fingerprint, waiting_scope, video_id)
+        if video_id == "gone":
+            return None
+        return VideoTranscript(
+            id=video_id or "v1", title="t", creator_name="c", published_on=date(2026, 12, 1), transcript="text"
+        )
 
     async def list_recent(self, limit: int, creator_id: str | None = None) -> list[VideoInsight]:
         return [video for video in self.video_insights if creator_id is None or video.creator_id == creator_id][:limit]
@@ -181,13 +197,13 @@ class FakeProcessingService:
         self,
         is_up: bool = True,
         raises: Exception | None = None,
-        current_run: CurrentRun | None = None,
+        current_runs: list[CurrentRun] | None = None,
         is_idle: bool = False,
     ) -> None:
         self.is_up = is_up
         self.is_idle = is_idle
         self.raises = raises
-        self.current_run = current_run
+        self.current_runs = current_runs or []
         self.started: list[tuple[int | None, WaitingScope]] = []
         self.started_videos: list[str] = []
 
@@ -203,15 +219,12 @@ class FakeProcessingService:
         self.started_videos.append(video_id)
         return ProcessingRun(job_id="job1", limit=1, model="qwen/qwen3.8-27b")
 
-    async def find_current_run(self) -> CurrentRun | None:
-        return self.current_run
-
     async def get_status(self) -> ProcessingStatus:
         loaded = [ServerModel(id="qwen/qwen3.8-27b", is_loaded=True, context_length=32768)]
         return ProcessingStatus(
             waiting=WaitingCount(new=3, on_hold=20),
             outdated=0 if self.is_idle else 4,
-            current_run=self.current_run,
+            current_runs=self.current_runs,
             queue=[]
             if self.is_idle
             else [
@@ -221,6 +234,7 @@ class FakeProcessingService:
                     creator_id="UC1",
                     creator_name="Creator",
                     published_at=datetime(2026, 12, 15, tzinfo=UTC),
+                    is_claimed=False,
                     is_new=True,
                 ),
                 QueuedVideo(
@@ -229,6 +243,7 @@ class FakeProcessingService:
                     creator_id="UC1",
                     creator_name="Creator",
                     published_at=datetime(2026, 11, 2, tzinfo=UTC),
+                    is_claimed=False,
                     is_new=False,
                 ),
             ],
@@ -253,6 +268,36 @@ class FakeProcessingService:
                 ),
             ],
             local_server=LocalServer(is_up=self.is_up, loaded_models=loaded if self.is_up else []),
+        )
+
+
+class FakeJobService:
+    async def list_jobs(self) -> JobList:
+        started_at = datetime.now(UTC) - timedelta(minutes=4)
+        return JobList(
+            active=[
+                Job(
+                    name="Process",
+                    job_id="01a28300-aaaa-bbbb",
+                    state=JobState.RUNNING,
+                    started_at=started_at,
+                    duration_ms=None,
+                    detail="outdated, up to 4",
+                    progress="video 2 of 4",
+                )
+            ],
+            finished=[
+                Job(
+                    name="Check companies",
+                    job_id="01a28200-cccc",
+                    state=JobState.FAILED,
+                    started_at=started_at,
+                    duration_ms=95_000,
+                    detail="",
+                    progress="",
+                )
+            ],
+            windmill_answers=True,
         )
 
 
@@ -405,7 +450,14 @@ def build_client(
     app.include_router(processing.build_router(processing_service), prefix="/api")
     video_discoverer = cast(VideoDiscoverer, fake_video_discoverer or FakeVideoDiscoverer())
     app.include_router(
-        pages.build_router(video_service, channel_service, signal_service, processing_service, video_discoverer)
+        pages.build_router(
+            video_service,
+            channel_service,
+            signal_service,
+            processing_service,
+            video_discoverer,
+            cast(JobService, FakeJobService()),
+        )
     )
     return TestClient(app)
 
@@ -757,7 +809,7 @@ def test_processing_starts_only_with_the_header() -> None:
 
 @pytest.mark.parametrize(
     ("error", "status"),
-    [(NothingWaitingError(), 409), (ProcessingRunningError(), 409), (WindmillUnavailableError(), 502)],
+    [(NothingWaitingError(), 409), (WindmillUnavailableError(), 502)],
 )
 def test_processing_errors(error: Exception, status: int) -> None:
     client = build_client(FakeVideoService([]), fake_processing_service=FakeProcessingService(raises=error))
@@ -831,29 +883,37 @@ def test_outdated_videos_are_counted_and_processed_again_by_scope() -> None:
     assert fake_processing_service.started == [(None, WaitingScope.OUTDATED)]
 
 
-def test_a_run_going_shows_how_far_it_got_and_turns_the_buttons_off(video_insight: VideoInsight) -> None:
-    current_run = CurrentRun(
-        job_id="job1", started_at=None, video_id=None, scope=WaitingScope.OUTDATED, done=1, total=4
-    )
+def test_runs_going_show_how_far_each_got_and_leave_the_buttons_on(video_insight: VideoInsight) -> None:
+    current_runs = [
+        CurrentRun(job_id="job2", started_at=None, video_id="video9", scope=None, done=0, total=None),
+        CurrentRun(job_id="job1", started_at=None, video_id=None, scope=WaitingScope.OUTDATED, done=1, total=4),
+    ]
     client = build_client(
-        FakeVideoService([video_insight]), fake_processing_service=FakeProcessingService(current_run=current_run)
+        FakeVideoService([video_insight]), fake_processing_service=FakeProcessingService(current_runs=current_runs)
     )
     page = client.get("/channels").text
+    assert "Reprocessing now: one video" in page
     assert "video 2 of 4 (outdated)" in page
     assert "waiting for a worker" in page
-    assert '<button type="button" id="process-all" disabled>' in page
-    assert 'data-video="video1" disabled' in client.get("/newest").text
+    # a second run takes only videos the first does not hold
+    assert '<button type="button" id="process-all">Process all (2)</button>' in page
 
 
-def test_the_video_being_processed_again_says_so_in_place_of_its_button(video_insight: VideoInsight) -> None:
-    current_run = CurrentRun(job_id="job1", started_at=None, video_id="video1", scope=None, done=0, total=None)
-    client = build_client(
-        FakeVideoService([video_insight]), fake_processing_service=FakeProcessingService(current_run=current_run)
-    )
-    assert "Reprocessing now: one video" in client.get("/channels").text
-    page = client.get("/newest").text
-    assert "reprocessing now" in page
+def test_a_video_a_job_holds_says_so_in_place_of_its_button(video_insight: VideoInsight) -> None:
+    fake_video_service = FakeVideoService([video_insight])
+    fake_video_service.claimed = {"video1": "job1"}
+    page = build_client(fake_video_service).get("/newest").text
+    assert "processing now" in page
     assert 'data-video="video1"' not in page
+
+
+def test_a_job_claims_the_next_video_or_the_one_it_names() -> None:
+    fake_video_service = FakeVideoService([])
+    client = build_client(fake_video_service)
+    body = {"job_id": "job1", "fingerprint": "reader@1 qwen", "scope": "outdated"}
+    assert client.post("/api/videos/claims", json=body).json()["id"] == "v1"
+    assert fake_video_service.claims == ("job1", "reader@1 qwen", WaitingScope.OUTDATED, None)
+    assert client.post("/api/videos/claims", json={**body, "video_id": "gone"}).json() is None
 
 
 def test_one_video_is_processed_again_only_with_the_header(video_insight: VideoInsight) -> None:
@@ -871,7 +931,7 @@ def test_one_video_is_processed_again_only_with_the_header(video_insight: VideoI
 
 @pytest.mark.parametrize(
     ("error", "status"),
-    [(VideoNotFoundError(), 404), (TranscriptMissingError(), 409), (ProcessingRunningError(), 409)],
+    [(VideoNotFoundError(), 404), (TranscriptMissingError(), 409), (VideoClaimedError(), 409)],
 )
 def test_processing_one_video_errors(error: Exception, status: int) -> None:
     client = build_client(FakeVideoService([]), fake_processing_service=FakeProcessingService(raises=error))
@@ -884,7 +944,7 @@ def test_the_process_buttons_stay_in_place_but_off_when_there_is_nothing_to_take
     page = client.get("/channels").text
     assert '<button type="button" id="process-all" disabled>Process all (0)</button>' in page
     assert '<button type="button" id="process-outdated" disabled>Reprocess outdated (0)</button>' in page
-    assert "Nothing waits and nothing is outdated" in page
+    assert "Nothing waits that a run does not hold already, and nothing is outdated" in page
 
 
 def test_a_running_discovery_shows_how_far_it_got() -> None:
@@ -907,3 +967,12 @@ def test_a_running_discovery_shows_how_far_it_got() -> None:
     assert build_discoveries_client(fake_video_discoverer).get("/api/discoveries/current").json()["done"] == 4
     assert "Discovering now" not in build_client(FakeVideoService([])).get("/channels").text
     assert build_discoveries_client(FakeVideoDiscoverer()).get("/api/discoveries/current").json() is None
+
+
+def test_the_jobs_tab_lists_jobs_going_and_finished() -> None:
+    page = build_client(FakeVideoService([])).get("/jobs").text
+    assert '<a href="/jobs" aria-current="page">Jobs</a>' in page
+    assert "video 2 of 4" in page
+    assert "outdated, up to 4" in page
+    assert "1 min 35 s" in page
+    assert '<td class="bearish">failed</td>' in page

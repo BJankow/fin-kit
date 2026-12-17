@@ -6,6 +6,7 @@ from fastapi.templating import Jinja2Templates
 
 from tube.enums import CompanyOrder, Period
 from tube.services.channels import ChannelService, VideoDiscoverer
+from tube.services.jobs import JobService
 from tube.services.processing import ProcessingService
 from tube.services.signals import SignalService
 from tube.services.videos import VideoService, build_spelling_map
@@ -20,6 +21,7 @@ def build_router(
     signal_service: SignalService,
     processing_service: ProcessingService,
     video_discoverer: VideoDiscoverer,
+    job_service: JobService,
 ) -> APIRouter:
     """Build the pages shown in Glance.
 
@@ -28,6 +30,7 @@ def build_router(
     :param signal_service: sets the companies' opinions against their prices.
     :param processing_service: says how the processing step stands.
     :param video_discoverer: says how far a running discovery got.
+    :param job_service: lists the jobs.
     :returns: the router.
     """
     router = APIRouter(include_in_schema=False, default_response_class=HTMLResponse)
@@ -51,8 +54,8 @@ def build_router(
         :returns: the page.
         """
         videos = await video_service.list_recent(limit=30)
-        current_run = await processing_service.find_current_run()
-        return templates.TemplateResponse(request, "insights.html", {"videos": videos, "current_run": current_run})
+        claimed = await video_service.list_claimed()
+        return templates.TemplateResponse(request, "insights.html", {"videos": videos, "claimed": claimed})
 
     @router.get("/companies")
     async def show_companies(
@@ -137,13 +140,23 @@ def build_router(
         :returns: the page.
         """
         videos = await video_service.list_recent(limit=30, creator_id=channel_id)
-        current_run = await processing_service.find_current_run()
+        claimed = await video_service.list_claimed()
         return templates.TemplateResponse(
             request,
             "insights.html",
-            {"videos": videos, "channel_id": channel_id, "current_run": current_run},
+            {"videos": videos, "channel_id": channel_id, "claimed": claimed},
             200 if videos else 404,
         )
+
+    @router.get("/jobs")
+    async def show_jobs(request: Request) -> HTMLResponse:
+        """Show the jobs going now and those that finished lately.
+
+        :param request: the request.
+        :returns: the page.
+        """
+        job_list = await job_service.list_jobs()
+        return templates.TemplateResponse(request, "jobs.html", {"job_list": job_list})
 
     @router.get("/settings")
     async def show_settings(request: Request) -> HTMLResponse:

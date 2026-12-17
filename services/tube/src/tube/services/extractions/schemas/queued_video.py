@@ -11,4 +11,5 @@ class QueuedVideo(BaseModel):
     creator_id: str = Field(..., description="YouTube channel ID.")
     creator_name: str = Field(..., description="Name of the channel.")
     published_at: datetime = Field(..., description="When it was published.")
+    is_claimed: bool = Field(..., description="Whether a job holds it now, processing it.")
     is_new: bool = Field(..., description="Published in the last week, so processed on schedule; else on hold.")

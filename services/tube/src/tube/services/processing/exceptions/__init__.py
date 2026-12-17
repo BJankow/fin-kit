@@ -1,4 +1,4 @@
 from .nothing_waiting_error import NothingWaitingError
-from .processing_running_error import ProcessingRunningError
+from .video_claimed_error import VideoClaimedError
 
-__all__ = ["NothingWaitingError", "ProcessingRunningError"]
+__all__ = ["NothingWaitingError", "VideoClaimedError"]

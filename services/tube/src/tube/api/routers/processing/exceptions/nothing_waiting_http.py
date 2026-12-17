@@ -6,4 +6,6 @@ class NothingWaitingHttp(HTTPException):
 
     def __init__(self) -> None:
         """Set the status and message."""
-        super().__init__(status.HTTP_409_CONFLICT, "No video waits to be processed.")
+        super().__init__(
+            status.HTTP_409_CONFLICT, "No video waits to be processed that another run does not hold already."
+        )

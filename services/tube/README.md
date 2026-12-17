@@ -80,11 +80,27 @@ them, but nothing is processed again by itself: Channels' Reprocess outdated tak
 (`scope: outdated`), and Reprocess under a video's "more" takes one (its `video_id`). The new
 result is shown from then on. The old one stays in the database.
 
+## Runs side by side
+
+Processing runs may overlap: a run by hand next to the hourly one, or two by hand.
+
+- A run claims one video at a time, just before reading it (`POST /api/videos/claims`). Tube picks
+  the video and marks it held in one statement that skips rows another claim is taking at that
+  moment (`FOR UPDATE SKIP LOCKED`), so two runs asking at once get different videos.
+- A claim lasts until the reading or its failure is saved, or 30 minutes pass, so a run that
+  crashed frees its video by itself.
+- The graphics card is a separate lock. The steps that call the model (`video_reader`,
+  `company_checker`) run only on Windmill's `gpu` worker, which runs one step at a time. Two runs
+  take turns on the card, a video each, and never share it. See
+  [Windmill's README](../../deploy/compose/windmill/README.md).
+- A discovery of older videos still runs inside Tube, one at a time.
+
 ## Tables
 
 - `creators`: YouTube channels, with `is_followed` false for removed ones and the address of each
   channel's picture
-- `videos`: videos and their transcripts
+- `videos`: videos and their transcripts, and which job holds each now (`claimed_by`, until
+  `claimed_until`)
 - `extractions`: every reading of a video, with its version and the whole JSON in `result`
 - `mentions`: one row per company in each reading, for searching by company
 - `prices`: daily closing prices of the listings that confirmed a company, as traded and adjusted
@@ -106,8 +122,8 @@ They are described in [models/](src/tube/db/models/) and created by
   abbreviations stay, quotes stay as said, and the API returns the text as the reader wrote it. Resting on the title or a company
   shows more, "more" opens the full table, and the icon at the right shows how the result was made
   (a red dot when outdated or built from uncommitted code). "more" also holds Reprocess, which
-  has Windmill process that video now, as does a failed reading's line; the button is off while
-  any run goes, as one runs at a time
+  has Windmill process that video now, as does a failed reading's line; a video a job holds shows
+  "processing now" in its place
 - `GET /companies`: the Companies tab, every company mentioned that a stock listing confirmed,
   under the listing's name and ticker; mentions whose different spellings one listing confirmed
   count as one company. A name no listing confirmed is not counted, like a quote not found in
@@ -150,20 +166,26 @@ They are described in [models/](src/tube/db/models/) and created by
   Every followed channel, and removed ones that left videos, each with its picture; under
   Videos, how many were discovered, processed and wait (new or on hold); the span from the
   oldest to the newest, and their average watch score; a name opens its page. Under it, processing:
-  the run going now, from Windmill (which video of how many, the scope, since when); how many videos
+  each run going now, from Windmill (which video of how many, the scope, since when); how many videos
   wait, new and on hold, and how many results are outdated, in large numbers; and the queue itself, newest first as processing takes them (a query
-  over the stored videos with captions and no result, so nothing has to be kept in step);
+  over the stored videos with captions and no result, so nothing has to be kept in step; a video a
+  run holds is tagged processing);
   LM Studio's server with a pulsing green dot per loaded model, or red with the command that
   starts it; and one row per reader, a model at a provider, with what it processed in the last
   24 hours and its last error when its newest attempt failed. It reloads itself every minute,
   every 15 seconds while a run goes, except while one of its forms is in use. Process N newest,
-  Process all and Reprocess outdated start a run at once, as below. They always show, so you
-  know where they are, but are off while a run goes or when there is nothing for them to take.
-  Process's number is capped at how many wait: typing more sets it to that.
+  Process all and Reprocess outdated start a run at once, as below, also beside a run going, and
+  count only videos no run holds. They always show, so you know where they are, but are off when
+  there is nothing for them to take. Process's number is capped at how many wait: typing more sets
+  it to that.
   Tube only asks LM Studio which models it holds (`LM_STUDIO_URL`); running them stays Windmill's
   job
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the
   channel's name in a video's dim line opens it too
+- `GET /jobs`: the Jobs tab: the jobs going now, each with its start, how far it got and what it was
+  asked for, then the last 20 that finished, with how long they took; runs that found nothing to
+  do are left out. Windmill's jobs come from its API, a discovery of older videos from Tube itself;
+  nothing about jobs is stored. It reloads itself every 15 seconds while a job goes
 - `GET /settings`: the Settings tab, to add and remove channels. A channel's picture is shown from
   YouTube's address, which each discovery looks up again once a day, since it changes with the picture;
   a new channel's shows after the next discovery
@@ -174,10 +196,11 @@ They are described in [models/](src/tube/db/models/) and created by
   videos on hold come too, newest first, with the model its hourly schedule passes.
   `"scope": "outdated"` takes the videos with an outdated result instead. Tube still
   runs no model: it only queues the run (`WINDMILL_URL`, and a token that may do nothing else,
-  written by Windmill's setup). Answers 202 with the run's job ID; 409 while a run is going or
-  due, the hourly one included, or when nothing waits; 502 when Windmill does not answer
+  written by Windmill's setup). Runs may go side by side; see [Runs side by side](#runs-side-by-side).
+  Answers 202 with the run's job ID; 409 when no video waits that no run holds; 502 when Windmill
+  does not answer
 - `POST /api/processing/videos/{video_id}` with the same header: the same for one video, also one
-  processed before. 404 for a video not stored, 409 for one without captions or while a run goes
+  processed before. 404 for a video not stored, 409 for one without captions or one a job holds
 - `GET /api/channels`, `POST /api/channels`, `DELETE /api/channels/{channel_id}`: the same,
   as JSON
 - `GET /api/videos`: the newest videos with their results, as the reader wrote them; each company
@@ -209,7 +232,11 @@ They are described in [models/](src/tube/db/models/) and created by
   - `GET /api/videos/waiting?fingerprint=...&scope=...`: videos of followed channels with a
     transcript and no result yet, newest first, the transcript as plain text; `scope=new` gives
     only those published in the last week, `all` (the default) also those on hold, `outdated`
-    instead those whose result was made with an older form
+    instead those whose result was made with an older form. Videos a job holds are left out
+  - `POST /api/videos/claims` with `{"job_id", "fingerprint", "scope"}`, or a `video_id` for one
+    video: hands the job the next video `waiting` would list, or the one named, and holds it for
+    that job, so no other run reads it. Answers the video as `transcript` does, or `null` when no
+    free one waits
   - `GET /api/videos/waiting/count`: how many videos wait, `new` and `on_hold`; videos a reader
     gave up on are left out
   - `GET /api/videos/{video_id}/transcript`: the same for one video, also one already processed, to

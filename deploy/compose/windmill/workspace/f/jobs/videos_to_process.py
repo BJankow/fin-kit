@@ -1,4 +1,4 @@
-"""Picks the videos a reader should read: one chosen video, or those waiting in Tube."""
+"""Says how many videos a run should claim one at a time, and the reader as Tube records it."""
 
 import json
 import os
@@ -10,7 +10,7 @@ from typing import Any
 def main(
     reader: str, model: str, provider: str = "local", video_id: str = "", limit: int = 1, scope: str = "all"
 ) -> dict[str, Any]:
-    """List the videos with what the reader reads, and the reader as Tube records it.
+    """Count the free videos this run may take, so its loop claims no more than that.
 
     :param reader: path of the script that reads them.
     :param model: model the reader is given.
@@ -19,7 +19,7 @@ def main(
     :param limit: at most this many waiting videos.
     :param scope: `new` for videos of the last week only, as on schedule; `all` also takes those on hold;
         `outdated` takes instead those processed with an older form.
-    :returns: `reader` for Tube, and `videos`, each with its ID and the message for the reader.
+    :returns: `reader` for Tube, and `count`, how many turns the loop takes; each claims one video.
     """
     if not model:
         # a flow started through the API gets no defaults, so its model input arrives empty
@@ -30,26 +30,11 @@ def main(
     fingerprint = f"{reader}@{script_hash} {model}"
     reader_record = {"provider": provider, "model_requested": model, "fingerprint": fingerprint}
     if video_id:
-        videos = [call_tube(f"videos/{video_id}/transcript")]
-    else:
-        # started through the API the flow passes no defaults, so an empty scope means all
-        query = urllib.parse.urlencode({"fingerprint": fingerprint, "scope": scope or "all"})
-        videos = call_tube(f"videos/waiting?{query}")[:limit]
-    return {"reader": reader_record, "videos": [{"id": video["id"], "message": to_message(video)} for video in videos]}
-
-
-def to_message(video: dict[str, Any]) -> str:
-    """Write a video as the reader's message, the same way Tube wrote it for its own model.
-
-    :param video: the video as Tube's API returns it.
-    :returns: what is known about the video, then the transcript.
-    """
-    return (
-        f"Title: {video['title']}\n"
-        f"Channel: {video['creator_name']}\n"
-        f"Published: {video['published_on']}\n\n"
-        f"<transcript>\n{video['transcript']}\n</transcript>"
-    )
+        return {"reader": reader_record, "count": 1}
+    # videos another run holds are left out; one taken meanwhile only ends a turn with nothing to claim.
+    # Started through the API the flow passes no defaults, so an empty scope means all
+    query = urllib.parse.urlencode({"fingerprint": fingerprint, "scope": scope or "all"})
+    return {"reader": reader_record, "count": min(limit, len(call_tube(f"videos/waiting?{query}")))}
 
 
 def call_tube(path: str) -> Any:

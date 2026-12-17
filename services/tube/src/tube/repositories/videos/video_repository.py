@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import ColumnElement, Row, Select, exists, func, select, update
+from sqlalchemy import ColumnElement, Row, Select, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -82,59 +82,90 @@ class VideoRepository:
     async def list_never_read(
         self, fingerprint: str, max_failures: int, published_after: datetime | None = None
     ) -> list[VideoRecord]:
-        """List videos of followed channels that have a transcript the LLM has not read yet, newest first.
+        """List videos of followed channels with a transcript the LLM has not read yet and no job holds, newest first.
 
         :param fingerprint: version whose failures count; a new version gets new attempts.
         :param max_failures: leaves out videos that failed this many times.
         :param published_after: leaves out videos published before; None keeps every one.
         :returns: the videos.
         """
-        of_video = select(func.count()).where(ExtractionRow.video_id == VideoRow.id)
-        done = of_video.where(ExtractionRow.status == ExtractionStatus.DONE)
-        failures = of_video.where(
-            ExtractionRow.status == ExtractionStatus.FAILED, ExtractionRow.fingerprint == fingerprint
+        conditions = self._never_read(fingerprint, max_failures, published_after)
+        return await self._list(
+            self._select().where(*conditions, self._is_free()).order_by(VideoRow.published_at.desc())
         )
-        statement = (
-            self._select()
-            .where(
-                CreatorRow.is_followed,
-                VideoRow.transcript.is_not(None),
-                done.scalar_subquery() == 0,
-                failures.scalar_subquery() < max_failures,
-            )
-            .order_by(VideoRow.published_at.desc())
-        )
-        if published_after is not None:
-            statement = statement.where(VideoRow.published_at >= published_after)
-        return await self._list(statement)
 
     async def list_outdated(self, form_tag: str, fingerprint: str, max_failures: int) -> list[VideoRecord]:
-        """List videos of followed channels whose current result was made with another form, newest first.
+        """List videos of followed channels whose current result was made with another form and no job holds, newest first.
 
         :param form_tag: the form's version, which ends the fingerprint of every result made with it.
         :param fingerprint: version whose failures count; a new version gets new attempts.
         :param max_failures: leaves out videos that failed this many times.
         :returns: the videos, with their transcripts.
         """
-        failures = select(func.count()).where(
-            ExtractionRow.video_id == VideoRow.id,
-            ExtractionRow.status == ExtractionStatus.FAILED,
-            ExtractionRow.fingerprint == fingerprint,
+        conditions = self._outdated(form_tag, fingerprint, max_failures)
+        return await self._list(
+            self._select().where(*conditions, self._is_free()).order_by(VideoRow.published_at.desc())
         )
-        statement = (
-            self._select()
-            .where(
-                CreatorRow.is_followed,
-                VideoRow.transcript.is_not(None),
-                self._has_outdated_result(form_tag),
-                failures.scalar_subquery() < max_failures,
+
+    async def claim_never_read(
+        self, job_id: str, lease: timedelta, fingerprint: str, max_failures: int, published_after: datetime | None
+    ) -> VideoRecord | None:
+        """Hand the newest video list_never_read would give to a job, so no other job takes it.
+
+        :param job_id: the job that reads it.
+        :param lease: how long the claim holds unless released; a crashed job frees the video then.
+        :param fingerprint: version whose failures count.
+        :param max_failures: leaves out videos that failed this many times.
+        :param published_after: leaves out videos published before; None keeps every one.
+        :returns: the video, or None when none is free.
+        """
+        return await self._claim(job_id, lease, self._never_read(fingerprint, max_failures, published_after))
+
+    async def claim_outdated(
+        self, job_id: str, lease: timedelta, form_tag: str, fingerprint: str, max_failures: int
+    ) -> VideoRecord | None:
+        """Hand the newest video list_outdated would give to a job, so no other job takes it.
+
+        :param job_id: the job that reads it.
+        :param lease: how long the claim holds unless released.
+        :param form_tag: the form's version.
+        :param fingerprint: version whose failures count.
+        :param max_failures: leaves out videos that failed this many times.
+        :returns: the video, or None when none is free.
+        """
+        return await self._claim(job_id, lease, self._outdated(form_tag, fingerprint, max_failures))
+
+    async def claim(self, job_id: str, lease: timedelta, video_id: str) -> VideoRecord | None:
+        """Hand one video with a transcript to a job, read before or not, unless another job holds it.
+
+        :param job_id: the job that reads it.
+        :param lease: how long the claim holds unless released.
+        :param video_id: YouTube video ID.
+        :returns: the video, or None when it is not stored, has no transcript or another job holds it.
+        """
+        return await self._claim(job_id, lease, [VideoRow.id == video_id, VideoRow.transcript.is_not(None)])
+
+    async def release(self, video_id: str) -> None:
+        """Free a video a job held, once its reading is saved.
+
+        :param video_id: YouTube video ID.
+        """
+        async with self._async_sessionmaker.begin() as session:
+            await session.execute(
+                update(VideoRow).where(VideoRow.id == video_id).values(claimed_by=None, claimed_until=None)
             )
-            .order_by(VideoRow.published_at.desc())
-        )
-        return await self._list(statement)
+
+    async def list_claimed(self) -> dict[str, str]:
+        """List the videos jobs hold now.
+
+        :returns: the job holding each, by video ID.
+        """
+        async with self._async_sessionmaker() as session:
+            rows = await session.execute(select(VideoRow.id, VideoRow.claimed_by).where(~self._is_free()))
+            return {video_id: claimed_by for video_id, claimed_by in rows if claimed_by}
 
     async def count_outdated(self, form_tag: str, max_failures: int) -> int:
-        """Count videos of followed channels whose current result was made with another form.
+        """Count videos of followed channels whose current result was made with another form and no job holds.
 
         :param form_tag: the form's version, which ends the fingerprint of every result made with it.
         :param max_failures: leaves out videos that failed this many times with one version of this form.
@@ -162,25 +193,17 @@ class VideoRepository:
                         VideoRow.transcript.is_not(None),
                         self._has_outdated_result(form_tag),
                         ~given_up,
+                        self._is_free(),
                     )
                 )
                 or 0
             )
 
-    @staticmethod
-    def _has_outdated_result(form_tag: str) -> ColumnElement[bool]:
-        return exists().where(
-            ExtractionRow.video_id == VideoRow.id,
-            ExtractionRow.is_current,
-            ExtractionRow.status == ExtractionStatus.DONE,
-            ~ExtractionRow.fingerprint.endswith(f" {form_tag}"),
-        )
-
     async def list_unprocessed(self, max_failures: int) -> list[UnprocessedVideo]:
         """List videos of followed channels that have a transcript the LLM has not read yet, without it.
 
         :param max_failures: leaves out videos that failed this many times with one version.
-        :returns: the videos, newest first.
+        :returns: the videos, newest first, each saying whether a job holds it now.
         """
         done = exists().where(ExtractionRow.video_id == VideoRow.id, ExtractionRow.status == ExtractionStatus.DONE)
         # any version: the count has no reader to ask for, and a given-up video waits for no one
@@ -193,7 +216,14 @@ class VideoRepository:
         async with self._async_sessionmaker() as session:
             rows = await session.execute(
                 # the columns, not the row: a transcript is long and the queue needs none
-                select(VideoRow.id, VideoRow.title, VideoRow.creator_id, CreatorRow.name, VideoRow.published_at)
+                select(
+                    VideoRow.id,
+                    VideoRow.title,
+                    VideoRow.creator_id,
+                    CreatorRow.name,
+                    VideoRow.published_at,
+                    ~self._is_free(),
+                )
                 .join(CreatorRow, CreatorRow.id == VideoRow.creator_id)
                 .where(CreatorRow.is_followed, VideoRow.transcript.is_not(None), ~done, ~given_up)
                 .order_by(VideoRow.published_at.desc())
@@ -205,9 +235,77 @@ class VideoRepository:
                     creator_id=creator_id,
                     creator_name=creator_name,
                     published_at=published_at,
+                    is_claimed=is_claimed,
                 )
-                for video_id, title, creator_id, creator_name, published_at in rows
+                for video_id, title, creator_id, creator_name, published_at, is_claimed in rows
             ]
+
+    async def _claim(self, job_id: str, lease: timedelta, conditions: list[ColumnElement[bool]]) -> VideoRecord | None:
+        async with self._async_sessionmaker.begin() as session:
+            # SKIP LOCKED: a job claiming at the same moment passes over this row and takes the next,
+            # so two jobs never get one video, and neither waits for the other
+            video_id = await session.scalar(
+                select(VideoRow.id)
+                .join(CreatorRow, CreatorRow.id == VideoRow.creator_id)
+                .where(*conditions, self._is_free())
+                .order_by(VideoRow.published_at.desc())
+                .limit(1)
+                .with_for_update(skip_locked=True, of=VideoRow)
+            )
+            if video_id is None:
+                return None
+            await session.execute(
+                update(VideoRow)
+                .where(VideoRow.id == video_id)
+                .values(claimed_by=job_id, claimed_until=func.now() + lease)
+            )
+            return self._to_record((await session.execute(self._select().where(VideoRow.id == video_id))).one())
+
+    @staticmethod
+    def _never_read(fingerprint: str, max_failures: int, published_after: datetime | None) -> list[ColumnElement[bool]]:
+        of_video = select(func.count()).where(ExtractionRow.video_id == VideoRow.id)
+        done = of_video.where(ExtractionRow.status == ExtractionStatus.DONE)
+        failures = of_video.where(
+            ExtractionRow.status == ExtractionStatus.FAILED, ExtractionRow.fingerprint == fingerprint
+        )
+        # is_(True): a bare column is not yet a condition to the type checker
+        conditions = [
+            CreatorRow.is_followed.is_(True),
+            VideoRow.transcript.is_not(None),
+            done.scalar_subquery() == 0,
+            failures.scalar_subquery() < max_failures,
+        ]
+        if published_after is not None:
+            conditions.append(VideoRow.published_at >= published_after)
+        return conditions
+
+    @classmethod
+    def _outdated(cls, form_tag: str, fingerprint: str, max_failures: int) -> list[ColumnElement[bool]]:
+        failures = select(func.count()).where(
+            ExtractionRow.video_id == VideoRow.id,
+            ExtractionRow.status == ExtractionStatus.FAILED,
+            ExtractionRow.fingerprint == fingerprint,
+        )
+        return [
+            CreatorRow.is_followed.is_(True),
+            VideoRow.transcript.is_not(None),
+            cls._has_outdated_result(form_tag),
+            failures.scalar_subquery() < max_failures,
+        ]
+
+    @staticmethod
+    def _has_outdated_result(form_tag: str) -> ColumnElement[bool]:
+        return exists().where(
+            ExtractionRow.video_id == VideoRow.id,
+            ExtractionRow.is_current,
+            ExtractionRow.status == ExtractionStatus.DONE,
+            ~ExtractionRow.fingerprint.endswith(f" {form_tag}"),
+        )
+
+    @staticmethod
+    def _is_free() -> ColumnElement[bool]:
+        # the database's clock, the one claimed_until was set by
+        return or_(VideoRow.claimed_until.is_(None), VideoRow.claimed_until < func.now())
 
     async def list_recent(self, limit: int, creator_id: str | None = None) -> list[VideoRecord]:
         """List the newest videos.

@@ -1,0 +1,17 @@
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+from tube.enums import JobState
+
+
+class Job(BaseModel):
+    """One job, run by Windmill or, for a discovery of older videos, inside Tube."""
+
+    name: str = Field(..., description="What kind of job: Process, Discover, Check companies, ...")
+    job_id: str | None = Field(..., description="Windmill's job ID; None for a discovery run inside Tube.")
+    state: JobState = Field(..., description="Where it stands.")
+    started_at: datetime | None = Field(..., description="When it started; None while it waits for a worker.")
+    duration_ms: int | None = Field(..., description="How long it took; None until it finished.")
+    detail: str = Field(..., description="What it was asked to do, such as the scope and limit; empty when unknown.")
+    progress: str = Field(..., description="How far it got, such as video 2 of 4; empty when unknown.")

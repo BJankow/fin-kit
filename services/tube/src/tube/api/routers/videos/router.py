@@ -7,7 +7,7 @@ from tube.services.extractions import CheckedInsight, WaitingCount, build_extrac
 from tube.services.videos import TranscriptMissingError, VideoInsight, VideoNotFoundError, VideoService, VideoTranscript
 
 from .exceptions import TranscriptMissingHttp, VideoNotFoundHttp
-from .schemas import NewExtraction, NewFailure
+from .schemas import NewExtraction, NewFailure, VideoClaim
 
 
 def build_router(video_service: VideoService) -> APIRouter:
@@ -68,6 +68,21 @@ def build_router(video_service: VideoService) -> APIRouter:
         :returns: the counts.
         """
         return await video_service.count_waiting()
+
+    @router.post("/claims")
+    async def claim(video_claim: VideoClaim) -> VideoTranscript | None:
+        """Hand a job the next video to read, newest first, or the one it names, and hold it for that job.
+
+        No other job gets it until the job saves its reading or failure, or 30 minutes pass. Two jobs asking
+        at once get different videos. Null when no free video waits.
+
+        \f
+        :param video_claim: the job, the reader's version and which videos.
+        :returns: the video with its transcript as text, or None.
+        """
+        return await video_service.claim(
+            video_claim.job_id, video_claim.fingerprint, video_claim.scope, video_claim.video_id
+        )
 
     @router.get("/{video_id}/transcript")
     async def get_transcript(video_id: str) -> VideoTranscript:
