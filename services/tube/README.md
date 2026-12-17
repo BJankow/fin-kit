@@ -35,8 +35,8 @@ runs, with what it did or why it failed:
    [Tube's form](#the-form) for each one, and sends the answers back. On schedule it takes only
    new videos, published in the last week; older ones, such as a new channel's back catalogue,
    stay on hold until a run started by hand asks for all, so a backlog never runs the model by
-   itself. The Channels tab starts such a run: Process N newest, Process all, or Process outdated
-   again; Newest's Process again does it for one video.
+   itself. The Channels tab starts such a run: Process N newest, Process all, or Reprocess
+   outdated; Newest's Reprocess does it for one video.
 4. Tube looks up every quote in the transcript and takes the timestamp from there. A quote
    it cannot find is rejected, and a company left without quotes is dropped with it.
 5. The result is saved.
@@ -73,8 +73,8 @@ Tube adds itself.
 
 A result is outdated when its form differs from the one Tube serves now. So is every result
 made before Tube stopped calling the model. Newest marks outdated results, and Channels counts
-them, but nothing is processed again by itself: Channels' Process outdated again takes them all
-(`scope: outdated`), and Process again under a video's "more" takes one (its `video_id`). The new
+them, but nothing is processed again by itself: Channels' Reprocess outdated takes them all
+(`scope: outdated`), and Reprocess under a video's "more" takes one (its `video_id`). The new
 result is shown from then on. The old one stays in the database.
 
 ## Tables
@@ -102,7 +102,7 @@ They are described in [models/](src/tube/db/models/) and created by
   risks) a misspelling of a confirmed company shows as its listing's name, "Synex" as Synektik;
   abbreviations stay, quotes stay as said, and the API returns the text as the reader wrote it. Resting on the title or a company
   shows more, "more" opens the full table, and the icon at the right shows how the result was made
-  (a red dot when outdated or built from uncommitted code). "more" also holds Process again, which
+  (a red dot when outdated or built from uncommitted code). "more" also holds Reprocess, which
   has Windmill process that video now, as does a failed reading's line; the button is off while
   any run goes, as one runs at a time
 - `GET /companies`: the Companies tab, every company mentioned that a stock listing confirmed,
@@ -154,7 +154,7 @@ They are described in [models/](src/tube/db/models/) and created by
   starts it; and one row per reader, a model at a provider, with what it processed in the last
   24 hours and its last error when its newest attempt failed. It reloads itself every minute,
   every 15 seconds while a run goes, except while one of its forms is in use. Process N newest,
-  Process all and Process outdated again start a run at once, as below. They always show, so you
+  Process all and Reprocess outdated start a run at once, as below. They always show, so you
   know where they are, but are off while a run goes or when there is nothing for them to take.
   Tube only asks LM Studio which models it holds (`LM_STUDIO_URL`); running them stays Windmill's
   job

@@ -817,7 +817,7 @@ def test_outdated_videos_are_counted_and_processed_again_by_scope() -> None:
     client = build_client(FakeVideoService([]), fake_processing_service=fake_processing_service)
     page = client.get("/channels").text
     assert '<span class="count">4</span> outdated' in page
-    assert "Process 4 outdated again" in page
+    assert "Reprocess outdated (4)" in page
     body = {"limit": None, "scope": "outdated"}
     assert client.post("/api/processing", json=body, headers={"X-Tube-Action": "process"}).status_code == 202
     assert fake_processing_service.started == [(None, WaitingScope.OUTDATED)]
@@ -842,9 +842,9 @@ def test_the_video_being_processed_again_says_so_in_place_of_its_button(video_in
     client = build_client(
         FakeVideoService([video_insight]), fake_processing_service=FakeProcessingService(current_run=current_run)
     )
-    assert "Processing now:\n    one video again" in client.get("/channels").text
+    assert "Reprocessing now: one video" in client.get("/channels").text
     page = client.get("/newest").text
-    assert "processing it again now" in page
+    assert "reprocessing now" in page
     assert 'data-video="video1"' not in page
 
 
@@ -852,7 +852,7 @@ def test_one_video_is_processed_again_only_with_the_header(video_insight: VideoI
     fake_processing_service = FakeProcessingService()
     client = build_client(FakeVideoService([video_insight]), fake_processing_service=fake_processing_service)
     assert (
-        '<button type="button" class="process-again" data-video="video1">Process again</button>'
+        '<button type="button" class="process-again" data-video="video1">Reprocess</button>'
         in client.get("/newest").text
     )
     assert client.post("/api/processing/videos/video1").status_code == 422
@@ -875,5 +875,5 @@ def test_the_process_buttons_stay_in_place_but_off_when_there_is_nothing_to_take
     client = build_client(FakeVideoService([]), fake_processing_service=FakeProcessingService(is_idle=True))
     page = client.get("/channels").text
     assert '<button type="button" id="process-all" disabled>Process all 0</button>' in page
-    assert '<button type="button" id="process-outdated" disabled>Process 0 outdated again</button>' in page
+    assert '<button type="button" id="process-outdated" disabled>Reprocess outdated (0)</button>' in page
     assert "Nothing waits and nothing is outdated" in page

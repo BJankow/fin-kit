@@ -62,10 +62,11 @@
 <h3 class="widget-title">Processing</h3>
 <article class="processing">
   {% if run %}
-  <p class="running"><span class="dot up"></span>Processing now:
-    {% if run.video_id %}one video again
-    {%- elif run.total is none %}checking the model server and listing the videos
-    {%- else %}video {{ [run.done + 1, run.total] | min }} of {{ run.total }}{% if run.scope != "all" %} ({{ run.scope }}){% endif %}{% endif %}
+  <p class="running"><span class="dot up"></span>
+    {%- if run.video_id %}Reprocessing now: one video
+    {%- else %}Processing now:
+    {% if run.total is none %}checking the model server and listing the videos
+    {%- else %}video {{ [run.done + 1, run.total] | min }} of {{ run.total }}{% if run.scope != "all" %} ({{ run.scope }}){% endif %}{% endif %}{% endif %}
     <span class="dim">&middot; {% if run.started_at %}started {{ run.started_at | ago }}{% else %}waiting for a worker{% endif %}</span></p>
   {% endif %}
   <div class="queue">
@@ -85,7 +86,7 @@
     <label>Process <input type="number" name="limit" min="1" max="{{ waiting }}" value="{{ [5, waiting] | min }}" required{{ waiting_off }}> newest</label>
     <button type="submit"{{ waiting_off }}>Process</button>
     <button type="button" id="process-all"{{ waiting_off }}>Process all {{ waiting }}</button>
-    <button type="button" id="process-outdated"{{ outdated_off }}>Process {{ status.outdated }} outdated again</button>
+    <button type="button" id="process-outdated"{{ outdated_off }}>Reprocess outdated ({{ status.outdated }})</button>
   </form>
   <p class="dim" id="process-result">
     {%- if run %}One run at a time: the buttons come back when this one ends.

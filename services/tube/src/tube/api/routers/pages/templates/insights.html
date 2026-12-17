@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% import "macros.html" as macros %}
 {% macro process_again(video, current_run) -%}
-{% if current_run and current_run.video_id == video.id %}<span class="dim">processing it again now</span>
-{%- else %}<button type="button" class="process-again" data-video="{{ video.id }}"{% if current_run %} disabled title="A run is going; one at a time"{% endif %}>Process again</button> <span class="dim" role="status"></span>{% endif %}
+{% if current_run and current_run.video_id == video.id %}<span class="dim">reprocessing now</span>
+{%- else %}<button type="button" class="process-again" data-video="{{ video.id }}"{% if current_run %} disabled title="A run is going; one at a time"{% endif %}>Reprocess</button> <span class="dim" role="status"></span>{% endif %}
 {%- endmacro %}
 {% block content %}
 {% if channel_id %}
