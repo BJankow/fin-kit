@@ -77,19 +77,21 @@
       <div class="dim">processed with an older form; again only when you ask</div></div>
   </div>
 
-  {% if status.queue or status.outdated %}
-  {% set off = " disabled" if run else "" %}
+  {#- always shown, so you know where they are; off while a run goes or when there is nothing to take #}
+  {% set waiting = status.queue | length %}
+  {% set waiting_off = " disabled" if run or not waiting else "" %}
+  {% set outdated_off = " disabled" if run or not status.outdated else "" %}
   <form id="process">
-    {% if status.queue %}
-    <label>Process <input type="number" name="limit" min="1" max="{{ status.queue | length }}" value="{{ [5, status.queue | length] | min }}" required{{ off }}> newest</label>
-    <button type="submit"{{ off }}>Process</button>
-    <button type="button" id="process-all"{{ off }}>Process all {{ status.queue | length }}</button>
-    {% endif %}
-    {% if status.outdated %}<button type="button" id="process-outdated"{{ off }}>Process {{ status.outdated }} outdated again</button>{% endif %}
+    <label>Process <input type="number" name="limit" min="1" max="{{ waiting }}" value="{{ [5, waiting] | min }}" required{{ waiting_off }}> newest</label>
+    <button type="submit"{{ waiting_off }}>Process</button>
+    <button type="button" id="process-all"{{ waiting_off }}>Process all {{ waiting }}</button>
+    <button type="button" id="process-outdated"{{ outdated_off }}>Process {{ status.outdated }} outdated again</button>
   </form>
-  <p class="dim" id="process-result">{% if run %}One run at a time: the buttons come back when this one ends.{% else %}Starts a run in Windmill now, on hold videos included, with the hourly run's model. One run at a time.{% endif %}</p>
+  <p class="dim" id="process-result">
+    {%- if run %}One run at a time: the buttons come back when this one ends.
+    {%- elif not waiting and not status.outdated %}Nothing waits and nothing is outdated: the buttons turn on when there is.
+    {%- else %}Starts a run in Windmill now, with the hourly run's model. One run at a time.{% endif %}</p>
   <p class="warn" id="process-error" role="alert" hidden></p>
-  {% endif %}
 
   {% if status.queue %}
   <details class="queue-list"{% if status.queue | length <= 8 %} open{% endif %}>
@@ -147,7 +149,7 @@
   setInterval(() => { if (!busy && !document.querySelector("form :focus")) location.reload(); }, {{ 15000 if run else 60000 }});
 
   const processForm = document.getElementById("process");
-  if (processForm) {
+  {
     const result = document.getElementById("process-result");
     const error = document.getElementById("process-error");
 
@@ -181,8 +183,8 @@
       event.preventDefault();
       process(processForm.querySelector("[type=submit]"), Number(processForm.limit.value), "all");
     });
-    document.getElementById("process-all")?.addEventListener("click", (event) => process(event.target, null, "all"));
-    document.getElementById("process-outdated")?.addEventListener("click", (event) => process(event.target, null, "outdated"));
+    document.getElementById("process-all").addEventListener("click", (event) => process(event.target, null, "all"));
+    document.getElementById("process-outdated").addEventListener("click", (event) => process(event.target, null, "outdated"));
   }
 
   const form = document.getElementById("discover");

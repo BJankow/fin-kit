@@ -176,9 +176,14 @@ class FakeVideoService:
 
 class FakeProcessingService:
     def __init__(
-        self, is_up: bool = True, raises: Exception | None = None, current_run: CurrentRun | None = None
+        self,
+        is_up: bool = True,
+        raises: Exception | None = None,
+        current_run: CurrentRun | None = None,
+        is_idle: bool = False,
     ) -> None:
         self.is_up = is_up
+        self.is_idle = is_idle
         self.raises = raises
         self.current_run = current_run
         self.started: list[tuple[int | None, WaitingScope]] = []
@@ -203,9 +208,11 @@ class FakeProcessingService:
         loaded = [ServerModel(id="qwen/qwen3.8-27b", is_loaded=True, context_length=32768)]
         return ProcessingStatus(
             waiting=WaitingCount(new=3, on_hold=20),
-            outdated=4,
+            outdated=0 if self.is_idle else 4,
             current_run=self.current_run,
-            queue=[
+            queue=[]
+            if self.is_idle
+            else [
                 QueuedVideo(
                     id="new1",
                     title="Fresh <b>",
@@ -862,3 +869,11 @@ def test_processing_one_video_errors(error: Exception, status: int) -> None:
     client = build_client(FakeVideoService([]), fake_processing_service=FakeProcessingService(raises=error))
     response = client.post("/api/processing/videos/v1", headers={"X-Tube-Action": "process"})
     assert response.status_code == status
+
+
+def test_the_process_buttons_stay_in_place_but_off_when_there_is_nothing_to_take() -> None:
+    client = build_client(FakeVideoService([]), fake_processing_service=FakeProcessingService(is_idle=True))
+    page = client.get("/channels").text
+    assert '<button type="button" id="process-all" disabled>Process all 0</button>' in page
+    assert '<button type="button" id="process-outdated" disabled>Process 0 outdated again</button>' in page
+    assert "Nothing waits and nothing is outdated" in page
