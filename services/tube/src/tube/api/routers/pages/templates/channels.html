@@ -42,6 +42,15 @@
 {% if followed %}
 <h3 class="widget-title">Discover older videos</h3>
 <article>
+  {% if discovery %}
+  {% set at = ([discovery.done + 1, discovery.total] | min ~ " of " ~ discovery.total) if discovery.total else "" %}
+  <p class="running"><span class="dot up"></span>Discovering now:
+    {% if discovery.step == "feeds" %}the hourly look at each channel's feed{% if at %}, {{ at }}{% endif %}
+    {%- elif discovery.step == "pages" %}{{ discovery.channel_name }}{% if discovery.channels > 1 %} (channel {{ discovery.channel_number }} of {{ discovery.channels }}){% endif %}, {% if discovery.total is none %}listing its videos{% else %}reading video pages, {{ at or "none new" }}{% endif %}
+    {%- elif discovery.step == "captions" %}downloading captions{% if at %}, {{ at }}{% endif %}
+    {%- else %}looking up channel pictures{% endif %}
+    <span class="dim">&middot; {% if discovery.published_from %}{{ discovery.published_from.strftime("%d %b") }} &ndash; {{ discovery.published_to.strftime("%d %b %Y") }} &middot; {% endif %}started {{ discovery.started_at | ago }}</span></p>
+  {% endif %}
   <form id="discover">
     <select name="channel_id" aria-label="Channel">
       <option value="">All followed channels ({{ followed | length }})</option>
@@ -145,9 +154,9 @@
 </article>
 <script>
   // a status to glance at, as on Glance's Status page: it keeps itself current, but never under a form in use;
-  // more often while a run goes, to follow it
+  // more often while a run or a discovery goes, to follow it
   let busy = false;
-  setInterval(() => { if (!busy && !document.querySelector("form :focus")) location.reload(); }, {{ 15000 if run else 60000 }});
+  setInterval(() => { if (!busy && !document.querySelector("form :focus")) location.reload(); }, {{ 15000 if run or discovery else 60000 }});
 
   const processForm = document.getElementById("process");
   {

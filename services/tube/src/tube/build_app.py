@@ -101,5 +101,7 @@ def build_app(
         return {"status": "ok"}
 
     app.include_router(api_router)
-    app.include_router(pages.build_router(video_service, channel_service, signal_service, processing_service))
+    app.include_router(
+        pages.build_router(video_service, channel_service, signal_service, processing_service, video_discoverer)
+    )
     return app

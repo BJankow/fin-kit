@@ -6,6 +6,7 @@ from tube.clients.youtube import YoutubeUnavailableError
 from tube.services.channels import (
     ChannelNotFollowedError,
     DiscoveryPreview,
+    DiscoveryProgress,
     DiscoveryReport,
     DiscoveryRunningError,
     VideoDiscoverer,
@@ -40,6 +41,15 @@ def build_router(video_discoverer: VideoDiscoverer) -> APIRouter:
             return await video_discoverer.discover_once()
         except DiscoveryRunningError as error:
             raise DiscoveryRunningHttp from error
+
+    @router.get("/current")
+    async def get_current() -> DiscoveryProgress | None:
+        """Say how far the discovery running now got, the hourly one included; null when none runs.
+
+        \f
+        :returns: the progress.
+        """
+        return video_discoverer.progress
 
     @router.get("/preview")
     async def preview_span(discovery_span: Annotated[DiscoverySpan, Query()]) -> DiscoveryPreview:

@@ -14,6 +14,7 @@ from tube.enums import (
     Answer,
     CompanyOrder,
     Conviction,
+    DiscoveryStep,
     ExtractionStatus,
     HoldingPeriod,
     Period,
@@ -42,6 +43,7 @@ from tube.services.channels import (
     ChannelNotFollowedError,
     ChannelService,
     DiscoveryPreview,
+    DiscoveryProgress,
     DiscoveryReport,
     DiscoveryRunningError,
     VideoDiscoverer,
@@ -388,6 +390,7 @@ def build_client(
     fake_company_profile_service: FakeCompanyProfileService | None = None,
     fake_price_service: FakePriceService | None = None,
     fake_processing_service: FakeProcessingService | None = None,
+    fake_video_discoverer: "FakeVideoDiscoverer | None" = None,
 ) -> TestClient:
     video_service = cast(VideoService, fake_video_service)
     channel_service = cast(ChannelService, fake_channel_service or FakeChannelService())
@@ -400,7 +403,10 @@ def build_client(
     signal_service = cast(SignalService, FakeSignalService(fake_video_service))
     processing_service = cast(ProcessingService, fake_processing_service or FakeProcessingService())
     app.include_router(processing.build_router(processing_service), prefix="/api")
-    app.include_router(pages.build_router(video_service, channel_service, signal_service, processing_service))
+    video_discoverer = cast(VideoDiscoverer, fake_video_discoverer or FakeVideoDiscoverer())
+    app.include_router(
+        pages.build_router(video_service, channel_service, signal_service, processing_service, video_discoverer)
+    )
     return TestClient(app)
 
 
@@ -551,8 +557,9 @@ def test_unfollow_unknown_channel() -> None:
 
 
 class FakeVideoDiscoverer:
-    def __init__(self, raises: Exception | None = None) -> None:
+    def __init__(self, raises: Exception | None = None, progress: DiscoveryProgress | None = None) -> None:
         self.raises = raises
+        self.progress = progress
         self.spans: list[tuple[str | None, date, date]] = []
 
     async def preview_span(self, channel_id: str | None, published_from: date, published_to: date) -> DiscoveryPreview:
@@ -878,3 +885,25 @@ def test_the_process_buttons_stay_in_place_but_off_when_there_is_nothing_to_take
     assert '<button type="button" id="process-all" disabled>Process all (0)</button>' in page
     assert '<button type="button" id="process-outdated" disabled>Reprocess outdated (0)</button>' in page
     assert "Nothing waits and nothing is outdated" in page
+
+
+def test_a_running_discovery_shows_how_far_it_got() -> None:
+    progress = DiscoveryProgress(
+        started_at=datetime.now(UTC) - timedelta(minutes=3),
+        published_from=date(2026, 11, 25),
+        published_to=date(2026, 11, 30),
+        step=DiscoveryStep.PAGES,
+        channel_name="Zawód Inwestor",
+        channel_number=2,
+        channels=2,
+        done=4,
+        total=9,
+    )
+    fake_video_discoverer = FakeVideoDiscoverer(progress=progress)
+    client = build_client(FakeVideoService([]), fake_video_discoverer=fake_video_discoverer)
+    page = client.get("/channels").text
+    assert "Zawód Inwestor (channel 2 of 2), reading video pages, 5 of 9" in page
+    assert "25 Nov &ndash; 30 Nov 2026 &middot; started 3 min ago" in page
+    assert build_discoveries_client(fake_video_discoverer).get("/api/discoveries/current").json()["done"] == 4
+    assert "Discovering now" not in build_client(FakeVideoService([])).get("/channels").text
+    assert build_discoveries_client(FakeVideoDiscoverer()).get("/api/discoveries/current").json() is None

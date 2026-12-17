@@ -210,3 +210,23 @@ def test_a_span_without_a_channel_covers_every_followed_channel() -> None:
     assert {video_record.creator_id for video_record in fake_video_repository.without_transcript} == {"UC1", "UC2"}
     assert discovery_report.channels == 2
     assert discovery_report.new_videos == 4
+
+
+def test_a_discovery_says_how_far_it_got_while_it_runs_and_nothing_after() -> None:
+    seen: list[tuple[str, str | None, int, int | None]] = []
+
+    class WatchedYoutubeClient(FakeYoutubeClient):
+        async def fetch_video(self, video_id: str) -> FeedVideo:
+            progress = video_discoverer.progress
+            assert progress is not None
+            seen.append((progress.step, progress.channel_name, progress.done, progress.total))
+            return await super().fetch_video(video_id)
+
+    video_discoverer, _ = _build_video_discoverer(
+        FakeCreatorRepository([CreatorRecord(id="UC1", name="One")]), WatchedYoutubeClient()
+    )
+    asyncio.run(video_discoverer.discover_span("UC1", *span))
+
+    # four pages to read, the stored video left out
+    assert seen == [("pages", "One", done, 4) for done in range(4)]
+    assert video_discoverer.progress is None

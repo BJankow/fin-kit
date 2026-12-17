@@ -2,12 +2,13 @@ import asyncio
 from datetime import UTC, date, datetime, time, timedelta
 
 from tube.clients.youtube import ChannelNotFoundError, ListedVideo, YoutubeClient, YoutubeUnavailableError
+from tube.enums import DiscoveryStep
 from tube.logger import Logger
 from tube.repositories.creators import CreatorRecord, CreatorRepository
 from tube.repositories.videos import NewVideo, VideoRepository
 
 from .exceptions import ChannelNotFollowedError, DiscoveryRunningError
-from .schemas import DiscoveryPreview, DiscoveryReport
+from .schemas import DiscoveryPreview, DiscoveryProgress, DiscoveryReport
 
 logger = Logger(__name__)
 
@@ -45,6 +46,15 @@ class VideoDiscoverer:
         self._video_repository = video_repository
         self._caption_pause = caption_pause
         self._lock = asyncio.Lock()
+        self._progress: DiscoveryProgress | None = None
+
+    @property
+    def progress(self) -> DiscoveryProgress | None:
+        """How far the discovery running now got.
+
+        :returns: the progress, or None when no discovery runs.
+        """
+        return self._progress
 
     async def discover_once(self) -> DiscoveryReport:
         """Discover each followed channel's new videos once and download their captions.
@@ -56,12 +66,20 @@ class VideoDiscoverer:
         if self._lock.locked():
             raise DiscoveryRunningError
         async with self._lock:
-            creator_records = await self._creator_repository.list_followed()
-            new_videos = 0
-            for creator_record in creator_records:
-                new_videos += await self._find_videos(creator_record.id)
-            transcripts = await self._download_transcripts()
-            icons = await self._refresh_icons()
+            try:
+                progress = self._start_progress(DiscoveryStep.FEEDS, None, None)
+                creator_records = await self._creator_repository.list_followed()
+                progress.channels = progress.total = len(creator_records)
+                new_videos = 0
+                for creator_record in creator_records:
+                    self._enter_channel(creator_record)
+                    new_videos += await self._find_videos(creator_record.id)
+                    progress.done += 1
+                transcripts = await self._download_transcripts()
+                progress.step, progress.channel_name, progress.done, progress.total = DiscoveryStep.ICONS, None, 0, None
+                icons = await self._refresh_icons()
+            finally:
+                self._progress = None
         return DiscoveryReport(
             channels=len(creator_records), new_videos=new_videos, transcripts=transcripts, icons=icons
         )
@@ -106,28 +124,42 @@ class VideoDiscoverer:
         if self._lock.locked():
             raise DiscoveryRunningError
         async with self._lock:
-            start, end = _day_start(published_from), _day_start(published_to + timedelta(days=1))
-            added = 0
-            for creator_record in creator_records:
-                channel_added = await self._discover_channel_span(creator_record, start, end)
-                logger.info(
-                    "%s: %s videos discovered from %s to %s",
-                    creator_record.name,
-                    channel_added,
-                    published_from,
-                    published_to,
-                )
-                added += channel_added
-            transcripts = await self._download_transcripts()
+            try:
+                progress = self._start_progress(DiscoveryStep.PAGES, published_from, published_to)
+                progress.channels = len(creator_records)
+                return await self._discover_span(creator_records, published_from, published_to)
+            finally:
+                self._progress = None
+
+    async def _discover_span(
+        self, creator_records: list[CreatorRecord], published_from: date, published_to: date
+    ) -> DiscoveryReport:
+        start, end = _day_start(published_from), _day_start(published_to + timedelta(days=1))
+        added = 0
+        for creator_record in creator_records:
+            self._enter_channel(creator_record)
+            channel_added = await self._discover_channel_span(creator_record, start, end)
+            logger.info(
+                "%s: %s videos discovered from %s to %s",
+                creator_record.name,
+                channel_added,
+                published_from,
+                published_to,
+            )
+            added += channel_added
+        transcripts = await self._download_transcripts()
         return DiscoveryReport(channels=len(creator_records), new_videos=added, transcripts=transcripts, icons=0)
 
     async def _discover_channel_span(self, creator_record: CreatorRecord, start: datetime, end: datetime) -> int:
+        if self._progress:
+            self._progress.done, self._progress.total = 0, None
         candidates = await self._list_candidates(creator_record.id, start, end)
         stored = await self._video_repository.list_stored_ids([listed_video.id for listed_video in candidates])
+        unstored = [listed_video for listed_video in candidates if listed_video.id not in stored]
+        if self._progress:
+            self._progress.step, self._progress.done, self._progress.total = DiscoveryStep.PAGES, 0, len(unstored)
         new_videos = []
-        for listed_video in candidates:
-            if listed_video.id in stored:
-                continue
+        for listed_video in unstored:
             try:
                 feed_video = await self._youtube_client.fetch_video(listed_video.id)
             except YoutubeUnavailableError as error:
@@ -135,6 +167,8 @@ class VideoDiscoverer:
             else:
                 if start <= feed_video.published_at < end:
                     new_videos.append(NewVideo.model_validate(feed_video, from_attributes=True))
+            if self._progress:
+                self._progress.done += 1
             await asyncio.sleep(self._caption_pause.total_seconds())
         return await self._video_repository.add_new(creator_record.id, creator_record.name, new_videos)
 
@@ -145,6 +179,27 @@ class VideoDiscoverer:
         listed_videos = await self._youtube_client.list_videos(channel_id, start - max(_MIN_MARGIN, (now - start) / 2))
         newest_kept = end + max(_MIN_MARGIN, (now - end) / 2)
         return [listed_video for listed_video in listed_videos if listed_video.approximate_published_at < newest_kept]
+
+    def _start_progress(
+        self, step: DiscoveryStep, published_from: date | None, published_to: date | None
+    ) -> DiscoveryProgress:
+        self._progress = DiscoveryProgress(
+            started_at=datetime.now(UTC),
+            published_from=published_from,
+            published_to=published_to,
+            step=step,
+            channel_name=None,
+            channel_number=0,
+            channels=0,
+            done=0,
+            total=None,
+        )
+        return self._progress
+
+    def _enter_channel(self, creator_record: CreatorRecord) -> None:
+        if self._progress:
+            self._progress.channel_name = creator_record.name
+            self._progress.channel_number += 1
 
     async def _choose_followed(self, channel_id: str | None) -> list[CreatorRecord]:
         creator_records = await self._creator_repository.list_followed()
@@ -183,7 +238,11 @@ class VideoDiscoverer:
 
     async def _download_transcripts(self) -> int:
         saved = 0
-        for video_record in await self._video_repository.list_without_transcript(self._keep_trying_captions):
+        video_records = await self._video_repository.list_without_transcript(self._keep_trying_captions)
+        if self._progress:
+            self._progress.step, self._progress.channel_name = DiscoveryStep.CAPTIONS, None
+            self._progress.done, self._progress.total = 0, len(video_records)
+        for video_record in video_records:
             try:
                 transcript = await self._youtube_client.fetch_transcript(video_record.id)
             except YoutubeUnavailableError as error:
@@ -192,6 +251,8 @@ class VideoDiscoverer:
                 await self._video_repository.save_transcript(video_record.id, transcript)
                 logger.info("Saved the transcript of %s: %s lines", video_record.id, len(transcript))
                 saved += 1
+            if self._progress:
+                self._progress.done += 1
             await asyncio.sleep(self._caption_pause.total_seconds())
         return saved
 

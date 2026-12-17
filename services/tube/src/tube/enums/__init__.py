@@ -2,6 +2,7 @@ from .action import Action
 from .answer import Answer
 from .company_order import CompanyOrder
 from .conviction import Conviction
+from .discovery_step import DiscoveryStep
 from .extraction_status import ExtractionStatus
 from .holding_period import HoldingPeriod
 from .period import Period
@@ -17,6 +18,7 @@ __all__ = [
     "Answer",
     "CompanyOrder",
     "Conviction",
+    "DiscoveryStep",
     "ExtractionStatus",
     "HoldingPeriod",
     "Period",

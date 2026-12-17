@@ -5,7 +5,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from tube.enums import CompanyOrder, Period
-from tube.services.channels import ChannelService
+from tube.services.channels import ChannelService, VideoDiscoverer
 from tube.services.processing import ProcessingService
 from tube.services.signals import SignalService
 from tube.services.videos import VideoService, build_spelling_map
@@ -19,6 +19,7 @@ def build_router(
     channel_service: ChannelService,
     signal_service: SignalService,
     processing_service: ProcessingService,
+    video_discoverer: VideoDiscoverer,
 ) -> APIRouter:
     """Build the pages shown in Glance.
 
@@ -26,6 +27,7 @@ def build_router(
     :param channel_service: gives them the followed channels.
     :param signal_service: sets the companies' opinions against their prices.
     :param processing_service: says how the processing step stands.
+    :param video_discoverer: says how far a running discovery got.
     :returns: the router.
     """
     router = APIRouter(include_in_schema=False, default_response_class=HTMLResponse)
@@ -120,7 +122,11 @@ def build_router(
         """
         channels = await channel_service.list_summaries()
         status = await processing_service.get_status()
-        return templates.TemplateResponse(request, "channels.html", {"channels": channels, "status": status})
+        return templates.TemplateResponse(
+            request,
+            "channels.html",
+            {"channels": channels, "status": status, "discovery": video_discoverer.progress},
+        )
 
     @router.get("/channels/{channel_id}")
     async def show_channel(request: Request, channel_id: str) -> HTMLResponse:

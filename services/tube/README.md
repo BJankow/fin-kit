@@ -18,6 +18,9 @@ On the Insights page, open the Settings tab, paste a link such as
 - Older videos come in by hand: on the Channels tab, under Discover older videos, pick a channel
   (or all followed channels, the first choice) and the first and last day, click Preview to see about how many there are, then Discover. They
   are saved with their captions and wait on hold; nothing is processed until a run asks for all.
+  While a discovery runs, the hourly one too, the same box says what it does: which channel, which
+  video page of how many, then the captions. One runs at a time. It runs inside Tube, so
+  restarting Tube cuts it off, and a channel whose pages were not all read saves none of them.
 - Removing a channel keeps its videos and results, but nothing more is processed from it. A
   video already handed to a reader is still saved.
 
@@ -185,6 +188,8 @@ They are described in [models/](src/tube/db/models/) and created by
 - `POST /api/discoveries`: discovers each channel's new videos once, downloads their captions and
   looks up the pictures not looked up for a day; answers when done. Refused with 409 while another
   discovery runs
+- `GET /api/discoveries/current`: how far the discovery running now got (step, channel, done of
+  total), or `null` when none runs
 - `GET /api/discoveries/preview?channel_id=...&published_from=...&published_to=...`: about how
   many videos a followed channel published in those days, both included, and how many of them
   Tube already has. Without `channel_id`, every followed channel's, with `channels` saying how

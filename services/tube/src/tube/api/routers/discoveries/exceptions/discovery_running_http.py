@@ -6,4 +6,7 @@ class DiscoveryRunningHttp(HTTPException):
 
     def __init__(self) -> None:
         """Set the status and message."""
-        super().__init__(status.HTTP_409_CONFLICT, "A discovery is already running. It looks for the same videos.")
+        super().__init__(
+            status.HTTP_409_CONFLICT,
+            "A discovery is already running; the Channels tab shows how far it got. Start another once it has ended.",
+        )
