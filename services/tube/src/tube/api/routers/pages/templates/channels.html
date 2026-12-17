@@ -145,7 +145,7 @@
       <td>{{ reader.provider }}</td>
       {% set done_readings = reader.readings | selectattr("status", "equalto", "done") | list %}
       {% set failed_readings = reader.readings | selectattr("status", "equalto", "failed") | list %}
-      <td>{% if done_readings %}<span class="peek bullish" tabindex="0">{{ reader.processed }} processed<span class="pop">
+      <td>{% if done_readings %}<span class="peek good" tabindex="0">{{ reader.processed }} processed<span class="pop">
           {% for reading in done_readings %}<span>{{ reading.title }} <span class="dim">&middot; {{ macros.duration(reading.duration_ms) if reading.duration_ms is not none else "time not recorded" }} &middot; {{ reading.read_at | ago }}</span></span>{% endfor %}
         </span></span>{% else %}{{ reader.processed }} processed{% endif %}
         {%- if failed_readings %}, <span class="peek bearish" tabindex="0">{{ reader.failed }} failed<span class="pop">

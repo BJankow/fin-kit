@@ -828,7 +828,7 @@ def test_channels_page_shows_processing_the_queue_the_loaded_model_and_a_failing
 
 def test_channels_page_lists_on_hover_what_each_reader_read_and_failed_lately() -> None:
     page = build_client(FakeVideoService([])).get("/channels").text
-    assert '<span class="peek bullish" tabindex="0">5 processed<span class="pop">' in page
+    assert '<span class="peek good" tabindex="0">5 processed<span class="pop">' in page
     assert 'Read in time &lt;b&gt; <span class="dim">&middot; 1 min 35 s &middot; 12 min ago</span>' in page
     assert 'Read before times were kept <span class="dim">&middot; time not recorded &middot; 5 h ago</span>' in page
     assert '<span class="peek bearish" tabindex="0">2 failed<span class="pop">' in page
