@@ -99,7 +99,6 @@
   /* resting on a title or company shows more of it */
   .peek { position: relative; cursor: default; } .peek:focus { outline: none; }
   .co:focus { text-decoration: underline; }
-  .peek.listed { text-decoration: underline dotted var(--dim) 1px; text-underline-offset: 4px; }  /* says the count opens a list */
   .pop { visibility: hidden; opacity: 0; transition: opacity .15s, visibility 0s .15s; position: absolute; z-index: 1; left: 0; top: calc(100% + 4px);
          width: min(560px, 90vw); padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 5px;
          color: var(--text); font-size: 13px; white-space: normal; }
