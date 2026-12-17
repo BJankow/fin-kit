@@ -110,7 +110,11 @@ def build_router(video_service: VideoService) -> APIRouter:
         """
         try:
             return await video_service.save_extraction(
-                video_id, new_extraction.reader, new_extraction.model_returned, new_extraction.insight_draft
+                video_id,
+                new_extraction.reader,
+                new_extraction.model_returned,
+                new_extraction.insight_draft,
+                new_extraction.duration_ms,
             )
         except VideoNotFoundError as error:
             raise VideoNotFoundHttp from error

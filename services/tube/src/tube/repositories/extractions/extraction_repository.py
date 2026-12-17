@@ -17,6 +17,7 @@ from .schemas import (
     OpinionRecord,
     Producer,
     ReaderActivity,
+    Reading,
     StanceCount,
     UnconfirmedCompany,
 )
@@ -35,7 +36,7 @@ class ExtractionRepository:
     async def list_reader_activity(self, since: datetime) -> list[ReaderActivity]:
         """List every reader that ever processed a video, with what it did lately.
 
-        :param since: counts what was processed and failed from this moment.
+        :param since: counts and lists what was processed and failed from this moment.
         :returns: the readers, the most recently active first.
         """
         done = ExtractionRow.status == ExtractionStatus.DONE
@@ -58,6 +59,7 @@ class ExtractionRepository:
                 .group_by(ExtractionRow.provider, ExtractionRow.model_requested)
                 .order_by(last_at.desc())
             )
+            readings = await self._list_readings(session, since)
             return [
                 ReaderActivity(
                     provider=provider,
@@ -67,9 +69,41 @@ class ExtractionRepository:
                     last_processed_at=last_processed_at,
                     last_failed_at=last_failed_at,
                     last_error=last_error,
+                    readings=readings.get((provider, model), []),
                 )
                 for provider, model, processed, failed_count, last_processed_at, last_failed_at, last_error in rows
             ]
+
+    @staticmethod
+    async def _list_readings(session: AsyncSession, since: datetime) -> dict[tuple[str, str], list[Reading]]:
+        rows = await session.execute(
+            select(
+                ExtractionRow.provider,
+                ExtractionRow.model_requested,
+                ExtractionRow.video_id,
+                VideoRow.title,
+                ExtractionRow.status,
+                ExtractionRow.created_at,
+                ExtractionRow.duration_ms,
+                ExtractionRow.error,
+            )
+            .join(VideoRow, VideoRow.id == ExtractionRow.video_id)
+            .where(ExtractionRow.created_at >= since)
+            .order_by(ExtractionRow.created_at.desc())
+        )
+        readings: dict[tuple[str, str], list[Reading]] = {}
+        for provider, model, video_id, title, status, read_at, duration_ms, error in rows:
+            readings.setdefault((provider, model), []).append(
+                Reading(
+                    video_id=video_id,
+                    title=title,
+                    status=status,
+                    read_at=read_at,
+                    duration_ms=duration_ms,
+                    error=error,
+                )
+            )
+        return readings
 
     async def save_done(
         self,
@@ -79,6 +113,7 @@ class ExtractionRepository:
         insight: Insight,
         quotes_total: int,
         rejected_quotes: list[str],
+        duration_ms: int | None = None,
     ) -> None:
         """Store a result and make it the video's current one.
 
@@ -88,6 +123,7 @@ class ExtractionRepository:
         :param insight: the result, with checked quotes.
         :param quotes_total: quotes the LLM gave.
         :param rejected_quotes: those of them not found in the transcript.
+        :param duration_ms: how long the model took; None when unknown.
         """
         async with self._async_sessionmaker.begin() as session:
             await session.execute(
@@ -104,6 +140,7 @@ class ExtractionRepository:
                 error=None,
                 quotes_total=quotes_total,
                 rejected_quotes=rejected_quotes,
+                duration_ms=duration_ms,
                 **producer.model_dump(),
             )
             session.add(extraction_row)

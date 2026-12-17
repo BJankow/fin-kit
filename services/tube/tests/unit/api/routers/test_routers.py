@@ -34,6 +34,7 @@ from tube.repositories.extractions import (
     OpinionRecord,
     Producer,
     ReaderActivity,
+    Reading,
     StanceCount,
     UnconfirmedCompany,
 )
@@ -84,6 +85,7 @@ class FakeVideoService:
         self.raises = raises
         self.company_profile = company_profile
         self.claimed: dict[str, str] = {}
+        self.duration_ms: int | None = None
 
     async def list_claimed(self) -> dict[str, str]:
         return self.claimed
@@ -162,10 +164,16 @@ class FakeVideoService:
         return (await self.list_waiting("", WaitingScope.ALL))[0]
 
     async def save_extraction(
-        self, video_id: str, reader: Reader, model_returned: str, insight_draft: InsightDraft
+        self,
+        video_id: str,
+        reader: Reader,
+        model_returned: str,
+        insight_draft: InsightDraft,
+        duration_ms: int | None = None,
     ) -> CheckedInsight:
         if self.raises:
             raise self.raises
+        self.duration_ms = duration_ms
         return InsightChecker().check(insight_draft, [])
 
     async def save_failure(self, video_id: str, reader: Reader, error: str) -> None:
@@ -256,6 +264,24 @@ class FakeProcessingService:
                     last_processed_at=datetime.now(UTC) - timedelta(minutes=12),
                     last_failed_at=None,
                     last_error=None,
+                    readings=[
+                        Reading(
+                            video_id="v2",
+                            title="Read in time <b>",
+                            status=ExtractionStatus.DONE,
+                            read_at=datetime.now(UTC) - timedelta(minutes=12),
+                            duration_ms=95_000,
+                            error=None,
+                        ),
+                        Reading(
+                            video_id="v1",
+                            title="Read before times were kept",
+                            status=ExtractionStatus.DONE,
+                            read_at=datetime.now(UTC) - timedelta(hours=5),
+                            duration_ms=None,
+                            error=None,
+                        ),
+                    ],
                 ),
                 ReaderActivity(
                     provider="openai",
@@ -265,6 +291,16 @@ class FakeProcessingService:
                     last_processed_at=datetime.now(UTC) - timedelta(days=3),
                     last_failed_at=datetime.now(UTC) - timedelta(hours=2),
                     last_error='{"name": "RuntimeError", "message": "invalid API key <b>"}',
+                    readings=[
+                        Reading(
+                            video_id="v3",
+                            title="Too long",
+                            status=ExtractionStatus.FAILED,
+                            read_at=datetime.now(UTC) - timedelta(hours=2),
+                            duration_ms=None,
+                            error='{"name": "RuntimeError", "message": "the model stopped early: max_tokens reached"}',
+                        ),
+                    ],
                 ),
             ],
             local_server=LocalServer(is_up=self.is_up, loaded_models=loaded if self.is_up else []),
@@ -524,11 +560,15 @@ def test_waiting_videos_are_all_unless_only_new_ones_are_asked_for() -> None:
 
 
 def test_extraction_from_a_reader_is_saved(insight_draft: InsightDraft) -> None:
-    client = build_client(FakeVideoService([]))
+    fake_video_service = FakeVideoService([])
+    client = build_client(fake_video_service)
     body = {"reader": reader, "model_returned": "qwen-real", "insight_draft": insight_draft.model_dump()}
-    response = client.put("/api/videos/video1/extraction", json=body)
+    response = client.put("/api/videos/video1/extraction", json=body | {"duration_ms": 95_000})
     assert response.status_code == 200
     assert response.json()["insight"]["summary"] == "About purchases."
+    assert fake_video_service.duration_ms == 95_000
+    assert client.put("/api/videos/video1/extraction", json=body).status_code == 200
+    assert fake_video_service.duration_ms is None
     assert client.post("/api/videos/video1/failures", json={"reader": reader, "error": "no JSON"}).status_code == 204
 
 
@@ -784,6 +824,15 @@ def test_channels_page_shows_processing_the_queue_the_loaded_model_and_a_failing
     assert page.index("Fresh &lt;b&gt;") < page.index(">Older</a>")
     assert '<td class="when">02 Nov 2026</td>' in page
     assert '<span class="tag">on hold</span>' in page
+
+
+def test_channels_page_lists_on_hover_what_each_reader_read_and_failed_lately() -> None:
+    page = build_client(FakeVideoService([])).get("/channels").text
+    assert '<span class="peek count" tabindex="0">5 processed<span class="pop">' in page
+    assert 'Read in time &lt;b&gt; <span class="dim">&middot; 1 min 35 s &middot; 12 min ago</span>' in page
+    assert 'Read before times were kept <span class="dim">&middot; time not recorded &middot; 5 h ago</span>' in page
+    assert '<span class="peek count bearish" tabindex="0">2 failed<span class="pop">' in page
+    assert '<span class="bearish">the model stopped early: max_tokens reached</span>' in page
 
 
 def test_channels_page_offers_only_followed_channels_to_discover_and_a_waiting_queue_to_process() -> None:

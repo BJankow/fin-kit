@@ -101,7 +101,9 @@ Processing runs may overlap: a run by hand next to the hourly one, or two by han
   channel's picture
 - `videos`: videos and their transcripts, and which job holds each now (`claimed_by`, until
   `claimed_until`)
-- `extractions`: every reading of a video, with its version and the whole JSON in `result`
+- `extractions`: every reading of a video, with its version, the whole JSON in `result` and how
+  long the model took (`duration_ms`, measured by Windmill; null for readings saved before it was
+  kept)
 - `mentions`: one row per company in each reading, for searching by company
 - `prices`: daily closing prices of the listings that confirmed a company, as traded and adjusted
   for splits and dividends (for returns), from a week before the company's first mention on
@@ -172,7 +174,9 @@ They are described in [models/](src/tube/db/models/) and created by
   run holds is tagged processing);
   LM Studio's server with a pulsing green dot per loaded model, or red with the command that
   starts it; and one row per reader, a model at a provider, with what it processed in the last
-  24 hours and its last error when its newest attempt failed. It reloads itself every minute,
+  24 hours and its last error when its newest attempt failed; hovering over its processed count
+  lists those videos and how long the model took on each, and over its failed count, those videos
+  and why. It reloads itself every minute,
   every 15 seconds while a run goes, except while one of its forms is in use. Process N newest,
   Process all and Reprocess outdated start a run at once, as below, also beside a run going, and
   count only videos no run holds. They always show, so you know where they are, but are off when

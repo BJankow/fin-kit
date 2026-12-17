@@ -126,7 +126,12 @@ class ExtractionService:
         return datetime.now(UTC) - self._new_for
 
     async def save_extraction(
-        self, video_record: VideoRecord, reader: Reader, model_returned: str, insight_draft: InsightDraft
+        self,
+        video_record: VideoRecord,
+        reader: Reader,
+        model_returned: str,
+        insight_draft: InsightDraft,
+        duration_ms: int | None = None,
     ) -> CheckedInsight:
         """Check the quotes of a reading and store it as the video's current result.
 
@@ -134,6 +139,7 @@ class ExtractionService:
         :param reader: who read it.
         :param model_returned: model name the provider's answer gave.
         :param insight_draft: the reader's answer.
+        :param duration_ms: how long the model took; None when unknown.
         :returns: what was stored and which quotes were rejected.
         """
         checked_insight = self._insight_checker.check(insight_draft, video_record.transcript or [])
@@ -144,6 +150,7 @@ class ExtractionService:
             insight=checked_insight.insight,
             quotes_total=checked_insight.quotes_total,
             rejected_quotes=checked_insight.rejected_quotes,
+            duration_ms=duration_ms,
         )
         logger.info(
             "Read %s: %s companies, %s of %s quotes rejected",

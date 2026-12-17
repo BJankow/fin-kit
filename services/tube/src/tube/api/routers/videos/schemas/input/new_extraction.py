@@ -10,3 +10,6 @@ class NewExtraction(BaseModel):
     reader: Reader = Field(..., description="Who read the video.")
     model_returned: str = Field(..., description="Model name the provider's answer gave.")
     insight_draft: InsightDraft = Field(..., description="The reader's answer.")
+    duration_ms: int | None = Field(
+        default=None, description="How long the model took to read the video; null when the reader cannot tell."
+    )

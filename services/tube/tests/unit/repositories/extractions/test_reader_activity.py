@@ -23,5 +23,6 @@ def test_last_error_message_is_windmills_message_or_the_error_as_stored(
         last_processed_at=None,
         last_failed_at=None,
         last_error=last_error,
+        readings=[],
     )
     assert reader_activity.last_error_message == message

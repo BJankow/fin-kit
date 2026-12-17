@@ -29,5 +29,8 @@ class ExtractionRow(Base):
     fingerprint: Mapped[str] = mapped_column(comment="Hash of the instructions, JSON fields, model and its settings")
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     error: Mapped[str | None]
+    duration_ms: Mapped[int | None] = mapped_column(
+        comment="How long the model took to read the video; null when unknown, as before it was recorded"
+    )
     quotes_total: Mapped[int]
     rejected_quotes: Mapped[list[str]] = mapped_column(JSONB, comment="Quotes not found in the transcript")

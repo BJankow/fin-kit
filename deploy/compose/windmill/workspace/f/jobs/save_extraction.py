@@ -1,6 +1,7 @@
 """Saves what a reader read from a video in Tube, or that it gave no usable answer."""
 
 import json
+import os
 import urllib.error
 import urllib.request
 from typing import Any
@@ -16,7 +17,12 @@ def main(video_id: str, reader: dict[str, Any], reader_step: dict[str, Any]) -> 
     """
     if "error" in reader_step:
         return save_failure(video_id, reader, json.dumps(reader_step["error"])[:2000])
-    body = {"reader": reader, "model_returned": reader_step["model_returned"], "insight_draft": reader_step["output"]}
+    body = {
+        "reader": reader,
+        "model_returned": reader_step["model_returned"],
+        "insight_draft": reader_step["output"],
+        "duration_ms": reader_duration_ms(),
+    }
     try:
         checked = call_tube("PUT", f"videos/{video_id}/extraction", body)
     except urllib.error.HTTPError as error:
@@ -30,6 +36,35 @@ def main(video_id: str, reader: dict[str, Any], reader_step: dict[str, Any]) -> 
         "quotes_total": checked["quotes_total"],
         "rejected_quotes": checked["rejected_quotes"],
     }
+
+
+def reader_duration_ms() -> int | None:
+    """Ask Windmill how long the reader step of this loop turn ran: its run, not its wait for the graphics card.
+
+    :returns: milliseconds; None when Windmill cannot tell, since a missing time must not lose the reading.
+    """
+    # the reader measuring itself would change its script, so its fingerprint, and mark every result outdated
+    try:
+        turn = call_windmill(f"jobs_u/get/{os.environ['WM_FLOW_JOB_ID']}")
+        reader_job = next(module["job"] for module in turn["flow_status"]["modules"] if module["id"] == "reader")
+        return call_windmill(f"jobs_u/completed/get/{reader_job}")["duration_ms"]
+    except (KeyError, StopIteration, urllib.error.URLError) as error:
+        print(f"no reading time: {error!r}")
+        return None
+
+
+def call_windmill(path: str) -> Any:
+    """Read from Windmill's API with this job's own token.
+
+    :param path: the address after the workspace.
+    :returns: the decoded JSON.
+    """
+    request = urllib.request.Request(
+        f"{os.environ['BASE_INTERNAL_URL']}/api/w/{os.environ['WM_WORKSPACE']}/{path}",
+        headers={"Authorization": f"Bearer {os.environ['WM_TOKEN']}"},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.load(response)
 
 
 def save_failure(video_id: str, reader: dict[str, Any], error: str) -> dict[str, Any]:

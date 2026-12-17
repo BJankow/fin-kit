@@ -155,7 +155,12 @@ class VideoService:
         return self._to_video_transcript(await self._find_with_transcript(video_id))
 
     async def save_extraction(
-        self, video_id: str, reader: Reader, model_returned: str, insight_draft: InsightDraft
+        self,
+        video_id: str,
+        reader: Reader,
+        model_returned: str,
+        insight_draft: InsightDraft,
+        duration_ms: int | None = None,
     ) -> CheckedInsight:
         """Check the quotes of a reading made outside Tube and store it as the video's current result.
 
@@ -163,12 +168,15 @@ class VideoService:
         :param reader: who read it.
         :param model_returned: model name the provider's answer gave.
         :param insight_draft: the reader's answer.
+        :param duration_ms: how long the model took; None when unknown.
         :returns: what was stored and which quotes were rejected.
         :raises VideoNotFoundError: when the video is not stored.
         :raises TranscriptMissingError: when it has no transcript to check the quotes against.
         """
         video_record = await self._find_with_transcript(video_id)
-        return await self._extraction_service.save_extraction(video_record, reader, model_returned, insight_draft)
+        return await self._extraction_service.save_extraction(
+            video_record, reader, model_returned, insight_draft, duration_ms
+        )
 
     async def save_failure(self, video_id: str, reader: Reader, error: str) -> None:
         """Store a reading made outside Tube that gave no usable answer.
