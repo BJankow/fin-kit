@@ -84,7 +84,7 @@
   {% set outdated_off = " disabled" if run or not status.outdated else "" %}
   <form id="process">
     <label>Process <input type="number" name="limit" min="1" max="{{ waiting }}" value="{{ [5, waiting] | min }}" required{{ waiting_off }}> newest</label>
-    <button type="submit"{{ waiting_off }}>Process</button>
+    <button type="submit"{{ waiting_off }}>Process (<span id="process-count">{{ [5, waiting] | min }}</span> of {{ waiting }})</button>
     <button type="button" id="process-all"{{ waiting_off }}>Process all ({{ waiting }})</button>
     <button type="button" id="process-outdated"{{ outdated_off }}>Reprocess outdated ({{ status.outdated }})</button>
   </form>
@@ -179,6 +179,11 @@
       button.disabled = false;
       busy = false;
     }
+
+    // the button says how many of those waiting it takes, as typed
+    processForm.limit.addEventListener("input", () => {
+      document.getElementById("process-count").textContent = processForm.limit.value || 0;
+    });
 
     processForm.addEventListener("submit", (event) => {
       event.preventDefault();

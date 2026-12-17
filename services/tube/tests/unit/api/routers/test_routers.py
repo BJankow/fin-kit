@@ -735,6 +735,7 @@ def test_channels_page_offers_only_followed_channels_to_discover_and_a_waiting_q
     assert '<option value="UC0"' not in page
     assert 'max="2" value="2"' in page
     assert "Process all (2)" in page
+    assert 'Process (<span id="process-count">2</span> of 2)' in page
     assert "watch score, not YouTube" in page
 
 
