@@ -26,6 +26,16 @@ from .schemas import (
 class ExtractionRepository:
     """Stores what the LLM read from videos. Rows are added, never changed, except for is_current."""
 
+    # what a Reading is made of, under its field names
+    _reading_columns = (
+        ExtractionRow.video_id,
+        VideoRow.title,
+        ExtractionRow.status,
+        ExtractionRow.created_at.label("read_at"),
+        ExtractionRow.duration_ms,
+        ExtractionRow.error,
+    )
+
     def __init__(self, async_sessionmaker: async_sessionmaker[AsyncSession]) -> None:
         """Create the repository.
 
@@ -74,35 +84,35 @@ class ExtractionRepository:
                 for provider, model, processed, failed_count, last_processed_at, last_failed_at, last_error in rows
             ]
 
-    @staticmethod
-    async def _list_readings(session: AsyncSession, since: datetime) -> dict[tuple[str, str], list[Reading]]:
-        rows = await session.execute(
-            select(
-                ExtractionRow.provider,
-                ExtractionRow.model_requested,
-                ExtractionRow.video_id,
-                VideoRow.title,
-                ExtractionRow.status,
-                ExtractionRow.created_at,
-                ExtractionRow.duration_ms,
-                ExtractionRow.error,
+    async def list_job_readings(self, job_ids: list[str]) -> dict[str, list[Reading]]:
+        """List what each of these Windmill runs read or failed to.
+
+        :param job_ids: the runs.
+        :returns: each run's readings in the order it saved them, by run; a run that saved none is left out.
+        """
+        async with self._async_sessionmaker() as session:
+            rows = await session.execute(
+                select(ExtractionRow.job_id, *self._reading_columns)
+                .join(VideoRow, VideoRow.id == ExtractionRow.video_id)
+                .where(ExtractionRow.job_id.in_(job_ids))
+                .order_by(ExtractionRow.created_at)
             )
+            readings: dict[str, list[Reading]] = {}
+            for row in rows:
+                readings.setdefault(row.job_id, []).append(Reading.model_validate(row._mapping))
+            return readings
+
+    @classmethod
+    async def _list_readings(cls, session: AsyncSession, since: datetime) -> dict[tuple[str, str], list[Reading]]:
+        rows = await session.execute(
+            select(ExtractionRow.provider, ExtractionRow.model_requested, *cls._reading_columns)
             .join(VideoRow, VideoRow.id == ExtractionRow.video_id)
             .where(ExtractionRow.created_at >= since)
             .order_by(ExtractionRow.created_at.desc())
         )
         readings: dict[tuple[str, str], list[Reading]] = {}
-        for provider, model, video_id, title, status, read_at, duration_ms, error in rows:
-            readings.setdefault((provider, model), []).append(
-                Reading(
-                    video_id=video_id,
-                    title=title,
-                    status=status,
-                    read_at=read_at,
-                    duration_ms=duration_ms,
-                    error=error,
-                )
-            )
+        for row in rows:
+            readings.setdefault((row.provider, row.model_requested), []).append(Reading.model_validate(row._mapping))
         return readings
 
     async def save_done(
@@ -114,6 +124,7 @@ class ExtractionRepository:
         quotes_total: int,
         rejected_quotes: list[str],
         duration_ms: int | None = None,
+        job_id: str | None = None,
     ) -> None:
         """Store a result and make it the video's current one.
 
@@ -124,6 +135,7 @@ class ExtractionRepository:
         :param quotes_total: quotes the LLM gave.
         :param rejected_quotes: those of them not found in the transcript.
         :param duration_ms: how long the model took; None when unknown.
+        :param job_id: the Windmill run that read it; None when unknown.
         """
         async with self._async_sessionmaker.begin() as session:
             await session.execute(
@@ -141,6 +153,7 @@ class ExtractionRepository:
                 quotes_total=quotes_total,
                 rejected_quotes=rejected_quotes,
                 duration_ms=duration_ms,
+                job_id=job_id,
                 **producer.model_dump(),
             )
             session.add(extraction_row)
@@ -166,12 +179,13 @@ class ExtractionRepository:
                 for company in insight.companies
             )
 
-    async def save_failed(self, video_id: str, producer: Producer, error: str) -> None:
+    async def save_failed(self, video_id: str, producer: Producer, error: str, job_id: str | None = None) -> None:
         """Store a failed reading. The video's current result stays.
 
         :param video_id: YouTube video ID.
         :param producer: version that failed.
         :param error: what went wrong.
+        :param job_id: the Windmill run that tried; None when unknown.
         """
         async with self._async_sessionmaker.begin() as session:
             session.add(
@@ -184,6 +198,7 @@ class ExtractionRepository:
                     error=error,
                     quotes_total=0,
                     rejected_quotes=[],
+                    job_id=job_id,
                     **producer.model_dump(),
                 )
             )

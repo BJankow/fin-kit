@@ -70,12 +70,14 @@ class FakeExtractionRepository:
         self.done: list[dict[str, Any]] = []
         self.failed: list[tuple[str, str]] = []
         self.failed_producers: list[Producer] = []
+        self.failed_job_ids: list[str | None] = []
 
     async def save_done(self, **values: Any) -> None:  # noqa: ANN401
         self.done.append(values)
 
-    async def save_failed(self, video_id: str, producer: Producer, error: str) -> None:
+    async def save_failed(self, video_id: str, producer: Producer, error: str, job_id: str | None = None) -> None:
         self.failed.append((video_id, error))
+        self.failed_job_ids.append(job_id)
         self.failed_producers.append(producer)
 
 
@@ -101,12 +103,15 @@ def test_reading_is_checked_and_saved_as_the_readers_with_tubes_form(
     service = build_service(fake_extraction_repository)
 
     checked_insight = asyncio.run(
-        service.save_extraction(build_video_record(), reader, "qwen-real", insight_draft, duration_ms=95_000)
+        service.save_extraction(
+            build_video_record(), reader, "qwen-real", insight_draft, duration_ms=95_000, job_id="run-1"
+        )
     )
 
     saved = fake_extraction_repository.done[0]
     assert saved["model_returned"] == "qwen-real"
     assert saved["duration_ms"] == 95_000
+    assert saved["job_id"] == "run-1"
     assert saved["producer"].provider == Provider.LOCAL
     assert saved["producer"].git_commit == "tube-commit"
     assert saved["producer"].fingerprint.startswith("f/agents/video_reader@abc qwen-test schema:")

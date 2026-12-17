@@ -81,7 +81,7 @@ def build_app(
         LmStudioClient(http_client, lm_studio_settings),
         windmill_client,
     )
-    job_service = JobService(windmill_client, video_discoverer)
+    job_service = JobService(windmill_client, video_discoverer, extraction_service)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:

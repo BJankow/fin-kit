@@ -20,6 +20,7 @@ from tube.enums import (
     JobState,
     Period,
     ProfileStatus,
+    ReadingState,
     RiskFlag,
     Signal,
     Stance,
@@ -52,7 +53,7 @@ from tube.services.channels import (
 )
 from tube.services.company_profiles import CompanyProfileService
 from tube.services.extractions import CheckedInsight, InsightChecker, QueuedVideo, Reader, WaitingCount
-from tube.services.jobs import Job, JobList, JobService
+from tube.services.jobs import Job, JobList, JobService, JobVideo
 from tube.services.prices import PriceService, PriceToFetch
 from tube.services.processing import (
     CurrentRun,
@@ -86,6 +87,7 @@ class FakeVideoService:
         self.company_profile = company_profile
         self.claimed: dict[str, str] = {}
         self.duration_ms: int | None = None
+        self.job_id: str | None = None
 
     async def list_claimed(self) -> dict[str, str]:
         return self.claimed
@@ -170,15 +172,18 @@ class FakeVideoService:
         model_returned: str,
         insight_draft: InsightDraft,
         duration_ms: int | None = None,
+        job_id: str | None = None,
     ) -> CheckedInsight:
         if self.raises:
             raise self.raises
         self.duration_ms = duration_ms
+        self.job_id = job_id
         return InsightChecker().check(insight_draft, [])
 
-    async def save_failure(self, video_id: str, reader: Reader, error: str) -> None:
+    async def save_failure(self, video_id: str, reader: Reader, error: str, job_id: str | None = None) -> None:
         if self.raises:
             raise self.raises
+        self.job_id = job_id
 
     async def find_listing(self, company_key: str) -> CompanyProfileRecord | None:
         return _synektik_listing() if company_key == "SNT.WA" else None
@@ -320,6 +325,23 @@ class FakeJobService:
                     duration_ms=None,
                     detail="outdated, up to 4",
                     progress="video 2 of 4",
+                    videos=[
+                        JobVideo(
+                            video_id="v1",
+                            title="Read <b>",
+                            state=ReadingState.DONE,
+                            duration_ms=62_000,
+                            error_message=None,
+                        ),
+                        JobVideo(
+                            video_id="v2",
+                            title="Held",
+                            state=ReadingState.WAITING,
+                            duration_ms=None,
+                            error_message=None,
+                        ),
+                    ],
+                    videos_left=2,
                 )
             ],
             finished=[
@@ -331,6 +353,8 @@ class FakeJobService:
                     duration_ms=95_000,
                     detail="",
                     progress="",
+                    videos=[],
+                    videos_left=0,
                 )
             ],
             windmill_answers=True,
@@ -563,10 +587,11 @@ def test_extraction_from_a_reader_is_saved(insight_draft: InsightDraft) -> None:
     fake_video_service = FakeVideoService([])
     client = build_client(fake_video_service)
     body = {"reader": reader, "model_returned": "qwen-real", "insight_draft": insight_draft.model_dump()}
-    response = client.put("/api/videos/video1/extraction", json=body | {"duration_ms": 95_000})
+    response = client.put("/api/videos/video1/extraction", json=body | {"duration_ms": 95_000, "job_id": "run-1"})
     assert response.status_code == 200
     assert response.json()["insight"]["summary"] == "About purchases."
     assert fake_video_service.duration_ms == 95_000
+    assert fake_video_service.job_id == "run-1"
     assert client.put("/api/videos/video1/extraction", json=body).status_code == 200
     assert fake_video_service.duration_ms is None
     assert client.post("/api/videos/video1/failures", json={"reader": reader, "error": "no JSON"}).status_code == 204
@@ -1025,3 +1050,13 @@ def test_the_jobs_tab_lists_jobs_going_and_finished() -> None:
     assert "outdated, up to 4" in page
     assert "1 min 35 s" in page
     assert '<td class="bearish">failed</td>' in page
+
+
+def test_the_jobs_tab_lists_on_hover_a_runs_videos_and_where_each_stands() -> None:
+    page = build_client(FakeVideoService([])).get("/jobs").text
+    assert '<span class="peek good" tabindex="0">video 2 of 4<span class="pop">' in page
+    assert 'Read &lt;b&gt; <span class="good">&middot; read in 1 min 2 s</span>' in page
+    assert 'Held <span class="dim">&middot; waiting for the graphics card' in page
+    assert '<span class="dim">2 more to claim</span>' in page
+    # a finished job with no videos opens nothing
+    assert "<td>1 min 35 s</td>" in page

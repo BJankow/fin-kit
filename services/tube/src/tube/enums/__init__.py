@@ -9,6 +9,7 @@ from .job_state import JobState
 from .period import Period
 from .profile_status import ProfileStatus
 from .provider import Provider
+from .reading_state import ReadingState
 from .risk_flag import RiskFlag
 from .signal import Signal
 from .stance import Stance
@@ -26,6 +27,7 @@ __all__ = [
     "Period",
     "ProfileStatus",
     "Provider",
+    "ReadingState",
     "RiskFlag",
     "Signal",
     "Stance",

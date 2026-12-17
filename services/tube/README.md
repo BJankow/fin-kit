@@ -102,8 +102,8 @@ Processing runs may overlap: a run by hand next to the hourly one, or two by han
 - `videos`: videos and their transcripts, and which job holds each now (`claimed_by`, until
   `claimed_until`)
 - `extractions`: every reading of a video, with its version, the whole JSON in `result` and how
-  long the model took (`duration_ms`, measured by Windmill; null for readings saved before it was
-  kept)
+  long the model took (`duration_ms`, measured by Windmill) and the run that saved it (`job_id`);
+  both null for readings saved before they were kept
 - `mentions`: one row per company in each reading, for searching by company
 - `prices`: daily closing prices of the listings that confirmed a company, as traded and adjusted
   for splits and dividends (for returns), from a week before the company's first mention on
@@ -189,7 +189,11 @@ They are described in [models/](src/tube/db/models/) and created by
 - `GET /jobs`: the Jobs tab: the jobs going now, each with its start, how far it got and what it was
   asked for, then the last 20 that finished, with how long they took; runs that found nothing to
   do are left out. Windmill's jobs come from its API, a discovery of older videos from Tube itself;
-  nothing about jobs is stored. It reloads itself every 15 seconds while a job goes
+  nothing about jobs is stored. Hovering over a processing run's progress, or its time once
+  finished, lists its videos: read (and in how long) or failed (and why), as each reading stored
+  the run that saved it; then the one it holds now, reading or waiting for the graphics card while
+  another run's reader holds it; then how many it has yet to claim. It reloads itself every 15
+  seconds while a job goes
 - `GET /settings`: the Settings tab, to add and remove channels. A channel's picture is shown from
   YouTube's address, which each discovery looks up again once a day, since it changes with the picture;
   a new channel's shows after the next discovery

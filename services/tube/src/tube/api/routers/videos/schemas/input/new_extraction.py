@@ -13,3 +13,4 @@ class NewExtraction(BaseModel):
     duration_ms: int | None = Field(
         default=None, description="How long the model took to read the video; null when the reader cannot tell."
     )
+    job_id: str | None = Field(default=None, description="The Windmill run that read it; null when unknown.")

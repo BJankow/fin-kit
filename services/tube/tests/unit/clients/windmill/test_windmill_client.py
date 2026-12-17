@@ -83,6 +83,20 @@ def test_a_run_going_says_how_far_its_loop_got(
     assert (flow_run.loop_done, flow_run.loop_total) == (expected_done, expected_total)
 
 
+def test_a_step_in_the_queue_says_by_its_run_whether_it_runs_or_waits() -> None:
+    queue = [{"id": "reading", "running": True}, {"id": "waiting", "running": False}]
+    jobs = {"reading": {"root_job": "run-1"}, "waiting": {"root_job": "run-2"}}
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/jobs/queue/list"):
+            assert request.url.params["script_path_exact"] == "f/agents/video_reader"
+            return httpx.Response(200, json=queue)
+        return httpx.Response(200, json=jobs[request.url.path.rsplit("/", 1)[-1]])
+
+    states = call(respond, lambda windmill_client: windmill_client.list_step_states("f/agents/video_reader"))
+    assert states == {"run-1": JobState.RUNNING, "run-2": JobState.QUEUED}
+
+
 def test_finished_runs_say_how_they_ended_leaving_out_windmills_own_work() -> None:
     jobs = [
         {"id": "a", "script_path": "f/jobs/process_videos", "job_kind": "flow", "success": True, "duration_ms": 9},

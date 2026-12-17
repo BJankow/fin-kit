@@ -161,6 +161,7 @@ class VideoService:
         model_returned: str,
         insight_draft: InsightDraft,
         duration_ms: int | None = None,
+        job_id: str | None = None,
     ) -> CheckedInsight:
         """Check the quotes of a reading made outside Tube and store it as the video's current result.
 
@@ -169,27 +170,29 @@ class VideoService:
         :param model_returned: model name the provider's answer gave.
         :param insight_draft: the reader's answer.
         :param duration_ms: how long the model took; None when unknown.
+        :param job_id: the Windmill run that read it; None when unknown.
         :returns: what was stored and which quotes were rejected.
         :raises VideoNotFoundError: when the video is not stored.
         :raises TranscriptMissingError: when it has no transcript to check the quotes against.
         """
         video_record = await self._find_with_transcript(video_id)
         return await self._extraction_service.save_extraction(
-            video_record, reader, model_returned, insight_draft, duration_ms
+            video_record, reader, model_returned, insight_draft, duration_ms, job_id
         )
 
-    async def save_failure(self, video_id: str, reader: Reader, error: str) -> None:
+    async def save_failure(self, video_id: str, reader: Reader, error: str, job_id: str | None = None) -> None:
         """Store a reading made outside Tube that gave no usable answer.
 
         :param video_id: YouTube video ID.
         :param reader: who tried to read it.
         :param error: what went wrong.
+        :param job_id: the Windmill run that tried; None when unknown.
         :raises VideoNotFoundError: when the video is not stored.
         """
         video_record = await self._video_repository.find(video_id)
         if video_record is None:
             raise VideoNotFoundError(video_id)
-        await self._extraction_service.save_failure(video_record, reader, error)
+        await self._extraction_service.save_failure(video_record, reader, error, job_id)
 
     @staticmethod
     def _to_video_transcript(video_record: VideoRecord) -> VideoTranscript:

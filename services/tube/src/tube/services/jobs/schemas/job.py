@@ -4,6 +4,8 @@ from pydantic import BaseModel, Field
 
 from tube.enums import JobState
 
+from .job_video import JobVideo
+
 
 class Job(BaseModel):
     """One job, run by Windmill or, for a discovery of older videos, inside Tube."""
@@ -15,3 +17,7 @@ class Job(BaseModel):
     duration_ms: int | None = Field(..., description="How long it took; None until it finished.")
     detail: str = Field(..., description="What it was asked to do, such as the scope and limit; empty when unknown.")
     progress: str = Field(..., description="How far it got, such as video 2 of 4; empty when unknown.")
+    videos: list[JobVideo] = Field(
+        ..., description="A processing run's videos: read, then held now, in order; empty for other jobs."
+    )
+    videos_left: int = Field(..., description="Videos a running processing run has yet to claim; 0 otherwise.")

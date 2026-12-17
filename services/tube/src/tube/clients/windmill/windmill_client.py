@@ -58,6 +58,21 @@ class WindmillClient:
             )
         return flow_runs
 
+    async def list_step_states(self, script_path: str) -> dict[str, JobState]:
+        """Say, for each run that has a step of this script in the queue, whether that step runs or waits.
+
+        :param script_path: the step's script, such as f/agents/video_reader.
+        :returns: RUNNING or QUEUED (waiting for a worker of its tag), by the ID of the run it belongs to.
+        :raises WindmillUnavailableError: when Windmill does not answer or refuses.
+        """
+        states = {}
+        for queued_job in await self._call("GET", "/jobs/queue/list", params={"script_path_exact": script_path}):
+            # the list leaves out the run a step belongs to: the job itself has it
+            job = await self._call("GET", f"/jobs_u/get/{queued_job['id']}")
+            if job.get("root_job"):
+                states[job["root_job"]] = JobState.RUNNING if queued_job.get("running") else JobState.QUEUED
+        return states
+
     async def list_finished(self, path_start: str, limit: int) -> list[FlowRun]:
         """List the runs that finished, newest first, leaving out those that found nothing to do.
 

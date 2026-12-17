@@ -8,3 +8,4 @@ class NewFailure(BaseModel):
 
     reader: Reader = Field(..., description="Who tried to read the video.")
     error: str = Field(..., description="What went wrong.")
+    job_id: str | None = Field(default=None, description="The Windmill run that read it; null when unknown.")

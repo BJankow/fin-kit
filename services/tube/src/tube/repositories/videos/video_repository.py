@@ -8,7 +8,7 @@ from tube.db.models import CreatorRow, ExtractionRow, VideoRow
 from tube.enums import ExtractionStatus
 from tube.schemas import TranscriptLine
 
-from .schemas import NewVideo, UnprocessedVideo, VideoRecord
+from .schemas import ClaimedVideo, NewVideo, UnprocessedVideo, VideoRecord
 
 
 class VideoRepository:
@@ -163,6 +163,21 @@ class VideoRepository:
         async with self._async_sessionmaker() as session:
             rows = await session.execute(select(VideoRow.id, VideoRow.claimed_by).where(~self._is_free()))
             return {video_id: claimed_by for video_id, claimed_by in rows if claimed_by}
+
+    async def list_claimed_videos(self) -> list[ClaimedVideo]:
+        """List the videos jobs hold now, with their titles.
+
+        :returns: the videos.
+        """
+        async with self._async_sessionmaker() as session:
+            rows = await session.execute(
+                select(VideoRow.id, VideoRow.title, VideoRow.claimed_by).where(~self._is_free())
+            )
+            return [
+                ClaimedVideo(id=video_id, title=title, claimed_by=claimed_by)
+                for video_id, title, claimed_by in rows
+                if claimed_by
+            ]
 
     async def count_outdated(self, form_tag: str, max_failures: int) -> int:
         """Count videos of followed channels whose current result was made with another form and no job holds.

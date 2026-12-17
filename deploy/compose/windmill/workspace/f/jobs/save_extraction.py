@@ -22,6 +22,7 @@ def main(video_id: str, reader: dict[str, Any], reader_step: dict[str, Any]) -> 
         "model_returned": reader_step["model_returned"],
         "insight_draft": reader_step["output"],
         "duration_ms": reader_duration_ms(),
+        "job_id": run_id(),
     }
     try:
         checked = call_tube("PUT", f"videos/{video_id}/extraction", body)
@@ -36,6 +37,14 @@ def main(video_id: str, reader: dict[str, Any], reader_step: dict[str, Any]) -> 
         "quotes_total": checked["quotes_total"],
         "rejected_quotes": checked["rejected_quotes"],
     }
+
+
+def run_id() -> str:
+    """Name the run this step belongs to, as claim_video names the run that holds the video.
+
+    :returns: the whole run's job ID, so Tube's Jobs tab lists the video under that run.
+    """
+    return os.environ.get("WM_ROOT_FLOW_JOB_ID") or os.environ["WM_JOB_ID"]
 
 
 def reader_duration_ms() -> int | None:
@@ -76,7 +85,7 @@ def save_failure(video_id: str, reader: dict[str, Any], error: str) -> dict[str,
     :returns: what was recorded.
     """
     try:
-        call_tube("POST", f"videos/{video_id}/failures", {"reader": reader, "error": error})
+        call_tube("POST", f"videos/{video_id}/failures", {"reader": reader, "error": error, "job_id": run_id()})
     except urllib.error.HTTPError as http_error:
         raise RuntimeError(f"Tube answered {http_error.code}: {http_error.read().decode()}") from http_error
     return {"saved": "failure", "error": error}

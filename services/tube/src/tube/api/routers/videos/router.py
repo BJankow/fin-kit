@@ -115,6 +115,7 @@ def build_router(video_service: VideoService) -> APIRouter:
                 new_extraction.model_returned,
                 new_extraction.insight_draft,
                 new_extraction.duration_ms,
+                new_extraction.job_id,
             )
         except VideoNotFoundError as error:
             raise VideoNotFoundHttp from error
@@ -130,7 +131,7 @@ def build_router(video_service: VideoService) -> APIRouter:
         :param new_failure: the reader and what went wrong.
         """
         try:
-            await video_service.save_failure(video_id, new_failure.reader, new_failure.error)
+            await video_service.save_failure(video_id, new_failure.reader, new_failure.error, new_failure.job_id)
         except VideoNotFoundError as error:
             raise VideoNotFoundHttp from error
 

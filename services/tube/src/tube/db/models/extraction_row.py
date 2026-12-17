@@ -32,5 +32,8 @@ class ExtractionRow(Base):
     duration_ms: Mapped[int | None] = mapped_column(
         comment="How long the model took to read the video; null when unknown, as before it was recorded"
     )
+    job_id: Mapped[str | None] = mapped_column(
+        index=True, comment="Windmill run that saved the reading; null when unknown, as before it was recorded"
+    )
     quotes_total: Mapped[int]
     rejected_quotes: Mapped[list[str]] = mapped_column(JSONB, comment="Quotes not found in the transcript")

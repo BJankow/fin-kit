@@ -3,8 +3,11 @@ from datetime import UTC, date, datetime
 from typing import cast
 
 from tube.clients.windmill import FlowRun, WindmillClient, WindmillUnavailableError
-from tube.enums import DiscoveryStep, JobState
+from tube.enums import DiscoveryStep, ExtractionStatus, JobState, ReadingState
+from tube.repositories.extractions import Reading
+from tube.repositories.videos import ClaimedVideo
 from tube.services.channels import DiscoveryProgress, VideoDiscoverer
+from tube.services.extractions import ExtractionService
 from tube.services.jobs import JobService
 
 started_at = datetime(2026, 12, 17, 9, tzinfo=UTC)
@@ -35,6 +38,32 @@ class FakeWindmillClient:
     async def list_finished(self, path_start: str, limit: int) -> list[FlowRun]:
         return [_flow_run("f/jobs/new_job", JobState.FAILED, {})]
 
+    async def list_step_states(self, script_path: str) -> dict[str, JobState]:
+        assert script_path == "f/agents/video_reader"
+        return {"id of f/jobs/process_videos": JobState.QUEUED}
+
+
+class FakeExtractionService:
+    async def list_job_readings(self, job_ids: list[str]) -> dict[str, list[Reading]]:
+        if not job_ids:
+            return {}
+        assert job_ids == ["id of f/jobs/process_videos"]
+        reading = Reading(
+            video_id="v1",
+            title="Read",
+            status=ExtractionStatus.DONE,
+            read_at=started_at,
+            duration_ms=62_000,
+            error=None,
+        )
+        return {job_ids[0]: [reading]}
+
+    async def list_claimed_videos(self) -> list[ClaimedVideo]:
+        return [
+            ClaimedVideo(id="v2", title="Held", claimed_by="id of f/jobs/process_videos"),
+            ClaimedVideo(id="v9", title="Another run's", claimed_by="another run"),
+        ]
+
 
 class FakeVideoDiscoverer:
     def __init__(self, progress: DiscoveryProgress | None) -> None:
@@ -54,12 +83,26 @@ span_progress = DiscoveryProgress(
 )
 
 
-def _list(is_up: bool = True, progress: DiscoveryProgress | None = None) -> list[tuple[str, str, str]]:
-    job_service = JobService(
-        cast(WindmillClient, FakeWindmillClient(is_up)), cast(VideoDiscoverer, FakeVideoDiscoverer(progress))
+def _build(is_up: bool = True, progress: DiscoveryProgress | None = None) -> JobService:
+    return JobService(
+        cast(WindmillClient, FakeWindmillClient(is_up)),
+        cast(VideoDiscoverer, FakeVideoDiscoverer(progress)),
+        cast(ExtractionService, FakeExtractionService()),
     )
-    job_list = asyncio.run(job_service.list_jobs())
+
+
+def _list(is_up: bool = True, progress: DiscoveryProgress | None = None) -> list[tuple[str, str, str]]:
+    job_list = asyncio.run(_build(is_up, progress).list_jobs())
     return [(job.name, job.detail, job.progress) for job in job_list.active + job_list.finished]
+
+
+def test_a_processing_run_lists_what_it_read_what_it_holds_and_whether_that_waits_for_the_card() -> None:
+    process = asyncio.run(_build().list_jobs()).active[0]
+    assert [(video.title, video.state, video.duration_ms) for video in process.videos] == [
+        ("Read", ReadingState.DONE, 62_000),
+        ("Held", ReadingState.WAITING, None),
+    ]
+    assert process.videos_left == 2
 
 
 def test_windmills_jobs_are_named_and_say_how_far_they_got() -> None:

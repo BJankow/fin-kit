@@ -1,4 +1,4 @@
 from .job_service import JobService
-from .schemas import Job, JobList
+from .schemas import Job, JobList, JobVideo
 
-__all__ = ["Job", "JobList", "JobService"]
+__all__ = ["Job", "JobList", "JobService", "JobVideo"]

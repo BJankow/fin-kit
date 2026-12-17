@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% import "macros.html" as macros %}
 {% block content %}
+{% macro job_videos(job, text) -%}
+{% if job.videos or job.videos_left %}<span class="peek {{ 'bearish' if job.state == 'failed' else 'good' }}" tabindex="0">{{ text }}<span class="pop">
+  {% for video in job.videos %}<span>{{ video.title }}
+    {%- if video.state == "done" %} <span class="good">&middot; read{% if video.duration_ms is not none %} in {{ macros.duration(video.duration_ms) }}{% endif %}</span>
+    {%- elif video.state == "failed" %} <span class="bearish">&middot; failed: {{ (video.error_message or "") | truncate(200) }}</span>
+    {%- elif video.state == "reading" %} <span class="good">&middot; reading now</span>
+    {%- elif video.state == "waiting" %} <span class="dim">&middot; waiting for the graphics card, which another run's reader holds</span>
+    {%- else %} <span class="dim">&middot; claimed, between steps</span>{% endif %}</span>{% endfor %}
+  {% if job.videos_left %}<span class="dim">{{ job.videos_left }} more to claim</span>{% endif %}
+</span></span>{% else %}{{ text }}{% endif %}
+{%- endmacro %}
+
 {% macro job_rows(jobs, finished) -%}
 {% for job in jobs %}
 <tr>
@@ -11,9 +23,9 @@
   <td class="{{ 'bearish' if job.state == 'failed' else ('dim' if job.state in ('queued', 'canceled') else '') }}">{{ job.state }}</td>
   <td class="when">{% if job.started_at %}{{ job.started_at.strftime("%d %b %H:%M") }} UTC <span class="dim">{{ job.started_at | ago }}</span>{% else %}<span class="dim">waiting for a worker</span>{% endif %}</td>
   {% if finished %}
-  <td>{% if job.duration_ms is not none %}{{ macros.duration(job.duration_ms) }}{% endif %}</td>
+  <td>{% if job.duration_ms is not none %}{{ job_videos(job, macros.duration(job.duration_ms)) }}{% endif %}</td>
   {% else %}
-  <td>{{ job.progress }}</td>
+  <td>{{ job_videos(job, job.progress) }}</td>
   {% endif %}
   <td class="dim">{{ job.detail }}</td>
   <td class="dim">{{ (job.job_id or "inside Tube")[:13] }}</td>

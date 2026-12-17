@@ -4,8 +4,8 @@ from datetime import UTC, datetime, timedelta
 
 from tube.enums import WaitingScope
 from tube.logger import Logger
-from tube.repositories.extractions import ExtractionRepository, Producer
-from tube.repositories.videos import VideoRecord, VideoRepository
+from tube.repositories.extractions import ExtractionRepository, Producer, Reading
+from tube.repositories.videos import ClaimedVideo, VideoRecord, VideoRepository
 from tube.schemas import InsightDraft
 
 from .extraction_schema import build_extraction_schema
@@ -97,6 +97,21 @@ class ExtractionService:
         """
         return await self._video_repository.list_claimed()
 
+    async def list_claimed_videos(self) -> list[ClaimedVideo]:
+        """List the videos jobs hold now, with their titles.
+
+        :returns: the videos, each with the job holding it.
+        """
+        return await self._video_repository.list_claimed_videos()
+
+    async def list_job_readings(self, job_ids: list[str]) -> dict[str, list[Reading]]:
+        """List what each of these Windmill runs read or failed to.
+
+        :param job_ids: the runs.
+        :returns: each run's readings in the order it saved them, by run.
+        """
+        return await self._extraction_repository.list_job_readings(job_ids) if job_ids else {}
+
     async def list_queue(self) -> list[QueuedVideo]:
         """List the videos waiting to be processed, in the order processing takes them.
 
@@ -132,6 +147,7 @@ class ExtractionService:
         model_returned: str,
         insight_draft: InsightDraft,
         duration_ms: int | None = None,
+        job_id: str | None = None,
     ) -> CheckedInsight:
         """Check the quotes of a reading and store it as the video's current result.
 
@@ -140,6 +156,7 @@ class ExtractionService:
         :param model_returned: model name the provider's answer gave.
         :param insight_draft: the reader's answer.
         :param duration_ms: how long the model took; None when unknown.
+        :param job_id: the Windmill run that read it; None when unknown.
         :returns: what was stored and which quotes were rejected.
         """
         checked_insight = self._insight_checker.check(insight_draft, video_record.transcript or [])
@@ -151,6 +168,7 @@ class ExtractionService:
             quotes_total=checked_insight.quotes_total,
             rejected_quotes=checked_insight.rejected_quotes,
             duration_ms=duration_ms,
+            job_id=job_id,
         )
         logger.info(
             "Read %s: %s companies, %s of %s quotes rejected",
@@ -162,14 +180,17 @@ class ExtractionService:
         await self._video_repository.release(video_record.id)
         return checked_insight
 
-    async def save_failure(self, video_record: VideoRecord, reader: Reader, error: str) -> None:
+    async def save_failure(
+        self, video_record: VideoRecord, reader: Reader, error: str, job_id: str | None = None
+    ) -> None:
         """Store a reading that gave no usable answer.
 
         :param video_record: the video.
         :param reader: who tried to read it.
         :param error: what went wrong.
+        :param job_id: the Windmill run that tried; None when unknown.
         """
-        await self._extraction_repository.save_failed(video_record.id, self._producer_of(reader), error)
+        await self._extraction_repository.save_failed(video_record.id, self._producer_of(reader), error, job_id)
         await self._video_repository.release(video_record.id)
 
     def is_outdated(self, producer: Producer) -> bool:
