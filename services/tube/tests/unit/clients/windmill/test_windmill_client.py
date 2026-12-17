@@ -67,7 +67,7 @@ def test_no_run_going_is_none() -> None:
         # still listing the videos: the loop has not started
         ([{"id": "videos", "type": "InProgress"}, {"id": "each", "type": "WaitingForPriorSteps"}], 0, None),
         # in the loop, on its second item of three
-        ([{"id": "each", "type": "InProgress", "iterator": {"index": 1, "itered": ["a", "b", "c"]}}], 1, 3),
+        ([{"id": "each", "type": "InProgress", "iterator": {"index": 1, "itered_len": 3}}], 1, 3),
         # the loop done, the flow closing
         ([{"id": "each", "type": "Success", "flow_jobs": ["x", "y"]}], 2, 2),
     ],

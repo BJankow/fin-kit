@@ -47,9 +47,9 @@ class WindmillClient:
         job = await self._call("GET", f"/jobs_u/get/{queued_jobs[0]['id']}")
         loop_done, loop_total = 0, None
         for module in (job.get("flow_status") or {}).get("modules", []):
-            # a loop keeps its items while it runs; once done, only the jobs it started for them
+            # a running loop gives its position and length (Windmill 1.908); once done, only the jobs it started
             if module.get("iterator"):
-                loop_done, loop_total = module["iterator"]["index"], len(module["iterator"]["itered"])
+                loop_done, loop_total = module["iterator"].get("index", 0), module["iterator"].get("itered_len")
             elif module.get("flow_jobs") is not None and module.get("type") == "Success":
                 loop_done = loop_total = len(module["flow_jobs"])
         return FlowRun(
