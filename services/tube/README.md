@@ -156,6 +156,7 @@ They are described in [models/](src/tube/db/models/) and created by
   every 15 seconds while a run goes, except while one of its forms is in use. Process N newest,
   Process all and Reprocess outdated start a run at once, as below. They always show, so you
   know where they are, but are off while a run goes or when there is nothing for them to take.
+  Process's number is capped at how many wait: typing more sets it to that.
   Tube only asks LM Studio which models it holds (`LM_STUDIO_URL`); running them stays Windmill's
   job
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the

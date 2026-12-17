@@ -180,9 +180,11 @@
       busy = false;
     }
 
-    // the button says how many of those waiting it takes, as typed
+    // capped at what waits: max alone only complains on submit, and lets a bigger number be typed
     processForm.limit.addEventListener("input", () => {
-      document.getElementById("process-count").textContent = processForm.limit.value || 0;
+      const limit = processForm.limit;
+      if (Number(limit.value) > Number(limit.max)) limit.value = limit.max;
+      document.getElementById("process-count").textContent = limit.value || 0;
     });
 
     processForm.addEventListener("submit", (event) => {
