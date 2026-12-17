@@ -75,8 +75,12 @@
 {%- endmacro %}
 
 {# a column heading with an ⓘ whose pop-up holds one line per point, as on the Signals tab #}
+{% macro info(topic, lines, end=False) -%}
+<span class="peek info" tabindex="0" aria-label="About {{ topic }}"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v5M8 4.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="pop{% if end %} end{% endif %}">{% for line in lines %}<span>{{ line }}</span>{% endfor %}</span></span>
+{%- endmacro %}
+
 {% macro info_heading(heading, lines, end=False, rowspan=1) -%}
-<th{% if rowspan > 1 %} rowspan="{{ rowspan }}"{% endif %}>{{ heading }}<span class="peek info" tabindex="0" aria-label="About {{ heading }}"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v5M8 4.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="pop{% if end %} end{% endif %}">{% for line in lines %}<span>{{ line }}</span>{% endfor %}</span></span></th>
+<th{% if rowspan > 1 %} rowspan="{{ rowspan }}"{% endif %}>{{ heading }}{{ info(heading, lines, end) }}</th>
 {%- endmacro %}
 
 {% macro duration(duration_ms) -%}

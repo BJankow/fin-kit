@@ -14,7 +14,7 @@
     <tr>
       {{ macros.info_heading("Discovered", ["The channel's videos Tube has stored: by the hourly discovery or by Discover older videos, below."]) }}
       {{ macros.info_heading("Processed", ["Of those, how many a reader has processed: they show on the other tabs."]) }}
-      {{ macros.info_heading("Waiting", ["Of those, how many have captions and wait for a reader.", "New: published in the last week; processed at :05 each hour.", "On hold: older; processed only when you press Process, below.", "Discovered minus processed minus waiting: videos with no captions."]) }}
+      {{ macros.info_heading("Waiting", ["Of those, how many have captions and wait for a reader.", "New: published in the last 7 days; processed at :05 each hour.", "On hold: older; processed only when you press Process, below.", "Discovered minus processed minus waiting: videos with no captions."]) }}
     </tr>
     </thead>
     <tbody>
@@ -79,12 +79,9 @@
     <span class="dim">&middot; {% if run.started_at %}started {{ run.started_at | ago }}{% else %}waiting for a worker{% endif %}{% if loop.last %} &middot; <a href="/jobs">all jobs</a>{% endif %}</span></p>
   {% endfor %}
   <div class="queue">
-    <div><span class="count{% if status.waiting.new %} live{% endif %}">{{ status.waiting.new }}</span> new
-      <div class="dim">published in the last week; processed at :05 each hour</div></div>
-    <div><span class="count">{{ status.waiting.on_hold }}</span> on hold
-      <div class="dim">older; processed only when you ask</div></div>
-    <div><span class="count">{{ status.outdated }}</span> outdated
-      <div class="dim">processed with an older form; again only when you ask</div></div>
+    <div><span class="count{% if status.waiting.new %} live{% endif %}">{{ status.waiting.new }}</span> new{{ macros.info("new", ["Published in the last 7 days; processed at :05 each hour."]) }}</div>
+    <div><span class="count">{{ status.waiting.on_hold }}</span> on hold{{ macros.info("on hold", ["Older; processed only when you ask."]) }}</div>
+    <div><span class="count">{{ status.outdated }}</span> outdated{{ macros.info("outdated", ["Processed with an older form; again only when you ask."]) }}</div>
   </div>
 
   {#- always shown, so you know where they are; off when there is nothing to take. A run going does not
