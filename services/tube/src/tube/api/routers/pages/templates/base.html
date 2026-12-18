@@ -102,7 +102,12 @@
   .co:focus { text-decoration: underline; }
   .pop { visibility: hidden; opacity: 0; transition: opacity .15s, visibility 0s .15s; position: absolute; z-index: 1; left: 0; top: calc(100% + 4px);
          width: min(560px, 90vw); padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 5px;
-         color: var(--text); font-size: 13px; white-space: normal; }
+         color: var(--text); font-size: 13px; white-space: normal;
+         /* a long list scrolls inside, and its end does not scroll the page out from under the pointer */
+         max-height: min(420px, 60vh); overflow-y: auto; overscroll-behavior: contain; }
+  /* bridges the gap below the text, so the pointer can move into the list without closing it;
+     on .peek, as the list's own scrolling would clip it */
+  .peek::before { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 6px; }
   .co .pop { width: min(340px, 80vw); }
   .pop > * { display: block; margin-bottom: 4px; } .pop .tag { display: inline-block; }
   /* hover opens only after the pointer rests, so passing over the page stays calm;
