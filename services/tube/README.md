@@ -175,8 +175,8 @@ They are described in [models/](src/tube/db/models/) and created by
   LM Studio's server with a pulsing green dot per loaded model, or red with the command that
   starts it; and one row per reader, a model at a provider, with what it processed in the last
   24 hours and its last error when its newest attempt failed; hovering over its processed count
-  lists those videos and how long the model took on each, and over its failed count, those videos
-  and why. It reloads itself every minute,
+  lists those videos and how long the model took on each, and over its failed count, those videos,
+  why, and whether a later reading by any reader worked. It reloads itself every minute,
   every 15 seconds while a run goes, except while one of its forms is in use. Process N newest,
   Process all and Reprocess outdated start a run at once, as below, also beside a run going, and
   count only videos no run holds. They always show, so you know where they are, but are off when

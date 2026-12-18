@@ -55,6 +55,7 @@ class FakeExtractionService:
             read_at=started_at,
             duration_ms=62_000,
             error=None,
+            read_again_at=None,
         )
         return {job_ids[0]: [reading]}
 

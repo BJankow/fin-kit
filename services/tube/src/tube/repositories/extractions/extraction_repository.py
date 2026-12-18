@@ -22,6 +22,8 @@ from .schemas import (
     UnconfirmedCompany,
 )
 
+_later_row = aliased(ExtractionRow)
+
 
 class ExtractionRepository:
     """Stores what the LLM read from videos. Rows are added, never changed, except for is_current."""
@@ -34,6 +36,15 @@ class ExtractionRepository:
         ExtractionRow.created_at.label("read_at"),
         ExtractionRow.duration_ms,
         ExtractionRow.error,
+        # by any reader: the video counts as read, whoever read it
+        select(func.min(_later_row.created_at))
+        .where(
+            _later_row.video_id == ExtractionRow.video_id,
+            _later_row.created_at > ExtractionRow.created_at,
+            _later_row.status == ExtractionStatus.DONE,
+        )
+        .scalar_subquery()
+        .label("read_again_at"),
     )
 
     def __init__(self, async_sessionmaker: async_sessionmaker[AsyncSession]) -> None:

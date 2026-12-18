@@ -16,6 +16,9 @@ class Reading(BaseModel):
     read_at: datetime = Field(..., description="When the reading was saved.")
     duration_ms: int | None = Field(..., description="How long the model took; null when unknown.")
     error: str | None = Field(..., description="What went wrong. Null when it was read.")
+    read_again_at: datetime | None = Field(
+        ..., description="When a later reading of the video, by any reader, worked; null when none did."
+    )
 
     @property
     def error_message(self) -> str | None:

@@ -277,6 +277,7 @@ class FakeProcessingService:
                             read_at=datetime.now(UTC) - timedelta(minutes=12),
                             duration_ms=95_000,
                             error=None,
+                            read_again_at=None,
                         ),
                         Reading(
                             video_id="v1",
@@ -285,6 +286,7 @@ class FakeProcessingService:
                             read_at=datetime.now(UTC) - timedelta(hours=5),
                             duration_ms=None,
                             error=None,
+                            read_again_at=None,
                         ),
                     ],
                 ),
@@ -304,6 +306,16 @@ class FakeProcessingService:
                             read_at=datetime.now(UTC) - timedelta(hours=2),
                             duration_ms=None,
                             error='{"name": "RuntimeError", "message": "the model stopped early: max_tokens reached"}',
+                            read_again_at=None,
+                        ),
+                        Reading(
+                            video_id="v4",
+                            title="Read on the second try",
+                            status=ExtractionStatus.FAILED,
+                            read_at=datetime.now(UTC) - timedelta(hours=3),
+                            duration_ms=None,
+                            error="timed out",
+                            read_again_at=datetime.now(UTC) - timedelta(hours=1),
                         ),
                     ],
                 ),
@@ -858,6 +870,11 @@ def test_channels_page_lists_on_hover_what_each_reader_read_and_failed_lately() 
     assert 'Read before times were kept <span class="dim">&middot; time not recorded &middot; 5 h ago</span>' in page
     assert '<span class="peek bearish" tabindex="0">2 failed<span class="pop">' in page
     assert '<span class="bearish">the model stopped early: max_tokens reached</span>' in page
+    assert 'Too long <span class="dim">&middot; 2 h ago</span> <span class="dim">&middot; not read again</span>' in page
+    assert (
+        'Read on the second try <span class="dim">&middot; 3 h ago</span> <span class="good">&middot; read again 1 h ago</span>'
+        in page
+    )
 
 
 def test_channels_page_offers_only_followed_channels_to_discover_and_a_waiting_queue_to_process() -> None:

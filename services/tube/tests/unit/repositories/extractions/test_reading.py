@@ -12,6 +12,7 @@ def test_error_message_is_windmills_message_and_none_for_a_reading_that_worked()
         read_at=datetime(2026, 12, 17, tzinfo=UTC),
         duration_ms=None,
         error='{"name": "RuntimeError", "message": "max_tokens reached"}',
+        read_again_at=None,
     )
     assert failed.error_message == "max_tokens reached"
     assert failed.model_copy(update={"status": ExtractionStatus.DONE, "error": None}).error_message is None
