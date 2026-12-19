@@ -11,7 +11,9 @@ class MentionRow(Base):
 
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
     extraction_id: Mapped[int] = mapped_column(ForeignKey("extractions.id", ondelete="CASCADE"), index=True)
-    company_key: Mapped[str] = mapped_column(index=True, comment="Ticker, or lower-case name when there is none")
+    company_key: Mapped[str] = mapped_column(
+        index=True, comment="Lower-case name; spellings of one company join through the listing that confirms each"
+    )
     name: Mapped[str]
     ticker: Mapped[str | None]
     stance: Mapped[str]

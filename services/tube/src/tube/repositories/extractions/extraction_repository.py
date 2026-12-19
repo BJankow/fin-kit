@@ -232,7 +232,7 @@ class ExtractionRepository:
     async def list_mentions(self, company_key: str) -> list[MentionRecord]:
         """List what current results say about a company, under any key a confirmed listing gathers.
 
-        :param company_key: confirmed ticker, or a key as readers wrote it: their ticker, or lower-case name.
+        :param company_key: confirmed ticker, or a spelling's key: its lower-case name.
         :returns: mentions, newest video first.
         """
         keys_of_listing = select(CompanyProfileRow.company_key).where(

@@ -97,12 +97,12 @@ def build_router(
             request, "signals.html", {"company_signals": company_signals, "period": period, "periods": list(Period)}
         )
 
-    @router.get("/companies/{company_key}")
+    @router.get("/companies/{company_key:path}")
     async def show_company(request: Request, company_key: str) -> HTMLResponse:
         """Show everything said about one company.
 
         :param request: the request.
-        :param company_key: ticker, or the name when it has none.
+        :param company_key: the listing's ticker, or a spelling's key (its lower-case name).
         :returns: the page.
         """
         mentions = await video_service.list_mentions(company_key)

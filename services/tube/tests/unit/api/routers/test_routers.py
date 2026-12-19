@@ -201,7 +201,8 @@ class FakeVideoService:
             for video in self.video_insights
             if video.extraction and video.extraction.insight
             for company in video.extraction.insight.companies
-            if company.key == company_key
+            # as the repository: by a spelling's key, or by the listing that confirmed it
+            if company_key in (company.key, getattr(video.listings.get(company.key), "symbol", None))
         ]
 
 
@@ -498,7 +499,7 @@ def video_insight(
         creator_name=video_record.creator_name,
         published_at=video_record.published_at,
         has_transcript=True,
-        listings={"SNT.WA": _synektik_listing()},
+        listings={"synektik": _synektik_listing()},
         spellings={},
         is_outdated=True,
         extraction=ExtractionRecord(
@@ -578,7 +579,7 @@ def test_company_page(video_insight: VideoInsight) -> None:
     assert "Bought more." in client.get("/companies/SNT.WA").text
     assert client.get("/companies/NONE").status_code == 404
     mention = client.get("/api/companies/SNT.WA/mentions").json()[0]
-    assert (mention["company"]["name"], mention["company"]["key"]) == ("Synektik", "SNT.WA")
+    assert (mention["company"]["name"], mention["company"]["key"]) == ("Synektik", "synektik")
     assert mention["listing"]["name"] == "Synektik Spolka Akcyjna"
 
 
@@ -800,6 +801,9 @@ def test_profiles_are_listed_for_a_fetcher_and_saved() -> None:
     assert client.put("/api/companies/SYN/profile", json=synektik_profile).status_code == 204
     assert fake_company_profile_service.saved["SYN"].symbol == "SNT.WA"
     assert client.put("/api/companies/SYN/profile", json={**synektik_profile, "status": "maybe"}).status_code == 422
+    # a key is a name, and a name may hold a slash
+    assert client.put("/api/companies/lifestrategy%2060%2F40/profile", json=synektik_profile).status_code == 204
+    assert fake_company_profile_service.saved["lifestrategy 60/40"].symbol == "SNT.WA"
 
 
 def test_a_confirmed_company_shows_the_listing_and_its_source() -> None:

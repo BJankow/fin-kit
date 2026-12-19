@@ -27,7 +27,8 @@ def build_router(video_service: VideoService, company_profile_service: CompanyPr
         """
         return await company_profile_service.list_waiting(limit)
 
-    @router.put("/{company_key}/profile", status_code=status.HTTP_204_NO_CONTENT)
+    # :path, as a key is a name and may hold a slash ("60/40"), which the server decodes before routing
+    @router.put("/{company_key:path}/profile", status_code=status.HTTP_204_NO_CONTENT)
     async def save_profile(company_key: str, company_profile: CompanyProfile) -> None:
         """Store what stock market data says about a company, or that no listing matched it.
 
@@ -37,12 +38,12 @@ def build_router(video_service: VideoService, company_profile_service: CompanyPr
         """
         await company_profile_service.save(company_key, company_profile)
 
-    @router.get("/{company_key}/mentions")
+    @router.get("/{company_key:path}/mentions")
     async def list_mentions(company_key: str) -> list[MentionRecord]:
         """List everything said about a company.
 
         \f
-        :param company_key: ticker, such as SNT.WA, or the name when it has none.
+        :param company_key: the listing's ticker, such as SNT.WA, or a spelling's key, its lower-case name.
         :returns: mentions, newest first; empty when there are none.
         """
         return await video_service.list_mentions(company_key)

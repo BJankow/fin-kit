@@ -38,7 +38,7 @@ def test_a_misspelling_maps_to_the_listings_short_name(
     build_company_draft: Callable[..., CompanyDraft], insight_draft: InsightDraft
 ) -> None:
     company = _company(build_company_draft, insight_draft, "Synectic S.A.")
-    spelling_map = build_spelling_map({"X": _listing("Synektik Spólka Akcyjna")}, [company])
+    spelling_map = build_spelling_map({company.key: _listing("Synektik Spólka Akcyjna")}, [company])
     assert spelling_map["Synectic S.A."] == "Synektik"
     assert spelling_map["Synectic"] == "Synektik"
 
@@ -48,5 +48,5 @@ def test_an_abbreviation_or_a_part_of_the_name_is_not_a_misspelling(
 ) -> None:
     abbreviation = _company(build_company_draft, insight_draft, "PZU")
     part = _company(build_company_draft, insight_draft, "Asbis")
-    assert build_spelling_map({"X": _listing("Powszechny Zaklad Ubezpieczen SA")}, [abbreviation]) == {}
-    assert build_spelling_map({"X": _listing("ASBISc Enterprises Plc")}, [part]) == {}
+    assert build_spelling_map({abbreviation.key: _listing("Powszechny Zaklad Ubezpieczen SA")}, [abbreviation]) == {}
+    assert build_spelling_map({part.key: _listing("ASBISc Enterprises Plc")}, [part]) == {}

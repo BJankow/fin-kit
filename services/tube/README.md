@@ -128,7 +128,9 @@ They are described in [models/](src/tube/db/models/) and created by
   "processing now" in its place
 - `GET /companies`: the Companies tab, every company mentioned that a stock listing confirmed,
   under the listing's name and ticker; mentions whose different spellings one listing confirmed
-  count as one company. A name no listing confirmed is not counted, like a quote not found in
+  count as one company. Each spelling is checked against the listings on its own, keyed by its
+  lower-case name: the reader's ticker guess only helps the search, since a wrong guess (PKO for
+  Pekao) once joined two banks under one listing. A name no listing confirmed is not counted, like a quote not found in
   the transcript; a closed box under the list says how many were left out and opens to list them,
   each with its name as written and whether it waits for a check or matched no listing. Each
   opinion says how many videos take it and from how many channels, since five bullish videos

@@ -25,15 +25,17 @@ class Company(BaseModel):
     conviction: Conviction = Field(..., description="How strongly the creator speaks.")
     stance: Stance = Field(..., description="The creator's view.")
 
-    # in the API's answers too, so a client can find the company's listing by it
-    @computed_field(description="Name the same company has in every video: the ticker, or the lower-case name.")
+    # in the API's answers too, so a client can find the company's listing by it.
+    # The name, not the reader's ticker guess: a wrong guess (PKO for Pekao) joined two banks under one key, and
+    # one key gets one listing. Spellings of one company join once a listing confirms each
+    @computed_field(description="The lower-case name: each spelling is checked against the listings on its own.")
     @property
     def key(self) -> str:
-        """Name the same company has in every video.
+        """Name each spelling of a company has in every video.
 
-        :returns: the ticker, or the lower-case name when there is none.
+        :returns: the lower-case name.
         """
-        return self.ticker.upper() if self.ticker else self.name.casefold()
+        return self.name.casefold()
 
     @property
     def prominence(self) -> tuple[bool, int, int]:

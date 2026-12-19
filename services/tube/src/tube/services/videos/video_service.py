@@ -56,7 +56,7 @@ class VideoService:
     async def list_mentions(self, company_key: str) -> list[MentionRecord]:
         """List everything said about a company.
 
-        :param company_key: ticker, or name when it has none, in any case.
+        :param company_key: the listing's ticker, or a spelling's key (its lower-case name), in any case.
         :returns: mentions, newest first.
         """
         return await self._extraction_repository.list_mentions(
