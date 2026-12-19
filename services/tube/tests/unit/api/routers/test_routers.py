@@ -6,7 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from tube.api.routers import channels, companies, discoveries, pages, prices, processing, videos
+from tube.api.routers import channels, discoveries, pages, prices, processing, profiles, signals, videos
 from tube.clients.lm_studio import ServerModel
 from tube.clients.windmill import WindmillUnavailableError
 from tube.clients.youtube import ChannelNotFoundError, YoutubeUnavailableError
@@ -529,7 +529,8 @@ def build_client(
     app = FastAPI()
     app.include_router(videos.build_router(video_service), prefix="/api")
     app.include_router(channels.build_router(channel_service), prefix="/api")
-    app.include_router(companies.build_router(video_service, company_profile_service), prefix="/api")
+    app.include_router(profiles.build_router(company_profile_service), prefix="/api")
+    app.include_router(signals.build_router(video_service), prefix="/api")
     app.include_router(prices.build_router(cast(PriceService, fake_price_service or FakePriceService())), prefix="/api")
     signal_service = cast(SignalService, FakeSignalService(fake_video_service))
     processing_service = cast(ProcessingService, fake_processing_service or FakeProcessingService())
@@ -580,7 +581,7 @@ def test_company_page(video_insight: VideoInsight) -> None:
     assert client.get("/signals/NONE").status_code == 404
     # a spelling is not an address: only the listing's ticker is
     assert client.get("/signals/synektik").status_code == 404
-    mention = client.get("/api/companies/SNT.WA/mentions").json()[0]
+    mention = client.get("/api/signals/SNT.WA/mentions").json()[0]
     assert (mention["company"]["name"], mention["company"]["key"]) == ("Synektik", "synektik")
     assert mention["listing"]["name"] == "Synektik Spolka Akcyjna"
 
@@ -801,14 +802,14 @@ synektik_profile = {
 def test_profiles_are_listed_for_a_fetcher_and_saved() -> None:
     fake_company_profile_service = FakeCompanyProfileService()
     client = build_client(FakeVideoService([]), fake_company_profile_service=fake_company_profile_service)
-    assert client.get("/api/companies/profiles/waiting").json() == [
+    assert client.get("/api/profiles/waiting").json() == [
         {"key": "SYN", "name": "Synektik", "ticker": "SYN", "summary": "Bought more.", "symbol": "SNT.WA"}
     ]
-    assert client.put("/api/companies/SYN/profile", json=synektik_profile).status_code == 204
+    assert client.put("/api/profiles/SYN", json=synektik_profile).status_code == 204
     assert fake_company_profile_service.saved["SYN"].symbol == "SNT.WA"
-    assert client.put("/api/companies/SYN/profile", json={**synektik_profile, "status": "maybe"}).status_code == 422
+    assert client.put("/api/profiles/SYN", json={**synektik_profile, "status": "maybe"}).status_code == 422
     # a key is a name, and a name may hold a slash
-    assert client.put("/api/companies/lifestrategy%2060%2F40/profile", json=synektik_profile).status_code == 204
+    assert client.put("/api/profiles/lifestrategy%2060%2F40", json=synektik_profile).status_code == 204
     assert fake_company_profile_service.saved["lifestrategy 60/40"].symbol == "SNT.WA"
 
 

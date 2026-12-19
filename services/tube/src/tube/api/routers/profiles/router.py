@@ -1,21 +1,18 @@
 from fastapi import APIRouter, Query, status
 
 from tube.repositories.company_profiles import CompanyProfile, CompanyToProfile
-from tube.repositories.extractions import MentionRecord
 from tube.services.company_profiles import CompanyProfileService
-from tube.services.videos import VideoService
 
 
-def build_router(video_service: VideoService, company_profile_service: CompanyProfileService) -> APIRouter:
-    """Build the routes about companies.
+def build_router(company_profile_service: CompanyProfileService) -> APIRouter:
+    """Build the routes that keep what stock market data says about each company spelling.
 
-    :param video_service: answers what was said about them.
-    :param company_profile_service: keeps what stock market data says about them.
+    :param company_profile_service: keeps the profiles.
     :returns: the router.
     """
-    router = APIRouter(prefix="/companies", tags=["companies"])
+    router = APIRouter(prefix="/profiles", tags=["profiles"])
 
-    @router.get("/profiles/waiting")
+    @router.get("/waiting")
     async def list_waiting_profiles(
         limit: int = Query(20, ge=1, le=200, description="How many companies at most."),
     ) -> list[CompanyToProfile]:
@@ -28,7 +25,7 @@ def build_router(video_service: VideoService, company_profile_service: CompanyPr
         return await company_profile_service.list_waiting(limit)
 
     # :path, as a key is a name and may hold a slash ("60/40"), which the server decodes before routing
-    @router.put("/{company_key:path}/profile", status_code=status.HTTP_204_NO_CONTENT)
+    @router.put("/{company_key:path}", status_code=status.HTTP_204_NO_CONTENT)
     async def save_profile(company_key: str, company_profile: CompanyProfile) -> None:
         """Store what stock market data says about a company, or that no listing matched it.
 
@@ -37,15 +34,5 @@ def build_router(video_service: VideoService, company_profile_service: CompanyPr
         :param company_profile: the data, with its source.
         """
         await company_profile_service.save(company_key, company_profile)
-
-    @router.get("/{symbol}/mentions")
-    async def list_mentions(symbol: str) -> list[MentionRecord]:
-        """List everything said about a company, under every spelling its listing confirmed.
-
-        \f
-        :param symbol: the ticker of the listing that confirmed it, such as SNT.WA.
-        :returns: mentions, newest first; empty when there are none.
-        """
-        return await video_service.list_mentions(symbol)
 
     return router

@@ -213,7 +213,7 @@ They are described in [models/](src/tube/db/models/) and created by
 - `GET /api/videos`: the newest videos with their results, as the reader wrote them; each company
   carries its `key`, and `listings` gives the stock listing that confirmed each key (keys with none
   are left out), `spellings` the reader's misspellings with the listing's name the pages show
-- `GET /api/companies/{symbol}/mentions`: the same as the company page, as JSON: each mention
+- `GET /api/signals/{symbol}/mentions`: the same as the company page, as JSON: each mention
   as the reader wrote it, with the `listing` that confirmed the company, or null
 - `POST /api/discoveries`: discovers each channel's new videos once, downloads their captions and
   looks up the pictures not looked up for a day; answers when done. Refused with 409 while another
@@ -254,11 +254,11 @@ They are described in [models/](src/tube/db/models/) and created by
     the video stops waiting for that reader
 - For a company checker, such as Windmill's `f/jobs/check_companies`, which looks each company up
   on Wikidata, Yahoo Finance and OpenFIGI:
-  - `GET /api/companies/profiles/waiting?limit=...`: companies with no profile, one older than a
+  - `GET /api/profiles/waiting?limit=...`: companies with no profile, one older than a
     month, or no listing found for a week (a misheard name a later reading may spell right), with
     what the newest video says about each and the listing confirmed before, if any, so a refresh
     skips the search; the most mentioned first
-  - `PUT /api/companies/{company_key}/profile`: stores the listing's profile, or `not_found` when
+  - `PUT /api/profiles/{company_key}`: stores the listing's profile, or `not_found` when
     no listing matched; the company then stays out of Signals' lists until checked again
   - `GET /api/lookups/{source}?query=...`: a public service's kept answer to that question, if
     less than a month old, else 404; `source` is `yahoo_search`, `wikidata_listings` or

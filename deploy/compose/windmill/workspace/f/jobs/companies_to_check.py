@@ -77,7 +77,7 @@ def main(limit: int = 20) -> dict[str, Any]:
     :returns: `companies`, each with its `candidates`, the `symbol` picked when the name leaves no doubt, and
         `needs_choice` when the model has to pick among the candidates or confirm the pick.
     """
-    with urllib.request.urlopen(f"http://tube:8000/api/companies/profiles/waiting?limit={limit}", timeout=30) as response:
+    with urllib.request.urlopen(f"http://tube:8000/api/profiles/waiting?limit={limit}", timeout=30) as response:
         waiting = json.load(response)
     return {"companies": [check(company) for company in waiting]}
 

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from youtube_transcript_api import YouTubeTranscriptApi
 from yt_dlp import YoutubeDL
 
-from tube.api.routers import channels, companies, discoveries, lookups, pages, prices, processing, videos
+from tube.api.routers import channels, discoveries, lookups, pages, prices, processing, profiles, signals, videos
 from tube.clients.lm_studio import LmStudioClient
 from tube.clients.lm_studio import Settings as LmStudioSettings
 from tube.clients.windmill import Settings as WindmillSettings
@@ -97,7 +97,8 @@ def build_app(
     api_router.include_router(videos.build_router(video_service))
     api_router.include_router(channels.build_router(channel_service))
     api_router.include_router(discoveries.build_router(video_discoverer))
-    api_router.include_router(companies.build_router(video_service, company_profile_service))
+    api_router.include_router(profiles.build_router(company_profile_service))
+    api_router.include_router(signals.build_router(video_service))
     api_router.include_router(lookups.build_router(lookup_service))
     api_router.include_router(prices.build_router(price_service))
     api_router.include_router(processing.build_router(processing_service))
