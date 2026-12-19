@@ -58,11 +58,14 @@ def check(company: dict[str, Any]) -> dict[str, Any]:
     if len(matching_companies) == 1:
         listing = home_listing(matching, company["ticker"])
         if listing["exchange"] in SECONDARY_EXCHANGES:
-            # only listings abroad found: the name the stock data itself uses usually finds the home one
-            candidates = merge(candidates, search_once(listing["name"]))
+            # only listings abroad found: the names the stock data itself uses usually find the home one, each
+            # listing's in turn: "Cyber Folks SA" (Dusseldorf) finds only itself, "cyber_Folks S.A." (Frankfurt) Warsaw
+            for listed_name in dict.fromkeys(candidate["name"] for candidate in matching):
+                candidates = merge(candidates, search_once(listed_name))
             matching = [candidate for candidate in candidates if words(candidate["name"]) == words(listing["name"])]
             listing = home_listing(matching, company["ticker"])
-        symbol = listing["symbol"]
+        # still only abroad: no pick, so the checker searches on for the home listing instead of settling
+        symbol = None if listing["exchange"] in SECONDARY_EXCHANGES else listing["symbol"]
     return {
         **company,
         "candidates": candidates,
