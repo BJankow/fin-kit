@@ -740,40 +740,37 @@ def test_second_discovery_is_refused() -> None:
     assert client.post("/api/discoveries", headers={"X-Tube-Action": "discover"}).status_code == 409
 
 
-def test_companies_page_lists_them_with_the_tab_marked() -> None:
-    page = build_client(FakeVideoService([])).get("/companies").text
+def test_signals_lists_every_company_findable_with_what_it_is() -> None:
+    page = build_client(FakeVideoService([])).get("/signals").text
     assert '<a href="/companies/SNT.WA">Synektik &lt;b&gt;</a>' in page
     assert '2 bullish <span class="dim">&middot; 1 channel</span>' in page
-    assert '<a href="/companies" aria-current="page">Companies</a>' in page
+    assert '<a href="/signals" aria-current="page">Signals</a>' in page
+    assert ">Companies</a>" not in page
     assert 'href="/docs" target="_blank"' in page
     assert 'data-find="synektik &lt;b&gt; syn synektik &lt;b&gt; syn"' in page
     assert 'id="find" type="search"' in page
     assert 'aria-label="About Opinions"' in page
-    assert "Score 2: 2 bullish &minus; 0 bearish" in page
     assert '<span class="tag none">0 bearish</span>' in page
     assert "Bought more &lt;i&gt;." in page
+    assert "Last mentioned " in page
 
 
 def test_an_opinion_chip_opens_its_videos_at_the_moment_said() -> None:
-    page = build_client(FakeVideoService([])).get("/companies").text
+    page = build_client(FakeVideoService([])).get("/signals").text
     assert 'href="https://www.youtube.com/watch?v=video1&amp;t=125s"' in page
     assert '<span class="strength strong">strong</span> Why I buy &lt;b&gt;' in page
     assert "Creator &middot; 28 Nov 2026 &middot; at 2:05" in page
 
 
-def test_companies_page_marks_its_defaults_and_keeps_the_other_choices_in_links() -> None:
+def test_signals_marks_its_period_and_the_old_companies_tab_leads_there() -> None:
     fake_video_service = FakeVideoService([])
     client = build_client(fake_video_service)
-    page = client.get("/companies").text
-    assert (fake_video_service.period, fake_video_service.company_order) == (Period.QUARTER, CompanyOrder.BALANCE)
+    page = client.get("/signals").text
+    assert fake_video_service.period == Period.QUARTER
     assert 'aria-current="true">3 months</a>' in page
-    assert '<th aria-sort="descending"><a class="sort down keeps-find" href="?period=quarter&amp;order=balance"' in page
-    page = client.get("/companies", params={"period": "all", "order": "balance", "find": "syn ek"}).text
-    assert (fake_video_service.period, fake_video_service.company_order) == (Period.ALL, CompanyOrder.BALANCE)
-    assert fake_video_service.find == "syn ek"
-    assert '<th aria-sort="descending"><a class="sort down keeps-find" href="?period=all&amp;order=balance' in page
-    assert 'href="?period=month&amp;order=balance&amp;find=syn%20ek"' in page
-    assert client.get("/companies", params={"period": "decade"}).status_code == 422
+    response = client.get("/companies", params={"period": "all"}, follow_redirects=False)
+    assert response.headers["location"] == "/signals?period=all"
+    assert client.get("/signals", params={"period": "decade"}).status_code == 422
 
 
 synektik_profile = {
@@ -810,7 +807,7 @@ def test_a_confirmed_company_shows_the_listing_and_its_source() -> None:
     company_profile = CompanyProfileRecord.model_validate(
         {**synektik_profile, "company_key": "SNT.WA", "fetched_at": datetime(2026, 12, 15, tzinfo=UTC)}
     )
-    page = build_client(FakeVideoService([], company_profile=company_profile)).get("/companies").text
+    page = build_client(FakeVideoService([], company_profile=company_profile)).get("/signals").text
     assert ">Synektik Spolka Akcyjna</a>" in page
     assert "Healthcare / Medical Devices" in page
     assert "Sells &lt;b&gt;imaging&lt;/b&gt; equipment." in page
@@ -819,7 +816,7 @@ def test_a_confirmed_company_shows_the_listing_and_its_source() -> None:
 
 
 def test_the_page_lists_the_unconfirmed_companies_it_left_out() -> None:
-    page = build_client(FakeVideoService([])).get("/companies").text
+    page = build_client(FakeVideoService([])).get("/signals").text
     assert '<details class="left-out">' in page
     assert "2 companies left out: not confirmed by stock market data" in page
     assert "Synectik &lt;i&gt;" in page
@@ -850,7 +847,7 @@ def test_signals_is_the_first_tab_and_the_root_opens_it() -> None:
     response = client.get("/", follow_redirects=False)
     assert response.headers["location"] == "/signals"
     page = client.get("/newest").text
-    assert page.index('href="/signals"') < page.index('href="/companies"') < page.index('href="/newest"')
+    assert page.index('href="/signals"') < page.index('href="/newest"')
 
 
 def test_signals_page_shows_the_change_since_praised_its_signal_and_its_risks() -> None:
@@ -866,10 +863,10 @@ def test_signals_page_shows_the_change_since_praised_its_signal_and_its_risks() 
     assert "100.00 ÷ 120.00 \u2212 1 = -16.7%" in page
 
 
-def test_signals_page_lists_only_companies_with_a_signal_and_sends_the_rest_to_companies() -> None:
+def test_signals_lists_companies_with_a_signal_first_and_the_rest_below() -> None:
     page = build_client(FakeVideoService([])).get("/signals?period=year").text
-    assert "Quiet Corp" not in page
-    assert '1 other company with opinions but no signal: on <a href="/companies?period=year">Companies</a>.' in page
+    others = page.index('<h2 class="others">1 other company, no signal')
+    assert page.index("cheaper than when praised") < others < page.index("Quiet Corp")
     assert '<span class="tag none">0 bearish</span>' in page
 
 

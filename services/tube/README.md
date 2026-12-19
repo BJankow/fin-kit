@@ -128,33 +128,18 @@ They are described in [models/](src/tube/db/models/) and created by
   (a red dot when outdated or built from uncommitted code). "more" also holds Reprocess, which
   has Windmill process that video now, as does a failed reading's line; a video a job holds shows
   "processing now" in its place
-- `GET /companies`: the Companies tab, every company mentioned that a stock listing confirmed,
-  under the listing's name and ticker; mentions whose different spellings one listing confirmed
-  count as one company. Each spelling is checked against the listings on its own, keyed by its
-  lower-case name: the reader's ticker guess only helps the search, since a wrong guess (PKO for
-  Pekao) once joined two banks under one listing. A name no listing confirmed is not counted, like a quote not found in
-  the transcript; a closed box under the list says how many were left out and opens to list them,
-  each with its name as written and whether it waits for a check or matched no listing. Each
-  opinion says how many videos take it and from how many channels, since five bullish videos
-  from one creator are one voice. A field above the list finds a company by name or ticker.
-  Under the field, a row picks which videos count: from the last month, 3 months (the default:
-  an old opinion is not a current one), year or all time (`?period=`). A column's name sorts by
-  it, its triangle gold while in use (`?order=`): best opinion (the default: bullish videos minus
-  bearish ones), most videos, latest or name. An ⓘ by each column name explains it and its sort;
-  one by each company shows its listing's profile (what it does, market value, beta, P/E, with the
-  source and date) and what the newest video says about it, and one in each Opinions cell how
-  its score adds up. Bullish and bearish always show, 0 included, so the two compare at a glance.
-  Pointing at an opinion lists its videos, the strongest opinion first, then the newest; each
-  opens on YouTube at the earliest quote about the company.
-  The links keep the search words (`?find=`)
-- `GET /companies/{company_key}`: everything said about one company, as a page, headed by its
-  listing's name; a listing's ticker gathers the mentions under every spelling it confirmed
-- `GET /signals`: the Signals tab, the first one, the companies of the Companies tab that have a signal (same
-  `?period=`, 3 months by default) with what the price did since the videos praised them; a line under
-  the list counts the rest and links to Companies. Opinions show as on Companies. The price at a call is the
-  adjusted close of the day the video came out, or the last trading day before it. The change
-  compares the newest close with the mean of the bullish calls' prices. Code, not the model, sets
-  the signals:
+- `GET /signals`: the Signals tab, the first one: every company mentioned that a stock listing
+  confirmed, under the listing's name and ticker. Mentions whose different spellings one listing
+  confirmed count as one company. Each spelling is checked against the listings on its own, keyed
+  by its lower-case name: the reader's ticker guess only helps the search, since a wrong guess (PKO
+  for Pekao) once joined two banks under one listing. A field on top finds a company by name or
+  ticker in both lists below; a row under it picks which videos count: from the last month, 3
+  months (the default: an old opinion is not a current one), year or all time (`?period=`).
+
+  First the companies with a signal, with what the price did since the videos praised them. The
+  price at a call is the adjusted close of the day the video came out, or the last trading day
+  before it. The change compares the newest close with the mean of the bullish calls' prices.
+  Code, not the model, sets the signals:
   - cheaper than praised: more bullish videos than bearish, and the price at least 5% below the
     bullish calls
   - ran up since praised: the same, at least 5% above them
@@ -165,10 +150,22 @@ They are described in [models/](src/tube/db/models/) and created by
   praised comes first, the biggest drop first; then opinion turning, then ran up. Horizon is the holding
   period the bullish and bearish videos state most often. Risks flag one voice (one channel
   only), a creator paid by the company, and big swings (beta above 1.5), next to how many risks
-  the videos named. Pointing at a company shows its price line since a week before the first
-  call, with a dot per call, and the videos with the price at each; pointing at a view lists its
-  videos, as on the Companies tab. It is a list to check, not
-  advice
+  the videos named. Below, the other companies, best opinion first, with their opinions and when
+  they were last mentioned. The ⓘ by each company says what it is: its listing's description cut
+  to three lines, sector, market value, beta and P/E with the source and date, when it was last
+  mentioned and what the newest video says; for a company with a signal, also its price line since a
+  week before the first call, with a dot per call, and the videos with the price at each. Each
+  opinion says how many videos take it and from how many channels, since five bullish videos from
+  one creator are one voice; bullish and bearish always show, 0 included. Pointing at an opinion
+  lists its videos, the strongest first, then the newest; each opens on YouTube at the earliest
+  quote about the company. A name no listing confirmed is not counted, like a quote not found in
+  the transcript; a closed box at the bottom says how many were left out and opens to list them,
+  each with its name as written and whether it waits for a check or matched no listing. It is a
+  list to check, not advice
+- `GET /companies`: the old Companies tab, now part of Signals; it redirects there, keeping
+  `?period=`
+- `GET /companies/{company_key}`: everything said about one company, as a page, headed by its
+  listing's name; a listing's ticker gathers the mentions under every spelling it confirmed
 - `GET /channels`: the Channels tab, also on Glance's Status page (`?bare` leaves out the tabs).
   Every followed channel, and removed ones that left videos, each with its picture; under
   Videos, how many were discovered, processed and wait (new or on hold); the span from the
@@ -265,7 +262,7 @@ They are described in [models/](src/tube/db/models/) and created by
     what the newest video says about each and the listing confirmed before, if any, so a refresh
     skips the search; the most mentioned first
   - `PUT /api/companies/{company_key}/profile`: stores the listing's profile, or `not_found` when
-    no listing matched; the company then stays out of the Companies tab until checked again
+    no listing matched; the company then stays out of Signals' lists until checked again
   - `GET /api/lookups/{source}?query=...`: a public service's kept answer to that question, if
     less than a month old, else 404; `source` is `yahoo_search`, `wikidata_listings` or
     `openfigi_search`

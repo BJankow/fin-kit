@@ -4,7 +4,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from tube.enums import CompanyOrder, Period
+from tube.enums import Period
 from tube.services.channels import ChannelService, VideoDiscoverer
 from tube.services.jobs import JobService
 from tube.services.processing import ProcessingService
@@ -58,43 +58,28 @@ def build_router(
         return templates.TemplateResponse(request, "insights.html", {"videos": videos, "claimed": claimed})
 
     @router.get("/companies")
-    async def show_companies(
-        request: Request, period: Period = Period.QUARTER, order: CompanyOrder = CompanyOrder.BALANCE, find: str = ""
-    ) -> HTMLResponse:
-        """Show every company mentioned within a period.
+    async def show_companies(period: Period = Period.QUARTER) -> RedirectResponse:
+        """Send an old link to the Companies tab on to Signals, which now lists every company.
 
-        :param request: the request.
-        :param period: counts only videos published within it.
-        :param order: how to sort them.
-        :param find: words that must all be in the name or ticker.
-        :returns: the page.
+        :param period: counts only videos published within it, kept in the link.
+        :returns: the redirect.
         """
-        company_list = await video_service.list_companies(period, order, find)
-        return templates.TemplateResponse(
-            request,
-            "companies.html",
-            {
-                "companies": company_list.companies,
-                "unconfirmed": company_list.unconfirmed,
-                "period": period,
-                "periods": list(Period),
-                "order": order,
-                "orders": list(CompanyOrder),
-                "find": find,
-            },
-        )
+        return RedirectResponse(f"/signals?period={period}")
 
     @router.get("/signals")
     async def show_signals(request: Request, period: Period = Period.QUARTER) -> HTMLResponse:
-        """Show the companies with their opinions set against their prices, what stands out first.
+        """Show every company with its opinions: those with a signal first, set against their prices.
 
         :param request: the request.
         :param period: counts only videos published within it.
         :returns: the page.
         """
         company_signals = await signal_service.list_company_signals(period)
+        unconfirmed = (await video_service.list_companies(period)).unconfirmed
         return templates.TemplateResponse(
-            request, "signals.html", {"company_signals": company_signals, "period": period, "periods": list(Period)}
+            request,
+            "signals.html",
+            {"company_signals": company_signals, "unconfirmed": unconfirmed, "period": period, "periods": list(Period)},
         )
 
     @router.get("/companies/{company_key:path}")

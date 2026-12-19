@@ -72,6 +72,9 @@
   th .pop { font-size: 12px; text-transform: none; color: var(--text); white-space: normal; }
   .pop.end { left: auto; right: 0; }  /* the last column's would run past the table's right edge */
   .opinions-pop { width: min(420px, 80vw) !important; }
+  /* a listing's description runs to a page; three lines say what the company does */
+  .pop .about { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  h2.others { margin: 24px 0 4px; } h2.others .dim { font-size: 12px; margin-left: 8px; }
   .opinions > .pop { width: min(420px, 80vw); white-space: normal; color: var(--text); font-size: 12px; line-height: 1.45; }
   .opinions .opinion { color: var(--text); text-decoration: none; } .opinions .opinion:hover { text-decoration: underline; }
   .spark { display: block; color: var(--text); margin: 4px 0; } .spark circle { fill: var(--dim); }
@@ -133,8 +136,7 @@
 {# ?bare: embedded on its own, as on Glance's Status page, with no tabs around it #}
 {% if "bare" not in request.query_params %}
 <nav>
-  <a href="/signals" {% if path == "/signals" %}aria-current="page"{% endif %}>Signals</a>
-  <a href="/companies" {% if path.startswith("/companies") %}aria-current="page"{% endif %}>Companies</a>
+  <a href="/signals" {% if path == "/signals" or path.startswith("/companies/") %}aria-current="page"{% endif %}>Signals</a>
   <a href="/newest" {% if path == "/newest" %}aria-current="page"{% endif %}>Newest</a>
   <a href="/channels" {% if path.startswith("/channels") %}aria-current="page"{% endif %}>Channels</a>
   <a href="/jobs" {% if path == "/jobs" %}aria-current="page"{% endif %}>Jobs</a>

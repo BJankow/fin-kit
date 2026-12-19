@@ -36,15 +36,36 @@
     ("", "Then how many risks the videos named; point at it for the list."),
   ]),
 ] %}
+{#- what the company is, in its listing's words cut to three lines, and what the videos last said of it -#}
+{% macro about(company) -%}
+{% set profile = company.profile %}
+{% if profile %}
+<span class="name">{{ profile.name }} <span class="dim">{{ profile.symbol }}{% if profile.exchange %}, {{ profile.exchange }}{% endif %}</span></span>
+{% if profile.sector or profile.industry %}<span class="dim">{{ profile.sector or "" }}{% if profile.sector and profile.industry %} / {% endif %}{{ profile.industry or "" }}</span>{% endif %}
+{% if profile.description %}<span class="about">{{ profile.description }}</span>{% endif %}
+<span>
+  {%- if profile.market_cap %}Market value {{ macros.money(profile.market_cap) }} {{ profile.currency or "" }}{% endif %}
+  {%- if profile.beta is not none %} &middot; beta {{ "%.2f" | format(profile.beta) }} <span class="dim">(1 = swings as much as the market)</span>{% endif %}
+  {%- if profile.trailing_pe is not none %} &middot; P/E {{ "%.1f" | format(profile.trailing_pe) }} <span class="dim">(price &divide; last year's earnings per share)</span>{% endif %}
+</span>
+<span class="dim"><a href="https://finance.yahoo.com/quote/{{ profile.symbol | urlencode }}/profile/" target="_blank" rel="noopener">Yahoo Finance</a>, fetched {{ profile.fetched_at.strftime("%d %b %Y") }}</span>
+{% else %}<span class="name">{{ company.shown_name }} <span class="dim">{{ company.shown_ticker or "" }}</span></span>{% endif %}
+<span class="dim">Last mentioned {{ company.last_mentioned_at.strftime("%d %b %Y") }}; the newest video says</span><span>{{ company.summary }}</span>
+{%- endmacro %}
+{% macro find_words(company) -%}
+{{ company.shown_name | lower }} {{ (company.shown_ticker or '') | lower }} {{ company.name | lower }} {{ (company.ticker or '') | lower }}
+{%- endmacro %}
 {% set info_icon %}<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/><path d="M8 7v5M8 4.5v.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>{% endset %}
 <article>
   <p class="dim note">Facts to look at, not tips: a price below the bullish videos may mean a bargain or a call that failed. Each signal is computed from the videos and the daily closes, never by a model.</p>
+  <input id="find" type="search" placeholder="Find a company by name or ticker" aria-label="Find a company by name or ticker" autocomplete="off">
   <div class="period">Videos from
     {% for each_period in periods %}<a href="?period={{ each_period }}" {% if each_period == period %}aria-current="true"{% endif %}>{{ period_labels[each_period] }}</a>{% endfor %}
   </div>
-  {#- only what has a signal: the rest is on Companies, so this stays a short list to look at -#}
+  {#- what has a signal first, a short list to look at; the rest below, as one line each -#}
   {% set flagged = company_signals | selectattr("signals") | list %}
-  {% set quiet = company_signals | length - flagged | length %}
+  {% set quiet = company_signals | rejectattr("signals") | list %}
+  <p class="dim" id="nothing-found" hidden>No company matches.</p>
   {% if flagged %}
   <table>
     <thead><tr>
@@ -57,12 +78,12 @@
     {% set company = company_signal.company %}
     {% set latest = company_signal.latest_price %}
     {% set currency = company.profile.currency if company.profile and company.profile.currency else "" %}
-    <tr>
+    <tr data-find="{{ find_words(company) }}">
       <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.shown_name }}</a>
-        <span class="peek info" tabindex="0" aria-label="Price and videos of {{ company.shown_name }}">
+        <span class="peek info" tabindex="0" aria-label="About {{ company.shown_name }}, its price and videos">
           {{ info_icon }}
           <span class="pop opinions-pop">
-            <span class="name">{{ company.shown_name }} <span class="dim">{{ company.shown_ticker }}</span></span>
+            {{ about(company) }}
             {{ macros.sparkline(company_signal.prices, company_signal.marks) }}
             {% if latest %}<span class="dim">From {{ company_signal.prices[0].day.strftime("%d %b") }} to {{ latest.day.strftime("%d %b %Y") }}; now {{ "%.2f" | format(latest.close) }} {{ currency }}</span>{% else %}<span class="dim">No prices fetched yet.</span>{% endif %}
             {% for opinion in company.opinions | sort(attribute="published_at", reverse=true) %}
@@ -117,6 +138,60 @@
   {% elif company_signals %}<p class="dim">No company has a signal{% if period != "all" %} in videos from the last {{ period_labels[period] }}{% endif %}.</p>
   {% elif period == "all" %}<p class="dim">No confirmed company has an opinion yet.</p>
   {% else %}<p class="dim">No confirmed company has an opinion in videos from the last {{ period_labels[period] }}.</p>{% endif %}
-  {% if quiet %}<p class="dim">{{ quiet }} other compan{{ "ies" if quiet != 1 else "y" }} with opinions but no signal: on <a href="/companies?period={{ period }}">Companies</a>.</p>{% endif %}
+  {% if quiet %}
+  <h2 class="others">{{ quiet | length }} other compan{{ "ies" if quiet | length != 1 else "y" }}, no signal <span class="dim">best opinion first</span></h2>
+  <table>
+    <thead><tr>
+      <th>Company</th>
+      <th>Opinions<span class="peek info" tabindex="0" aria-label="About Opinions">{{ info_icon }}<span class="pop"><span>{{ columns[1][1][0][1] }}</span></span></span></th>
+      <th>Last mentioned</th>
+    </tr></thead>
+    <tbody>
+    {% for company_signal in quiet %}
+    {% set company = company_signal.company %}
+    <tr data-find="{{ find_words(company) }}">
+      <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.shown_name }}</a>
+        <span class="peek info" tabindex="0" aria-label="About {{ company.shown_name }}">{{ info_icon }}<span class="pop opinions-pop">{{ about(company) }}</span></span>
+        <div class="dim">{{ company.shown_ticker or "" }}</div></td>
+      <td>{{ macros.opinions(company) }}</td>
+      <td class="dim">{{ company.last_mentioned_at.strftime("%d %b %Y") }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if unconfirmed %}
+  <details class="left-out">
+    <summary>{{ unconfirmed | length }} compan{{ "ies" if unconfirmed | length != 1 else "y" }} left out: not confirmed by stock market data <span class="toggle"></span></summary>
+    <p class="dim">A name that matches no stock listing is not counted, like a quote not found in the transcript. Windmill's check_companies looks each one up every hour, on Wikidata, Yahoo Finance and OpenFIGI; one with no listing found is tried again after a week.</p>
+    <table>
+      <thead><tr><th>Name as the reader wrote it</th><th>Ticker guessed</th><th>Videos</th><th>Check</th></tr></thead>
+      <tbody>
+      {% for company in unconfirmed %}
+      <tr>
+        <td class="name">{{ company.name }}</td>
+        <td class="dim">{{ company.ticker or "" }}</td>
+        <td>{{ company.videos }}</td>
+        <td class="dim">{% if company.status == "not_found" %}no listing found, {{ company.checked_at.strftime("%d %b") }}{% else %}not checked yet{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endif %}
 </article>
+<script>
+  // typing filters both lists at once
+  const find = document.getElementById("find");
+  const rows = document.querySelectorAll("tr[data-find]");
+  find.addEventListener("input", () => {
+    const words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const row of rows) {
+      row.hidden = !words.every((word) => row.dataset.find.includes(word));
+      if (!row.hidden) shown++;
+    }
+    document.getElementById("nothing-found").hidden = shown > 0 || rows.length === 0;
+  });
+</script>
 {% endblock %}
