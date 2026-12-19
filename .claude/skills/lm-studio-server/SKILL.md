@@ -52,7 +52,7 @@ screens named are a guess from the keys, not checked in 0.4.31.
 | Load a model on request (JIT) | on | `~/.lmstudio/.internal/http-server-config.json`, `justInTimeModelLoading` | Developer → Server Settings |
 | Server address | `172.17.0.1` | same file, `networkInterface` | CLI only |
 | Start the server with the app | on | same file, `autoStartOnLaunch` | Developer → Server Settings |
-| Unload the previous JIT model on load | on: 24 GB holds one 27B model | `~/.lmstudio/settings.json`, `unloadPreviousJITModelOnLoad` | Developer → Server Settings |
+| Unload the previous JIT model on load | on: 48 GB holds one 27B model at its full context | `~/.lmstudio/settings.json`, `unloadPreviousJITModelOnLoad` | Developer → Server Settings |
 | Unload after idle time | on, 3600 s | `settings.json`, `jitModelTTL` | Developer → Server Settings |
 | Default context, any model | 8192 | `settings.json`, `defaultContextLength` | Settings → Model Defaults |
 | Context of one model | enough for its prompt and answer | `~/.lmstudio/.internal/user-concrete-model-default-config/<publisher>/<model>.json`, `llm.load.contextLength` | My Models → gear next to the model |
@@ -63,8 +63,25 @@ The video reader needs 32768 for `qwen/qwen3.8-27b`: transcript, instructions an
 
 Seen on 2026-12-15: a model loaded on request uses its own saved context. The first
 request after the server came up loaded qwen with context 200192 (its saved 200000), TTL
-1h, and it generated about 53 tokens/s on the 24 GB card, so it fit there. Lowering it to
-32768 would free graphics memory; not done.
+1h, and it generated about 53 tokens/s. Lowering it to 32768 would free graphics memory; not
+done.
+
+## Graphics cards: only the Radeon is used
+
+The machine has an AMD Radeon Pro W7900 (48 GB) and an NVIDIA RTX 4090 (24 GB). LM Studio runs
+GGUF models with one engine, picked in its runtime settings; on 2026-12-19 that was
+`llama.cpp-linux-x86_64-amd-rocm-avx2@2.86.1`. ROCm sees only AMD cards, so every model runs on
+the W7900 (qwen at context 200192 took 36.5 GB of it) and the 4090 sits idle. Its CUDA engines
+are installed but older (2.41.0). Plan to use it: [development plan](../../../docs/development-plan.md).
+
+```bash
+lms runtime ls      # installed engines, the selected one ticked
+lms runtime survey  # the cards the selected engine sees
+nvidia-smi --query-gpu=name,memory.used,memory.total,utilization.gpu --format=csv
+```
+
+`nvidia-smi` fails inside the sandbox ("couldn't communicate with the NVIDIA driver"): run it
+with the sandbox off.
 
 Windmill's flow `f/jobs/process_videos` processes waiting videos at :05 each hour, five
 minutes after each discovery. So the model may be loaded and busy without anyone pressing Run:
