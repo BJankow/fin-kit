@@ -188,8 +188,10 @@ They are described in [models/](src/tube/db/models/) and created by
   once a day, since it changes with the picture; a new channel's shows after the next discovery
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the
   channel's name in a video's dim line opens it too
-- `GET /jobs`: the Jobs tab: the jobs going now, each with its start, how far it got and what it was
-  asked for, then the last 20 that finished, with how long they took; runs that found nothing to
+- `GET /jobs`: the Jobs tab: the jobs going now, each with its start, its step (the flow's step it
+  is on of how many, such as `1 / 2`, with the step's summary from the flow file), its progress (inside
+  a loop, the item it is on of how many, such as `15 / 61`; a step that is one script shows none) and
+  what it was asked for, then the last 20 that finished, with how long they took; runs that found nothing to
   do are left out. Windmill's jobs come from its API, a discovery of older videos from Tube itself;
   nothing about jobs is stored. Hovering over a processing run's progress, or its time once
   finished, lists its videos: read (and in how long) or failed (and why), as each reading stored

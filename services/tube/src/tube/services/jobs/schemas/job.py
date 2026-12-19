@@ -16,7 +16,9 @@ class Job(BaseModel):
     started_at: datetime | None = Field(..., description="When it started; None while it waits for a worker.")
     duration_ms: int | None = Field(..., description="How long it took; None until it finished.")
     detail: str = Field(..., description="What it was asked to do, such as the scope and limit; empty when unknown.")
-    progress: str = Field(..., description="How far it got, such as video 2 of 4; empty when unknown.")
+    step: str = Field(..., description="The step it is on of how many, such as 1 / 2; empty for a single step.")
+    step_name: str = Field(..., description="What that step does, as the flow names it; empty when unknown.")
+    progress: str = Field(..., description="How far that step got, such as 15 / 61; empty when it does not say.")
     videos: list[JobVideo] = Field(
         ..., description="A processing run's videos: read, then held now, in order; empty for other jobs."
     )

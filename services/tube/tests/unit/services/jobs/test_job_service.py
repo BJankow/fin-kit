@@ -23,6 +23,9 @@ def _flow_run(path: str, state: JobState, args: dict[str, object], loop_total: i
         duration_ms=None if state == JobState.RUNNING else 1000,
         loop_done=1,
         loop_total=loop_total,
+        step_number=3 if state == JobState.RUNNING else None,
+        step_count=3 if state == JobState.RUNNING else None,
+        step_name="One video at a time" if state == JobState.RUNNING else "",
     )
 
 
@@ -92,9 +95,11 @@ def _build(is_up: bool = True, progress: DiscoveryProgress | None = None) -> Job
     )
 
 
-def _list(is_up: bool = True, progress: DiscoveryProgress | None = None) -> list[tuple[str, str, str]]:
+def _list(is_up: bool = True, progress: DiscoveryProgress | None = None) -> list[tuple[str, str, str, str, str]]:
     job_list = asyncio.run(_build(is_up, progress).list_jobs())
-    return [(job.name, job.detail, job.progress) for job in job_list.active + job_list.finished]
+    return [
+        (job.name, job.detail, job.step, job.step_name, job.progress) for job in job_list.active + job_list.finished
+    ]
 
 
 def test_a_processing_run_lists_what_it_read_what_it_holds_and_whether_that_waits_for_the_card() -> None:
@@ -108,13 +113,13 @@ def test_a_processing_run_lists_what_it_read_what_it_holds_and_whether_that_wait
 
 def test_windmills_jobs_are_named_and_say_how_far_they_got() -> None:
     assert _list() == [
-        ("Process", "outdated, up to 4", "video 2 of 4"),
+        ("Process", "outdated, up to 4", "3 / 3", "One video at a time", "2 / 4"),
         # a job Tube has no name for shows its path
-        ("new_job", "", ""),
+        ("new_job", "", "", "", ""),
     ]
 
 
 def test_a_span_discovery_inside_tube_comes_first_and_shows_even_when_windmill_does_not_answer() -> None:
     assert _list(is_up=False, progress=span_progress) == [
-        ("Discover older videos", "25 Nov to 30 Nov 2026", "One (channel 1 of 2): page 3 of 9")
+        ("Discover older videos", "25 Nov to 30 Nov 2026", "", "One (channel 1 of 2): video pages", "3 / 9")
     ]

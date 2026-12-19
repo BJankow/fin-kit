@@ -92,10 +92,12 @@ class JobService:
             detail = f"one video: {args['video_id']}"
         elif "scope" in args:
             detail = f"{args['scope'] or 'all'}, up to {args.get('limit')}"
-        progress = ""
+        progress = step = ""
+        if flow_run.state == JobState.RUNNING and flow_run.step_number and flow_run.step_count:
+            step = f"{flow_run.step_number} / {flow_run.step_count}"
+        # a loop only: a step that is one script does not say how far it got
         if flow_run.state == JobState.RUNNING and flow_run.loop_total is not None:
-            item = "video" if flow_run.path == self._process_path else "item"
-            progress = f"{item} {min(flow_run.loop_done + 1, flow_run.loop_total)} of {flow_run.loop_total}"
+            progress = f"{min(flow_run.loop_done + 1, flow_run.loop_total)} / {flow_run.loop_total}"
         videos = [self._to_read_video(reading) for reading in readings]
         # a run holds one video at a time; its reader step's state says whether that one is read or waits
         held_state = self._step_states.get(step_states.get(flow_run.job_id), ReadingState.CLAIMED)
@@ -119,6 +121,8 @@ class JobService:
             started_at=flow_run.started_at,
             duration_ms=flow_run.duration_ms,
             detail=detail,
+            step=step,
+            step_name=flow_run.step_name if step else "",
             progress=progress,
             videos=videos,
             videos_left=videos_left,
@@ -137,14 +141,16 @@ class JobService:
     @staticmethod
     def _to_discovery(progress: DiscoveryProgress) -> Job:
         span = f"{progress.published_from:%d %b} to {progress.published_to:%d %b %Y}"
-        at = f"{min(progress.done + 1, progress.total)} of {progress.total}" if progress.total else ""
+        at = f"{min(progress.done + 1, progress.total)} / {progress.total}" if progress.total else ""
         if progress.step == DiscoveryStep.PAGES:
             channel = f" (channel {progress.channel_number} of {progress.channels})" if progress.channels > 1 else ""
-            step = f"{progress.channel_name}{channel}: " + (f"page {at}" if progress.total else "listing its videos")
+            step_name = f"{progress.channel_name}{channel}: " + (
+                "video pages" if progress.total else "listing its videos"
+            )
         elif progress.step == DiscoveryStep.CAPTIONS:
-            step = f"captions {at}".strip()
+            step_name = "captions"
         else:
-            step = str(progress.step)
+            step_name = str(progress.step)
         return Job(
             name="Discover older videos",
             job_id=None,
@@ -152,7 +158,9 @@ class JobService:
             started_at=progress.started_at,
             duration_ms=None,
             detail=span,
-            progress=step,
+            step="",
+            step_name=step_name,
+            progress=at,
             videos=[],
             videos_left=0,
         )

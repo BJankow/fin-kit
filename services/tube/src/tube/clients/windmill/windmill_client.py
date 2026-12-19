@@ -38,7 +38,15 @@ class WindmillClient:
             # the list leaves out inputs and the flow's progress: the job itself has them
             job = await self._call("GET", f"/jobs_u/get/{queued_job['id']}")
             loop_done, loop_total = 0, None
-            for module in (job.get("flow_status") or {}).get("modules", []):
+            flow_status = job.get("flow_status") or {}
+            modules = flow_status.get("modules", [])
+            # the flow's own steps, with the summaries its file gives them; a loop's inner steps are not counted
+            names = [
+                module.get("summary") or module.get("id") or ""
+                for module in (job.get("raw_flow") or {}).get("modules", [])
+            ]
+            step_number = min(flow_status.get("step", 0) + 1, len(modules)) if modules else None
+            for module in modules:
                 # a running loop gives its position and length (Windmill 1.908); once done, only the jobs it started
                 if module.get("iterator"):
                     loop_done, loop_total = module["iterator"].get("index", 0), module["iterator"].get("itered_len")
@@ -54,6 +62,9 @@ class WindmillClient:
                     duration_ms=None,
                     loop_done=loop_done,
                     loop_total=loop_total,
+                    step_number=step_number,
+                    step_count=len(modules) or None,
+                    step_name=names[step_number - 1] if step_number and step_number <= len(names) else "",
                 )
             )
         return flow_runs
@@ -94,6 +105,9 @@ class WindmillClient:
                 duration_ms=job.get("duration_ms"),
                 loop_done=0,
                 loop_total=None,
+                step_number=None,
+                step_count=None,
+                step_name="",
             )
             for job in await self._call("GET", "/jobs/completed/list", params=params)
             # Windmill's own work after a flow changes, not a job of ours

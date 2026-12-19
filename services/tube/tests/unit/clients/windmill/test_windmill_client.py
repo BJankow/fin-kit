@@ -74,13 +74,17 @@ def test_a_run_going_says_how_far_its_loop_got(
             "script_path": "f/jobs/process_videos",
             "args": {"limit": 3},
             "started_at": "2026-12-17T09:00:00Z",
-            "flow_status": {"modules": modules},
+            "flow_status": {"step": len(modules) - 1, "modules": modules},
+            "raw_flow": {"modules": [{"id": module["id"], "summary": f"Step {module['id']}"} for module in modules]},
         }
         return httpx.Response(200, json=job)
 
     (flow_run,) = call(respond, lambda windmill_client: windmill_client.list_active("f/jobs/"))
     assert (flow_run.path, flow_run.state, flow_run.args) == ("f/jobs/process_videos", JobState.RUNNING, {"limit": 3})
     assert (flow_run.loop_done, flow_run.loop_total) == (expected_done, expected_total)
+    # on its last step, named as the flow's file names it
+    assert (flow_run.step_number, flow_run.step_count) == (len(modules), len(modules))
+    assert flow_run.step_name == f"Step {modules[-1]['id']}"
 
 
 def test_a_step_in_the_queue_says_by_its_run_whether_it_runs_or_waits() -> None:

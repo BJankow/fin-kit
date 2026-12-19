@@ -197,6 +197,9 @@ def test_the_current_run_says_what_it_processes_and_how_far_it_got(
         duration_ms=None,
         loop_done=1,
         loop_total=2,
+        step_number=3,
+        step_count=3,
+        step_name="One video at a time",
     )
     status = asyncio.run(_build(outdated=4, windmill_client=FakeWindmillClient(flow_runs=[flow_run])).get_status())
     assert status.outdated == 4

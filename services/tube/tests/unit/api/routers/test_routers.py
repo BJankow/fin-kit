@@ -337,7 +337,9 @@ class FakeJobService:
                     started_at=started_at,
                     duration_ms=None,
                     detail="outdated, up to 4",
-                    progress="video 2 of 4",
+                    step="3 / 3",
+                    step_name="One video at a time",
+                    progress="2 / 4",
                     videos=[
                         JobVideo(
                             video_id="v1",
@@ -365,6 +367,8 @@ class FakeJobService:
                     started_at=started_at,
                     duration_ms=95_000,
                     detail="",
+                    step="",
+                    step_name="",
                     progress="",
                     videos=[],
                     videos_left=0,
@@ -1097,7 +1101,8 @@ def test_a_running_discovery_shows_how_far_it_got() -> None:
 def test_the_jobs_tab_lists_jobs_going_and_finished() -> None:
     page = build_client(FakeVideoService([])).get("/jobs").text
     assert '<a href="/jobs" aria-current="page">Jobs</a>' in page
-    assert "video 2 of 4" in page
+    assert '<td>3 / 3 <span class="dim">One video at a time</span></td>' in page
+    assert "<th>Step</th><th>Progress</th>" in page
     assert "outdated, up to 4" in page
     assert "1 min 35 s" in page
     assert '<td class="bearish">failed</td>' in page
@@ -1105,7 +1110,7 @@ def test_the_jobs_tab_lists_jobs_going_and_finished() -> None:
 
 def test_the_jobs_tab_lists_on_hover_a_runs_videos_and_where_each_stands() -> None:
     page = build_client(FakeVideoService([])).get("/jobs").text
-    assert '<span class="peek good" tabindex="0">video 2 of 4<span class="pop">' in page
+    assert '<span class="peek good" tabindex="0">2 / 4<span class="pop">' in page
     assert 'Read &lt;b&gt; <span class="good">&middot; read in 1 min 2 s</span>' in page
     assert 'Held <span class="dim">&middot; waiting for the graphics card' in page
     assert '<span class="dim">2 more to claim</span>' in page

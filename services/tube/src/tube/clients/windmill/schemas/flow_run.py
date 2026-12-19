@@ -21,3 +21,8 @@ class FlowRun(BaseModel):
     loop_total: int | None = Field(
         ..., description="Items its loop goes over; None before the loop starts or without one."
     )
+    step_number: int | None = Field(
+        ..., description="The flow's step it is on, counted from 1; None for a script or a finished run."
+    )
+    step_count: int | None = Field(..., description="How many steps the flow has; None for a script or a finished run.")
+    step_name: str = Field(..., description="The summary of the step it is on, as the flow names it; empty when none.")
