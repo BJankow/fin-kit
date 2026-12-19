@@ -24,7 +24,10 @@ LEGAL_WORDS = {
     "inc", "incorporated", "limited", "ltd", "nv", "o", "oo", "oyj", "plc", "s", "sa", "se", "sp", "spa", "spolka",
     "the", "z",
 }  # fmt: skip
+# words a model adds to a search that Yahoo then finds nothing for: "Synektik S.A. WSE" finds nothing, "Synektik" does
+EXCHANGE_WORDS = {"exchange", "gielda", "gpw", "nasdaq", "nyse", "stock", "ticker", "wse"}
 LISTED_TYPES = {"EQUITY", "ETF"}
+FUND = "ETF"
 # Germany's regional exchanges list many foreign shares as well: their listing is rarely the company's home
 SECONDARY_EXCHANGES = {"Berlin", "Dusseldorf Stock Exchange", "Frankfurt", "Hamburg", "Hanover", "Munich", "Stuttgart"}
 # "Synectik" heard for Synektik scores 0.88; unrelated short names stay well below
@@ -97,17 +100,17 @@ def check(company: dict[str, Any]) -> dict[str, Any]:
         listing = home_listing(known, company["ticker"])
         return {**company, "candidates": known, "symbol": listing["symbol"], "needs_choice": False, "found_by": "wikidata"}
     candidates = search(company["name"], company["ticker"])
-    matching = [candidate for candidate in candidates if same_company(company["name"], candidate["name"])]
+    matching = [candidate for candidate in candidates if same_company(company["name"], candidate)]
     if not matching:
         # Yahoo's search misses some official names: OpenFIGI lists every Warsaw share by its official name
         candidates = merge(candidates, openfigi_listings(company["name"]))
-        matching = [candidate for candidate in candidates if same_company(company["name"], candidate["name"])]
+        matching = [candidate for candidate in candidates if same_company(company["name"], candidate)]
     # a misheard name finds nothing whole; its beginning often still finds the company
     for prefix in prefixes(company["name"]):
         if matching:
             break
         candidates = merge(candidates, search_once(prefix))
-        matching = [candidate for candidate in candidates if same_company(company["name"], candidate["name"])]
+        matching = [candidate for candidate in candidates if same_company(company["name"], candidate)]
     # one company often has several listings (Warsaw, Frankfurt): they count as one
     matching_companies = {" ".join(words(candidate["name"])) for candidate in matching}
     symbol = None
@@ -162,7 +165,7 @@ def ask_wikidata(name: str) -> dict[str, list[str]]:
     search = {"action": "wbsearchentities", "search": name, "language": "en", "type": "item", "limit": 7}
     hits = call_wikidata(search)["search"]
     # a whole name or other name only: "PZU" is the alias PZU, not any longer name that begins with it
-    items = list(dict.fromkeys(hit["id"] for hit in hits if words(hit["match"]["text"]) == words(name)))
+    items = list(dict.fromkeys(hit["id"] for hit in hits if joined(hit["match"]["text"]) == joined(name)))
     if not items:
         return {}
     # the API, not the query service: that one slows to a request a minute whenever it is overloaded
@@ -214,7 +217,7 @@ def openfigi_listings(name: str) -> list[dict[str, str]]:
     :returns: the shares Yahoo knows, in Yahoo's form; empty when none is found or OpenFIGI does not answer.
     """
     try:
-        tickers = cached("openfigi_search", name, lambda: ask_openfigi(name))
+        tickers = cached("openfigi_search", bare(name), lambda: ask_openfigi(bare(name)))
     except (urllib.error.URLError, ValueError) as error:
         print(f"OpenFIGI gave no answer for {name!r}: {error}")
         return []
@@ -327,9 +330,10 @@ def search(name: str, ticker: str | None) -> list[dict[str, str]]:
     :param ticker: the reader's guess, or None.
     :returns: listed shares and funds, in Yahoo's order, each once.
     """
-    # Yahoo finds "cyber_Folks" but not "Cyber Folks" or "Cyber-Folks": a company's own spelling may join its words
+    # Yahoo finds "cyber_Folks" but not "Cyber Folks" or "Cyber-Folks": a company's own spelling may join its words.
+    # It finds nothing for "Synektik S.A." or "ING Bank Śląski", but "Synektik" and "ING Bank Slaski"
     spaced = re.sub(r"[\s-]+", " ", name)
-    queries = [name, spaced.replace(" ", "_"), spaced.replace(" ", ""), ticker]
+    queries = [name, spaced.replace(" ", "_"), spaced.replace(" ", ""), bare(name), ticker]
     return merge(*(search_once(query) for query in dict.fromkeys(query for query in queries if query)))
 
 
@@ -363,6 +367,7 @@ def ask_yahoo(query: str) -> list[dict[str, str]]:
             "symbol": quote["symbol"],
             "name": quote.get("longname") or quote.get("shortname") or "",
             "exchange": quote.get("exchDisp") or quote.get("exchange") or "",
+            "type": quote["quoteType"],
         }
         for quote in yfinance.Search(query, max_results=8, news_count=0).quotes
         if quote.get("quoteType") in LISTED_TYPES
@@ -382,23 +387,56 @@ def merge(*found: list[dict[str, str]]) -> list[dict[str, str]]:
     return list(listings.values())
 
 
-def same_company(said: str, listed: str) -> bool:
-    """Say whether a listing's name is the company the creator named.
+def same_company(said: str, listing: dict[str, str]) -> bool:
+    """Say whether a listing is the company the creator named.
 
     :param said: the name as the creator said it.
-    :param listed: the listing's registered name.
-    :returns: True when the listing's name starts with the said one's words, each spelled nearly the same, legal
-        words left out.
+    :param listing: the listing, with its registered name and type.
+    :returns: True when the listing's name starts with the said one's words, each spelled nearly the same, or is
+        the said name with its spaces left out or put in, legal words left out either way. A fund only when its
+        name is the said one in full: "Google DeepMind AI Lab Ecosystem", an ETF, is not Google.
     """
-    said_words, listed_words = words(said), words(listed)
-    return (
-        bool(said_words)
-        and len(listed_words) >= len(said_words)
-        and all(
-            difflib.SequenceMatcher(None, said_word, listed_word).ratio() >= SIMILAR_ENOUGH
-            for said_word, listed_word in zip(said_words, listed_words, strict=False)
-        )
+    said_words, listed_words = words(said), words(listing["name"])
+    if not said_words:
+        return False
+    if listing.get("type") == FUND:
+        return joined(said) == joined(listing["name"])
+    by_word = len(listed_words) >= len(said_words) and all(
+        similar(said_word, listed_word) for said_word, listed_word in zip(said_words, listed_words, strict=False)
     )
+    # "Cyberfolks" is cyber_Folks: whole beginnings of the listed name, without spaces, against the said one's
+    by_beginning = any(similar(joined(said), "".join(listed_words[:count])) for count in range(1, len(listed_words) + 1))
+    return by_word or by_beginning
+
+
+def similar(said: str, listed: str) -> bool:
+    """Say whether two spellings are nearly the same.
+
+    :param said: as the creator said it.
+    :param listed: as the listing spells it.
+    :returns: True when they differ by about one letter in eight or less.
+    """
+    return difflib.SequenceMatcher(None, said, listed).ratio() >= SIMILAR_ENOUGH
+
+
+def joined(name: str) -> str:
+    """Write a name's words without spaces, so "cyber folks" and "Cyberfolks" read the same.
+
+    :param name: a company name.
+    :returns: its words, joined.
+    """
+    return "".join(words(name))
+
+
+def bare(name: str) -> str:
+    """Write a name as Yahoo's search finds it: plain letters, without legal or exchange words.
+
+    :param name: a company name or a model's search.
+    :returns: the name, such as "ING Bank Slaski" for "ING Bank Śląski S.A.".
+    """
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    kept = [word for word in re.findall(r"[A-Za-z0-9_]+", plain) if word.casefold() not in LEGAL_WORDS | EXCHANGE_WORDS]
+    return " ".join(kept)
 
 
 def words(name: str) -> list[str]:

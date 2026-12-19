@@ -6,7 +6,7 @@ import urllib.error
 import urllib.request
 from typing import Any, TypedDict
 
-from f.jobs.companies_to_check import search
+from f.jobs.companies_to_check import search, words
 from f.jobs.save_company_profile import fetch
 
 NONE = "none"
@@ -19,13 +19,15 @@ REASON_LENGTH = 800
 SEARCH_INSTRUCTIONS = """\
 A creator talked about a company in a video. A search on Yahoo Finance found the listings below,
 and none is clearly that company, or only listings away from its home exchange were found.
-Suggest at most 2 more searches that could find it:
+Listings ruled out, if any, were checked and are not that company: what the video says about it
+clashes with what they do. Suggest at most 2 more searches that could find it:
 
 - the correct spelling, when the name looks misheard by automatic captions;
 - the official or full name;
 - the ticker of its home listing, such as CBF.WA for a company listed in Warsaw.
 
-Suggest nothing when you do not know the company. Write the reason first.
+Each search is only a name or only a ticker: no exchange, country or words like "ticker" or
+"stock". Suggest nothing when you do not know the company. Write the reason first.
 """
 
 INSTRUCTIONS = """\
@@ -130,14 +132,39 @@ def main(server: customai, model: str, company: dict[str, Any], reasoning_effort
             "model_returned": None,
         }
     else:
-        pick = choose(server, model, company, reasoning_effort)
+        pick = choose(server, model, {**company, "ruled_out": []}, reasoning_effort)
     if pick["symbol"] is None:
         return {**pick, "fit": None}
-    answer = ask(server, model, reasoning_effort, FIT_INSTRUCTIONS, describe_fit(company, fetch(pick["symbol"])), FIT_SCHEMA)
-    fit = {**answer, "fit": verdict(answer)}
-    # unclear passes: the name already matched, and a short mention says too little to reject on
+    fit = check_fit(server, model, company, pick["symbol"], reasoning_effort)
+    if fit["fit"] != CONTRADICTS or not company["symbol"]:
+        # unclear passes: the name already matched, and a short mention says too little to reject on
+        symbol = None if fit["fit"] == CONTRADICTS else pick["symbol"]
+        return {**pick, "symbol": symbol, "fit": fit, "model_returned": fit["model_returned"]}
+    # a namesake matched by name ("Synectic" found Synectics plc, not Synektik): one more search, the model told
+    # what it ruled out; it never rules out what it picked itself, which already had its searches
+    rejected = next(candidate for candidate in company["candidates"] if candidate["symbol"] == pick["symbol"])
+    others = [candidate for candidate in company["candidates"] if words(candidate["name"]) != words(rejected["name"])]
+    ruled_out = [{"listing": rejected["name"], "it does": fit["listing_says"], "the video says": fit["video_says"]}]
+    pick = choose(server, model, {**company, "candidates": others, "ruled_out": ruled_out}, reasoning_effort)
+    if pick["symbol"] is None:
+        return {**pick, "fit": fit}
+    fit = check_fit(server, model, company, pick["symbol"], reasoning_effort)
     symbol = None if fit["fit"] == CONTRADICTS else pick["symbol"]
     return {**pick, "symbol": symbol, "fit": fit, "model_returned": fit["model_returned"]}
+
+
+def check_fit(server: customai, model: str, company: dict[str, Any], symbol: str, reasoning_effort: str) -> dict[str, Any]:
+    """Ask the model whether a listing's business fits what the video says, and decide it.
+
+    :param server: the model server.
+    :param model: exact model name, as the server spells it.
+    :param company: name and summary, as f/jobs/companies_to_check gives them.
+    :param symbol: the listing picked.
+    :param reasoning_effort: how hard it thinks.
+    :returns: the model's comparisons, with `fit` decided from them.
+    """
+    answer = ask(server, model, reasoning_effort, FIT_INSTRUCTIONS, describe_fit(company, fetch(symbol)), FIT_SCHEMA)
+    return {**answer, "fit": verdict(answer)}
 
 
 def verdict(answer: dict[str, Any]) -> str:
@@ -157,7 +184,8 @@ def choose(server: customai, model: str, company: dict[str, Any], reasoning_effo
 
     :param server: the model server.
     :param model: exact model name, as the server spells it.
-    :param company: name, ticker, summary and candidates, as f/jobs/companies_to_check gives them.
+    :param company: name, ticker, summary and candidates, as f/jobs/companies_to_check gives them, and the
+        listings `ruled_out` already.
     :param reasoning_effort: how hard it thinks.
     :returns: `reason`, `is_match`, `symbol` (None when none fits), `searches`, `candidates` and `model_returned`.
     """
@@ -209,7 +237,8 @@ QUERIES_SCHEMA = {
 def describe(company: dict[str, Any], candidates: list[dict[str, str]]) -> str:
     """Write what the model needs to know about a company and its listings.
 
-    :param company: name, ticker and summary, as f/jobs/companies_to_check gives them.
+    :param company: name, ticker and summary, as f/jobs/companies_to_check gives them, and the listings
+        `ruled_out` already.
     :param candidates: the listings found so far.
     :returns: the message, as JSON.
     """
@@ -218,6 +247,7 @@ def describe(company: dict[str, Any], candidates: list[dict[str, str]]) -> str:
             "company as named by a reader": company["name"],
             "ticker as guessed by a reader": company["ticker"],
             "what the video says about it": company["summary"],
+            "listings ruled out": company["ruled_out"],
             "listings found": candidates,
         },
         ensure_ascii=False,
