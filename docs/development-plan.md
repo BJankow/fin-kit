@@ -63,12 +63,6 @@ Left to do:
 - **Try it on real answers.** Read 20 or more videos, compare the results with the videos,
   and correct the instructions.
 - **Videos without captions:** `faster-whisper` can transcribe them.
-- **Give the local model the form's field descriptions.** LM Studio turns the form into a
-  grammar that keeps its shape and drops its descriptions: asked with the rules in the
-  descriptions only, the model answered `{"word": "apple", "number": 42}`; with them in the
-  instructions, `{"word": "banana", "number": 7}` (2026-12-19). So `video_reader` should append
-  each field's description to its instructions. That changes its fingerprint, so every result
-  turns outdated and is read again.
 - **Use the RTX 4090 too.** LM Studio runs every model on the Radeon Pro W7900 through its
   ROCm engine, which does not see the 4090, so that card sits idle. First measure: update LM
   Studio's CUDA engine (2.41.0 against ROCm's 2.86.1), load `qwen/qwen3.8-27b` on the 4090 with a

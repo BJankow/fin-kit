@@ -3,6 +3,11 @@
 The form comes from Tube on every run and goes to the model untouched. Stored in Windmill, as an agent's
 output schema is, its fields come back sorted by length, and the model writes them in that order: the
 score before its reason.
+
+The form's field descriptions are also written into the instructions: the local server turns the form into a
+grammar that holds the answer to its shape and drops every description, so the model never reads them. Asked for
+a word and a number described as "banana" and 7, it answered "apple" and 42; with the same rules in the
+instructions, "banana" and 7 (2026-12-19).
 """
 
 import json
@@ -73,7 +78,10 @@ def main(
         schema = json.load(response)
     body = {
         "model": model,
-        "messages": [{"role": "system", "content": INSTRUCTIONS}, {"role": "user", "content": message}],
+        "messages": [
+            {"role": "system", "content": f"{INSTRUCTIONS}\n{form_guide(schema)}"},
+            {"role": "user", "content": message},
+        ],
         "response_format": {"type": "json_schema", "json_schema": {"name": "insight_draft", "strict": True, "schema": schema}},
         "reasoning_effort": reasoning_effort,
         "max_tokens": max_tokens,
@@ -101,3 +109,36 @@ def main(
         "field_order": {"video": list(output), "company": list(companies[0])},
         "usage": completion.get("usage"),
     }
+
+
+def form_guide(schema: dict[str, Any]) -> str:
+    """Write the form's fields with their descriptions, in the order the model fills them in.
+
+    :param schema: the form, as Tube gives it: a JSON schema with its parts under $defs.
+    :returns: the guide, as a section of the instructions.
+    """
+    lines = ["# The form", "", "Fill in every field, in this order. What each one holds:", ""]
+    lines += _field_lines(schema, schema.get("$defs", {}), 0)
+    return "\n".join(lines) + "\n"
+
+
+def _field_lines(node: dict[str, Any], defs: dict[str, Any], depth: int) -> list[str]:
+    lines = []
+    for name, field in node.get("properties", {}).items():
+        target = _resolved(field, defs)
+        choices = f" (one of: {', '.join(map(str, target['enum']))})" if "enum" in target else ""
+        description = field.get("description") or target.get("description", "")
+        lines.append(f"{'  ' * depth}- {name}{choices}: {description}")
+        # a list of objects: what each item holds, one level in
+        items = _resolved(target.get("items", {}), defs)
+        lines += _field_lines(items, defs, depth + 1)
+    return lines
+
+
+def _resolved(field: dict[str, Any], defs: dict[str, Any]) -> dict[str, Any]:
+    # a nullable field is anyOf its type and null; a shared part is a $ref into $defs
+    options = [option for option in field.get("anyOf", [field]) if option.get("type") != "null"]
+    option = options[0] if options else field
+    if "$ref" in option:
+        return defs[option["$ref"].rsplit("/", 1)[-1]]
+    return option
