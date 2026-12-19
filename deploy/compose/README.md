@@ -45,11 +45,11 @@ docker compose -f deploy/compose/compose.yml up -d --build
 not.
 
 The jobs in Windmill that read videos need LM Studio, which runs outside Docker and is started
-by hand after every reboot: see [The model server](windmill/README.md#the-model-server). The tile
-"Local model" on the Status page turns red when the containers cannot reach it.
+by hand after every reboot: see [The model server](windmill/README.md#the-model-server). The
+Channels tab on the Sources page says "LM Studio does not answer." when the containers cannot reach it.
 
 Then open <http://fin-kit.localhost>. To follow YouTube channels, add them on its
-[Insights page](../../services/tube/README.md#follow-a-channel). Agents and their schedules are in
+[Sources page](../../services/tube/README.md#follow-a-channel). Agents and their schedules are in
 [Windmill](windmill/README.md), on <http://windmill.fin-kit.localhost>.
 
 ## Check

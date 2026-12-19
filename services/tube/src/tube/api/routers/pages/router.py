@@ -144,13 +144,11 @@ def build_router(
         return templates.TemplateResponse(request, "jobs.html", {"job_list": job_list})
 
     @router.get("/settings")
-    async def show_settings(request: Request) -> HTMLResponse:
-        """Show the followed channels, with a form to add one and buttons to remove them.
+    async def show_settings() -> RedirectResponse:
+        """Lead the old Settings tab to Channels, where channels are now added and removed.
 
-        :param request: the request.
-        :returns: the page.
+        :returns: the redirect.
         """
-        channels = await channel_service.list_followed()
-        return templates.TemplateResponse(request, "settings.html", {"channels": channels})
+        return RedirectResponse("/channels")
 
     return router

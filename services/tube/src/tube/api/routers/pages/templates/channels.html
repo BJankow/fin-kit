@@ -10,6 +10,7 @@
     <tr><th rowspan="2">Channel</th><th colspan="3" class="group">Videos</th>
       {{ macros.info_heading("Date span", ["Published days of the oldest and the newest discovered video.", "Older ones come in through Discover older videos, below."], rowspan=2) }}
       {{ macros.info_heading("Average score", ["The model's watch score, not YouTube's: the reader rates each video it processes 1 to 10.", "1: the result on the Newest tab says it all. 10: worth watching in full.", "Averaged over the channel's processed videos."], end=True, rowspan=2) }}
+      <th rowspan="2"></th>
     </tr>
     <tr>
       {{ macros.info_heading("Discovered", ["The channel's videos Tube has stored: by the hourly discovery or by Discover older videos, below."]) }}
@@ -31,12 +32,24 @@
       {% set first_format = "%d %b" if first and first.year == last.year else "%d %b %Y" %}
       <td>{% if first %}{{ first.strftime(first_format) }} &ndash; {{ last.strftime("%d %b %Y") }}{% endif %}</td>
       <td>{{ "%.1f" | format(channel.average_watch_score) if channel.average_watch_score is not none else "" }}</td>
+      <td style="text-align: right">{% if channel.is_followed %}<button data-unfollow="{{ channel.id }}" data-name="{{ channel.name }}">Remove</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
+  <p class="dim">Removing a channel stops discovering its videos and keeps what was read from them.</p>
 </article>
-{% else %}<p class="dim">No channels yet. Add one in <a href="/settings">Settings</a>.</p>{% endif %}
+{% else %}<p class="dim">No channels yet. Add one below.</p>{% endif %}
+
+<h3 class="widget-title">Add a channel</h3>
+<article>
+  <form id="follow">
+    <input name="link" placeholder="https://www.youtube.com/@name" aria-label="Link to a YouTube channel" maxlength="500" required>
+    <button>Add</button>
+  </form>
+  <p class="warn" id="follow-error" role="alert" hidden></p>
+  <p class="dim">Its newest videos, up to 15, get their captions at the next discovery, within an hour, and the local model processes them five minutes later.</p>
+</article>
 
 {% set followed = channels | selectattr("is_followed") | list %}
 {% if followed %}
@@ -157,10 +170,49 @@
   {% else %}<p class="dim">No reader has processed a video yet.</p>{% endif %}
 </article>
 <script>
-  // a status to glance at, as on Glance's Status page: it keeps itself current, but never under a form in use;
+  // a status to glance at: it keeps itself current, but never under a form in use;
   // more often while a run or a discovery goes, to follow it
   let busy = false;
   setInterval(() => { if (!busy && !document.querySelector("form :focus")) location.reload(); }, {{ 15000 if runs or discovery else 60000 }});
+
+  {
+    const error = document.getElementById("follow-error");
+
+    async function send(button, url, options) {
+      busy = true;
+      button.disabled = true;
+      error.hidden = true;
+      try {
+        const response = await fetch(url, options);
+        if (response.ok) return location.reload();
+        const { detail } = await response.json();
+        error.textContent = typeof detail === "string" ? detail : "This does not look like a link to a channel.";
+      } catch {
+        error.textContent = "Tube did not answer. Is it still running?";
+      }
+      error.hidden = false;
+      button.disabled = false;
+      busy = false;
+    }
+
+    document.getElementById("follow").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const form = event.target;
+      send(form.querySelector("button"), "/api/channels", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Tube-Action": "follow" },
+        body: JSON.stringify({ link: form.link.value }),
+      });
+    });
+
+    for (const button of document.querySelectorAll("[data-unfollow]")) {
+      button.addEventListener("click", () => {
+        if (confirm(`Stop following ${button.dataset.name}?`)) {
+          send(button, `/api/channels/${button.dataset.unfollow}`, { method: "DELETE" });
+        }
+      });
+    }
+  }
 
   const processForm = document.getElementById("process");
   {

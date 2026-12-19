@@ -112,8 +112,8 @@ lms server start --bind 172.17.0.1 --port 1234
 - The context must hold the instructions, the transcript and the answer, up to `max_tokens`
   16000 for `video_reader`.
 - `qwen/qwen3.8-27b` fills a 24 GB graphics card while it is loaded. `lms unload --all` frees it.
-- The tile "Local model" on Glance's Status page turns red when the containers cannot reach the
-  server.
+- The Channels tab on Glance's Sources page says "LM Studio does not answer." when the containers
+  cannot reach the server.
 
 ## The graphics card's worker
 

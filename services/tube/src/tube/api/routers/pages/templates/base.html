@@ -133,18 +133,18 @@
 </head>
 <body>
 {% set path = request.url.path %}
-{# ?bare: embedded on its own, as on Glance's Status page, with no tabs around it #}
-{% if "bare" not in request.query_params %}
 <nav>
-  <a href="/signals" {% if path == "/signals" or path.startswith("/companies/") %}aria-current="page"{% endif %}>Signals</a>
-  <a href="/newest" {% if path == "/newest" %}aria-current="page"{% endif %}>Newest</a>
+  {#- two pages on Glance, each embedding its own tabs: Insights what was found, Sources where it comes from #}
+  {% if path.startswith("/channels") or path == "/jobs" %}
   <a href="/channels" {% if path.startswith("/channels") %}aria-current="page"{% endif %}>Channels</a>
   <a href="/jobs" {% if path == "/jobs" %}aria-current="page"{% endif %}>Jobs</a>
-  <a href="/settings" {% if path == "/settings" %}aria-current="page"{% endif %}>Settings</a>
+  {% else %}
+  <a href="/signals" {% if path == "/signals" or path.startswith("/companies/") %}aria-current="page"{% endif %}>Signals</a>
+  <a href="/newest" {% if path == "/newest" %}aria-current="page"{% endif %}>Newest</a>
+  {% endif %}
   {# a new tab: inside Glance the docs would be squeezed into Tube's box #}
   <a href="/docs" target="_blank" rel="noopener" title="Tube's API, for development">API &#8599;</a>
 </nav>
-{% endif %}
 {% block content %}{% endblock %}
 </body>
 </html>

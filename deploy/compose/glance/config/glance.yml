@@ -16,6 +16,22 @@ pages:
                 </div>
               </object>
 
+  # where Insights' opinions come from and how they are processed: Tube's Channels and Jobs tabs,
+  # which show only each other in their tabs. An <object>, as on Insights
+  - name: Sources
+    columns:
+      - size: full
+        widgets:
+          - type: html
+            source: |
+              <object data="http://tube.fin-kit.localhost/channels" type="text/html" style="display: block; width: 100%; height: 1200px">
+                <div class="widget-content-frame" style="padding: 5rem 2rem; text-align: center">
+                  <p class="size-h3 color-highlight">Tube is not running</p>
+                  <p class="margin-top-10">It lists the channels it follows, what waits to be processed and whether LM Studio answers.</p>
+                  <p class="margin-top-10">How to start it: deploy/compose/README.md</p>
+                </div>
+              </object>
+
   - name: World
     columns:
       - size: small
@@ -88,22 +104,3 @@ pages:
                 title: Fed
               - url: https://www.ecb.europa.eu/rss/press.html
                 title: ECB
-
-  # what keeps the other pages running, on its own page so Insights holds only Tube
-  - name: Status
-    columns:
-      - size: full
-        widgets:
-          # Tube's Channels tab, without the other tabs: the channels, what waits, each reader, and
-          # whether LM Studio answers, with the command to start it when it does not. An <object>, as on
-          # Insights, so a stopped Tube shows the text inside instead of a grey error box
-          - type: html
-            title: Channels and processing
-            source: |
-              <object data="http://tube.fin-kit.localhost/channels?bare" type="text/html" style="display: block; width: 100%; height: 760px">
-                <div class="widget-content-frame" style="padding: 3rem 2rem; text-align: center">
-                  <p class="size-h3 color-highlight">Tube is not running</p>
-                  <p class="margin-top-10">It shows what waits to be processed and whether LM Studio answers.</p>
-                  <p class="margin-top-10">How to start it: deploy/compose/README.md</p>
-                </div>
-              </object>

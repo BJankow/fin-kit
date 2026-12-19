@@ -11,8 +11,9 @@ Tube's form for each video; Tube checks the answer against the transcript and st
 
 ## Follow a channel
 
-On the Insights page, open the Settings tab, paste a link such as
-`https://www.youtube.com/@zawodinwestor` and click Add. The list is saved in the database.
+On Glance's Sources page, under Add a channel on the Channels tab, paste a link such as
+`https://www.youtube.com/@zawodinwestor` and click Add. Remove, next to a channel, stops following it
+and keeps its videos and what was read from them. The list is saved in the database.
 
 - A new channel's newest videos, up to 15, are found at the next discovery and then processed.
 - Older videos come in by hand: on the Channels tab, under Discover older videos, pick a channel
@@ -166,8 +167,8 @@ They are described in [models/](src/tube/db/models/) and created by
   `?period=`
 - `GET /companies/{company_key}`: everything said about one company, as a page, headed by its
   listing's name; a listing's ticker gathers the mentions under every spelling it confirmed
-- `GET /channels`: the Channels tab, also on Glance's Status page (`?bare` leaves out the tabs).
-  Every followed channel, and removed ones that left videos, each with its picture; under
+- `GET /channels`: the Channels tab, the first on Glance's Sources page, whose tabs are only
+  Channels and Jobs; the other pages show only Signals and Newest. Every followed channel, and removed ones that left videos, each with its picture; under
   Videos, how many were discovered, processed and wait (new or on hold); the span from the
   oldest to the newest, and their average watch score; a name opens its page. Under it, processing:
   each run going now, from Windmill (which video of how many, the scope, since when); how many videos
@@ -196,8 +197,8 @@ They are described in [models/](src/tube/db/models/) and created by
   the run that saved it; then the one it holds now, reading or waiting for the graphics card while
   another run's reader holds it; then how many it has yet to claim. It reloads itself every 15
   seconds while a job goes
-- `GET /settings`: the Settings tab, to add and remove channels. A channel's picture is shown from
-  YouTube's address, which each discovery looks up again once a day, since it changes with the picture;
+- `GET /settings`: the old Settings tab, now part of Channels; it redirects there. A channel's
+  picture is shown from YouTube's address, which each discovery looks up again once a day, since it changes with the picture;
   a new channel's shows after the next discovery
 - `GET /docs`: the API's documentation, which FastAPI writes; the API link after the tabs opens it
 - `GET /api/processing`: the processing part of the Channels tab, as JSON

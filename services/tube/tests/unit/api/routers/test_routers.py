@@ -650,15 +650,13 @@ def test_channels_are_added_and_removed() -> None:
     assert client.post("/api/channels", json=link, headers={"X-Tube-Action": "follow"}).status_code == 201
     assert client.delete("/api/channels/UC1").status_code == 204
     assert client.get("/api/channels").json() == [{"id": "UC2", "name": "@new", "icon_url": None}]
-    assert 'data-unfollow="UC2"' in client.get("/settings").text
 
 
-@pytest.mark.parametrize("path", ["/channels", "/settings"])
-def test_channel_name_is_escaped(path: str) -> None:
-    assert "Creator &lt;b&gt;" in build_client(FakeVideoService([])).get(path).text
+def test_channel_name_is_escaped() -> None:
+    assert "Creator &lt;b&gt;" in build_client(FakeVideoService([])).get("/channels").text
 
 
-def test_channels_page_is_for_browsing_and_settings_for_changing() -> None:
+def test_channels_page_lists_the_channels_and_adds_and_removes_them() -> None:
     client = build_client(FakeVideoService([]))
     channels_page = client.get("/channels").text
     assert "<td>3</td>\n      <td>2</td>" in channels_page
@@ -668,12 +666,25 @@ def test_channels_page_is_for_browsing_and_settings_for_changing() -> None:
     assert "<td>29 Sep &ndash; 28 Nov 2026</td>" in channels_page
     assert channels_page.count('class="channel-icon" src="https://yt3.example/icon=s88"') == 1
     assert "removed" in channels_page
-    assert "data-unfollow" not in channels_page
-    settings_page = client.get("/settings").text
-    assert 'id="follow"' in settings_page
-    assert 'class="channel-icon" src="https://yt3.example/icon=s88"' in settings_page
-    assert "costs money" not in settings_page
-    assert '<a href="/settings" aria-current="page">' in settings_page
+    assert 'id="follow"' in channels_page
+    # only a followed channel can be removed: UC0 is the one already removed
+    assert 'data-unfollow="UC1"' in channels_page
+    assert 'data-unfollow="UC0"' not in channels_page
+    assert "costs money" not in channels_page
+    response = client.get("/settings", follow_redirects=False)
+    assert response.headers["location"] == "/channels"
+
+
+def test_each_glance_page_shows_only_its_own_tabs() -> None:
+    client = build_client(FakeVideoService([]))
+    for path in ["/signals", "/newest"]:
+        page = client.get(path).text
+        assert 'href="/newest"' in page
+        assert 'href="/jobs"' not in page
+    for path in ["/channels", "/channels/UC1", "/jobs"]:
+        page = client.get(path).text
+        assert 'href="/jobs"' in page
+        assert 'href="/newest"' not in page
 
 
 def test_channel_page_lists_only_its_videos_with_the_tab_marked(video_insight: VideoInsight) -> None:
@@ -931,10 +942,9 @@ def test_processing_errors(error: Exception, status: int) -> None:
 
 def test_channels_page_says_how_to_start_a_server_that_does_not_answer() -> None:
     client = build_client(FakeVideoService([]), fake_processing_service=FakeProcessingService(is_up=False))
-    page = client.get("/channels", params={"bare": ""}).text
+    page = client.get("/channels").text
     assert "LM Studio does not answer." in page
     assert "lms server start --bind 172.17.0.1 --port 1234" in page
-    assert "<nav>" not in page
 
 
 def test_processing_status_as_json() -> None:

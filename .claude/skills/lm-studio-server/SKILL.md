@@ -1,6 +1,6 @@
 ---
 name: lm-studio-server
-description: Run LM Studio on this machine as the LLM server for fin-kit's Windmill (the video_reader script, agents) - the address containers can reach, loading models on request so each reader or agent can use its own model, per-model context length, where each setting is stored, and how to check it all from the containers. Use whenever the user starts, configures or debugs LM Studio or the local model, asks why process_videos or an agent cannot reach the model, adds an agent with a different local model, or asks about the processing panel on Glance's Status page or Tube's Channels tab, even if they don't say "LM Studio".
+description: Run LM Studio on this machine as the LLM server for fin-kit's Windmill (the video_reader script, agents) - the address containers can reach, loading models on request so each reader or agent can use its own model, per-model context length, where each setting is stored, and how to check it all from the containers. Use whenever the user starts, configures or debugs LM Studio or the local model, asks why process_videos or an agent cannot reach the model, adds an agent with a different local model, or asks about the processing panel on Glance's Sources page or Tube's Channels tab, even if they don't say "LM Studio".
 ---
 
 # LM Studio as fin-kit's LLM server
@@ -108,7 +108,7 @@ From the project root. Each needs the sandbox off: it reaches this machine or a 
 
 ## The Processing panel
 
-Glance's Status page embeds Tube's Channels tab (`/channels?bare`), whose lower part is processing. Tube asks
+Glance's Sources page embeds Tube's Channels tab (`/channels`), whose lower part is processing. Tube asks
 `http://host.docker.internal:1234/api/v0/models` at each load, and the page reloads itself every
 minute. A green pulsing dot names each loaded model with its context; "no model loaded" means
 the server answers and the next run loads its own model; red, with the start command, means it
