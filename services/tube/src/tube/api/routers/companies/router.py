@@ -38,14 +38,14 @@ def build_router(video_service: VideoService, company_profile_service: CompanyPr
         """
         await company_profile_service.save(company_key, company_profile)
 
-    @router.get("/{company_key:path}/mentions")
-    async def list_mentions(company_key: str) -> list[MentionRecord]:
-        """List everything said about a company.
+    @router.get("/{symbol}/mentions")
+    async def list_mentions(symbol: str) -> list[MentionRecord]:
+        """List everything said about a company, under every spelling its listing confirmed.
 
         \f
-        :param company_key: the listing's ticker, such as SNT.WA, or a spelling's key, its lower-case name.
+        :param symbol: the ticker of the listing that confirmed it, such as SNT.WA.
         :returns: mentions, newest first; empty when there are none.
         """
-        return await video_service.list_mentions(company_key)
+        return await video_service.list_mentions(symbol)
 
     return router

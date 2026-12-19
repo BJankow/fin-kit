@@ -73,22 +73,22 @@ def build_router(
             {"company_signals": company_signals, "unconfirmed": unconfirmed, "period": period, "periods": list(Period)},
         )
 
-    @router.get("/companies/{company_key:path}")
-    async def show_company(request: Request, company_key: str) -> HTMLResponse:
-        """Show everything said about one company.
+    @router.get("/signals/{symbol}")
+    async def show_company(request: Request, symbol: str) -> HTMLResponse:
+        """Show everything said about one company, under the Signals tab that links to it.
 
         :param request: the request.
-        :param company_key: the listing's ticker, or a spelling's key (its lower-case name).
+        :param symbol: the ticker of the listing that confirmed it, such as SNT.WA.
         :returns: the page.
         """
-        mentions = await video_service.list_mentions(company_key)
-        listing = await video_service.find_listing(company_key)
+        mentions = await video_service.list_mentions(symbol)
+        listing = await video_service.find_listing(symbol)
         companies = [mention.company for mention in mentions]
         spellings = build_spelling_map({company.key: listing for company in companies}, companies) if listing else {}
         return templates.TemplateResponse(
             request,
             "company.html",
-            {"company_key": company_key, "mentions": mentions, "listing": listing, "spellings": spellings},
+            {"symbol": symbol, "mentions": mentions, "listing": listing, "spellings": spellings},
             200 if mentions else 404,
         )
 

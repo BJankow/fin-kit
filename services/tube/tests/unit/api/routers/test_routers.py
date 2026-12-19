@@ -185,10 +185,10 @@ class FakeVideoService:
             raise self.raises
         self.job_id = job_id
 
-    async def find_listing(self, company_key: str) -> CompanyProfileRecord | None:
-        return _synektik_listing() if company_key == "SNT.WA" else None
+    async def find_listing(self, symbol: str) -> CompanyProfileRecord | None:
+        return _synektik_listing() if symbol == "SNT.WA" else None
 
-    async def list_mentions(self, company_key: str) -> list[MentionRecord]:
+    async def list_mentions(self, symbol: str) -> list[MentionRecord]:
         return [
             MentionRecord(
                 video_id=video.id,
@@ -202,7 +202,7 @@ class FakeVideoService:
             if video.extraction and video.extraction.insight
             for company in video.extraction.insight.companies
             # as the repository: by a spelling's key, or by the listing that confirmed it
-            if company_key in (company.key, getattr(video.listings.get(company.key), "symbol", None))
+            if symbol == getattr(video.listings.get(company.key), "symbol", None)
         ]
 
 
@@ -550,7 +550,7 @@ def build_client(
 
 def test_page_shows_company_source_and_version(video_insight: VideoInsight) -> None:
     page = build_client(FakeVideoService([video_insight])).get("/newest").text
-    assert "/companies/SNT.WA" in page
+    assert "/signals/SNT.WA" in page
     assert "watch?v=video1&amp;t=10s" in page
     assert 'aria-label="How this was read"' in page
     assert "claude-real (claude)" in page
@@ -564,20 +564,22 @@ def test_page_shows_company_source_and_version(video_insight: VideoInsight) -> N
 
 def test_newest_shows_only_confirmed_companies_under_their_listings_name(video_insight: VideoInsight) -> None:
     page = build_client(FakeVideoService([video_insight])).get("/newest").text
-    assert '<a href="/companies/SNT.WA">Synektik Spolka Akcyjna</a>' in page
+    assert '<a href="/signals/SNT.WA">Synektik Spolka Akcyjna</a>' in page
     unconfirmed = video_insight.model_copy(update={"listings": {}})
     assert "Synektik" not in build_client(FakeVideoService([unconfirmed])).get("/newest").text
 
 
 def test_company_page_is_headed_by_its_listing(video_insight: VideoInsight) -> None:
-    page = build_client(FakeVideoService([video_insight])).get("/companies/SNT.WA").text
+    page = build_client(FakeVideoService([video_insight])).get("/signals/SNT.WA").text
     assert '<h1>Synektik Spolka Akcyjna <span class="dim">SNT.WA</span></h1>' in page
 
 
 def test_company_page(video_insight: VideoInsight) -> None:
     client = build_client(FakeVideoService([video_insight]))
-    assert "Bought more." in client.get("/companies/SNT.WA").text
-    assert client.get("/companies/NONE").status_code == 404
+    assert "Bought more." in client.get("/signals/SNT.WA").text
+    assert client.get("/signals/NONE").status_code == 404
+    # a spelling is not an address: only the listing's ticker is
+    assert client.get("/signals/synektik").status_code == 404
     mention = client.get("/api/companies/SNT.WA/mentions").json()[0]
     assert (mention["company"]["name"], mention["company"]["key"]) == ("Synektik", "synektik")
     assert mention["listing"]["name"] == "Synektik Spolka Akcyjna"
@@ -751,7 +753,7 @@ def test_second_discovery_is_refused() -> None:
 
 def test_signals_lists_every_company_findable_with_what_it_is() -> None:
     page = build_client(FakeVideoService([])).get("/signals").text
-    assert '<a href="/companies/SNT.WA">Synektik &lt;b&gt;</a>' in page
+    assert '<a href="/signals/SNT.WA">Synektik &lt;b&gt;</a>' in page
     assert '2 bullish <span class="dim">&middot; 1 channel</span>' in page
     assert '<a href="/signals" aria-current="page">Signals</a>' in page
     assert ">Companies</a>" not in page

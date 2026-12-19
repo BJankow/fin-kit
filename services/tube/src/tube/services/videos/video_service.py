@@ -43,25 +43,21 @@ class VideoService:
         """
         return await self._add_extractions(await self._video_repository.list_recent(limit, creator_id))
 
-    async def find_listing(self, company_key: str) -> CompanyProfileRecord | None:
-        """Find the stock listing that confirmed a company.
+    async def find_listing(self, symbol: str) -> CompanyProfileRecord | None:
+        """Find a stock listing that confirmed a company.
 
-        :param company_key: the listing's ticker, or a key as readers wrote it.
-        :returns: the listing's profile, or None when none confirmed it.
+        :param symbol: the listing's ticker, in any case.
+        :returns: the listing's profile, or None when it confirmed none.
         """
-        by_symbol = await self._company_profile_repository.find_by_symbols([company_key.upper()])
-        by_key = await self._company_profile_repository.find_by_keys([company_key.upper(), company_key.casefold()])
-        return next(iter([*by_symbol.values(), *by_key.values()]), None)
+        return (await self._company_profile_repository.find_by_symbols([symbol.upper()])).get(symbol.upper())
 
-    async def list_mentions(self, company_key: str) -> list[MentionRecord]:
-        """List everything said about a company.
+    async def list_mentions(self, symbol: str) -> list[MentionRecord]:
+        """List everything said about a company, under every spelling its listing confirmed.
 
-        :param company_key: the listing's ticker, or a spelling's key (its lower-case name), in any case.
+        :param symbol: the listing's ticker, in any case.
         :returns: mentions, newest first.
         """
-        return await self._extraction_repository.list_mentions(
-            company_key.upper()
-        ) or await self._extraction_repository.list_mentions(company_key.casefold())
+        return await self._extraction_repository.list_mentions(symbol.upper())
 
     async def list_companies(
         self, period: Period = Period.ALL, company_order: CompanyOrder = CompanyOrder.VIDEOS, find: str = ""

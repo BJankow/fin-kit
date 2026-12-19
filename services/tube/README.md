@@ -163,8 +163,8 @@ They are described in [models/](src/tube/db/models/) and created by
   the transcript; a closed box at the bottom says how many were left out and opens to list them,
   each with its name as written and whether it waits for a check or matched no listing. It is a
   list to check, not advice
-- `GET /companies/{company_key}`: everything said about one company, as a page, headed by its
-  listing's name; a listing's ticker gathers the mentions under every spelling it confirmed
+- `GET /signals/{symbol}`: everything said about one company, as a page under the Signals tab,
+  headed by its listing's name; the ticker gathers the mentions under every spelling it confirmed
 - `GET /channels`: the Channels tab, the first on Glance's Sources page, whose tabs are only
   Channels and Jobs; the other pages show only Signals and Newest. Every followed channel, and removed ones that left videos, each with its picture; under
   Videos, how many were discovered, processed and wait (new or on hold); the span from the
@@ -213,7 +213,7 @@ They are described in [models/](src/tube/db/models/) and created by
 - `GET /api/videos`: the newest videos with their results, as the reader wrote them; each company
   carries its `key`, and `listings` gives the stock listing that confirmed each key (keys with none
   are left out), `spellings` the reader's misspellings with the listing's name the pages show
-- `GET /api/companies/{company_key}/mentions`: the same as the company page, as JSON: each mention
+- `GET /api/companies/{symbol}/mentions`: the same as the company page, as JSON: each mention
   as the reader wrote it, with the `listing` that confirmed the company, or null
 - `POST /api/discoveries`: discovers each channel's new videos once, downloads their captions and
   looks up the pictures not looked up for a day; answers when done. Refused with 409 while another

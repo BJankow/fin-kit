@@ -74,7 +74,7 @@
         {% for company in companies %}
         <tr>
           {% set listing = video.listings[company.key] %}
-          <td class="name"><a href="/companies/{{ listing.symbol | urlencode }}">{{ listing.name or company.name }}</a><div class="dim">{{ listing.symbol }}</div></td>
+          <td class="name"><a href="/signals/{{ listing.symbol | urlencode }}">{{ listing.name or company.name }}</a><div class="dim">{{ listing.symbol }}</div></td>
           <td>{{ macros.opinion(company) }}</td>
           <td>{{ macros.details(video.id, company, video.spellings) }}</td>
           <td>{{ macros.risks(video.id, company, video.spellings) }}</td>

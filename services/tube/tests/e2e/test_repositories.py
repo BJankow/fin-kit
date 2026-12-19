@@ -10,7 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from tube.db import Settings
 from tube.db.models import Base
-from tube.enums import Action, Answer, Conviction, ExtractionStatus, HoldingPeriod, Provider, Stance
+from tube.enums import Action, Answer, Conviction, ExtractionStatus, HoldingPeriod, ProfileStatus, Provider, Stance
+from tube.repositories.company_profiles import CompanyProfile, CompanyProfileRepository
 from tube.repositories.creators import CreatorRecord, CreatorRepository
 from tube.repositories.extractions import ExtractionRepository, Producer, StanceCount
 from tube.repositories.videos import NewVideo, VideoRepository
@@ -36,6 +37,23 @@ def run_in_own_database(check: Callable[[async_sessionmaker[AsyncSession]], Awai
             await server.dispose()
 
     asyncio.run(run())
+
+
+def build_listing(symbol: str) -> CompanyProfile:
+    return CompanyProfile(
+        status=ProfileStatus.FOUND,
+        symbol=symbol,
+        name="Synektik Spolka Akcyjna",
+        exchange="WSE",
+        sector=None,
+        industry=None,
+        description=None,
+        currency=None,
+        market_cap=None,
+        beta=None,
+        trailing_pe=None,
+        source="yahoo_finance",
+    )
 
 
 def build_insight(summary: str, ticker: str | None = "SNT.WA") -> Insight:
@@ -108,6 +126,8 @@ def test_rerun_replaces_what_is_shown_but_keeps_the_old_result() -> None:
 
         shown = (await extractions.find_shown(["v", "unknown"]))["v"]
         assert (shown.status, shown.producer.fingerprint) == (ExtractionStatus.DONE, "v2")
+        # mentions are found through the listing that confirmed their spelling
+        await CompanyProfileRepository(sessionmaker).save("synektik", build_listing("SNT.WA"))
         assert [mention.company.summary for mention in await extractions.list_mentions("SNT.WA")] == ["second"]
         async with sessionmaker() as session:
             stored = await session.execute(text("SELECT fingerprint, rejected_quotes FROM extractions ORDER BY id"))

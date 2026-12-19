@@ -229,14 +229,14 @@ class ExtractionRepository:
             )
             return {row.video_id: self._to_record(row) for row in rows}
 
-    async def list_mentions(self, company_key: str) -> list[MentionRecord]:
-        """List what current results say about a company, under any key a confirmed listing gathers.
+    async def list_mentions(self, symbol: str) -> list[MentionRecord]:
+        """List what current results say about a company, under every key its listing confirmed.
 
-        :param company_key: confirmed ticker, or a spelling's key: its lower-case name.
+        :param symbol: the confirmed listing's ticker.
         :returns: mentions, newest video first.
         """
         keys_of_listing = select(CompanyProfileRow.company_key).where(
-            CompanyProfileRow.symbol == company_key, CompanyProfileRow.status == ProfileStatus.FOUND
+            CompanyProfileRow.symbol == symbol, CompanyProfileRow.status == ProfileStatus.FOUND
         )
         # its own name, so the subquery above does not correlate with it
         listing_row = aliased(CompanyProfileRow)
@@ -249,7 +249,7 @@ class ExtractionRepository:
                 .outerjoin(listing_row, self._confirms(listing_row))
                 .where(
                     ExtractionRow.is_current,
-                    or_(MentionRow.company_key == company_key, MentionRow.company_key.in_(keys_of_listing)),
+                    MentionRow.company_key.in_(keys_of_listing),
                 )
                 .order_by(VideoRow.published_at.desc())
             )

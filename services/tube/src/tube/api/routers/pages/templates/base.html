@@ -139,7 +139,7 @@
   <a href="/channels" {% if path.startswith("/channels") %}aria-current="page"{% endif %}>Channels</a>
   <a href="/jobs" {% if path == "/jobs" %}aria-current="page"{% endif %}>Jobs</a>
   {% else %}
-  <a href="/signals" {% if path == "/signals" or path.startswith("/companies/") %}aria-current="page"{% endif %}>Signals</a>
+  <a href="/signals" {% if path.startswith("/signals") %}aria-current="page"{% endif %}>Signals</a>
   <a href="/newest" {% if path == "/newest" %}aria-current="page"{% endif %}>Newest</a>
   {% endif %}
   {# a new tab: inside Glance the docs would be squeezed into Tube's box #}

@@ -79,7 +79,7 @@
     {% set latest = company_signal.latest_price %}
     {% set currency = company.profile.currency if company.profile and company.profile.currency else "" %}
     <tr data-find="{{ find_words(company) }}">
-      <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.shown_name }}</a>
+      <td class="name"><a href="/signals/{{ company.key | urlencode }}">{{ company.shown_name }}</a>
         <span class="peek info" tabindex="0" aria-label="About {{ company.shown_name }}, its price and videos">
           {{ info_icon }}
           <span class="pop opinions-pop">
@@ -150,7 +150,7 @@
     {% for company_signal in quiet %}
     {% set company = company_signal.company %}
     <tr data-find="{{ find_words(company) }}">
-      <td class="name"><a href="/companies/{{ company.key | urlencode }}">{{ company.shown_name }}</a>
+      <td class="name"><a href="/signals/{{ company.key | urlencode }}">{{ company.shown_name }}</a>
         <span class="peek info" tabindex="0" aria-label="About {{ company.shown_name }}">{{ info_icon }}<span class="pop opinions-pop">{{ about(company) }}</span></span>
         <div class="dim">{{ company.shown_ticker or "" }}</div></td>
       <td>{{ macros.opinions(company) }}</td>

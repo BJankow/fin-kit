@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% import "macros.html" as macros %}
-{% block title %}{{ company_key }}{% endblock %}
+{% block title %}{{ symbol }}{% endblock %}
 {% block content %}
 {% if mentions %}
-{#- a reader's spelling only until a listing confirms the company -#}
-<h1>{{ listing.name if listing and listing.name else mentions[0].company.name }} <span class="dim">{{ listing.symbol if listing else mentions[0].company.ticker or "" }}</span></h1>
+{#- mentions come only through a listing, so it is there -#}
+<h1>{{ listing.name or mentions[0].company.name }} <span class="dim">{{ listing.symbol }}</span></h1>
 {% for mention in mentions %}
 <article>
   <h2><a href="https://www.youtube.com/watch?v={{ mention.video_id }}" target="_blank" rel="noopener">{{ mention.video_title }}</a></h2>
@@ -14,5 +14,5 @@
   <div class="dim">Risks named</div>{{ macros.risks(mention.video_id, mention.company, spellings) }}
 </article>
 {% endfor %}
-{% else %}<p>Nobody mentioned {{ company_key }} yet.</p>{% endif %}
+{% else %}<p>Nobody mentioned {{ symbol }} yet.</p>{% endif %}
 {% endblock %}
