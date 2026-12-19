@@ -107,6 +107,8 @@ Processing runs may overlap: a run by hand next to the hourly one, or two by han
 - `mentions`: one row per company in each reading, for searching by company
 - `prices`: daily closing prices of the listings that confirmed a company, as traded and adjusted
   for splits and dividends (for returns), from a week before the company's first mention on
+- `lookups`: what Yahoo Finance's search, Wikidata and OpenFIGI answered the company checker, by
+  question, kept a month so other spellings of a company and later checks do not ask again
 
 They are described in [models/](src/tube/db/models/) and created by
 [migrations/](src/tube/db/migrations/versions/).
@@ -257,13 +259,18 @@ They are described in [models/](src/tube/db/models/) and created by
   - `POST /api/videos/{video_id}/failures`: records a reading with no usable answer; after a few,
     the video stops waiting for that reader
 - For a company checker, such as Windmill's `f/jobs/check_companies`, which looks each company up
-  on Yahoo Finance:
+  on Wikidata, Yahoo Finance and OpenFIGI:
   - `GET /api/companies/profiles/waiting?limit=...`: companies with no profile, one older than a
     month, or no listing found for a week (a misheard name a later reading may spell right), with
     what the newest video says about each and the listing confirmed before, if any, so a refresh
     skips the search; the most mentioned first
   - `PUT /api/companies/{company_key}/profile`: stores the listing's profile, or `not_found` when
     no listing matched; the company then stays out of the Companies tab until checked again
+  - `GET /api/lookups/{source}?query=...`: a public service's kept answer to that question, if
+    less than a month old, else 404; `source` is `yahoo_search`, `wikidata_listings` or
+    `openfigi_search`
+  - `PUT /api/lookups/{source}?query=...`: keeps an answer (`{"answer": ...}`), replacing the one
+    before
 - For a price fetcher, such as Windmill's `f/jobs/fetch_prices`:
   - `GET /api/prices/waiting`: confirmed listings with days missing, each with the first day to
     fetch: a week before the company's first mention when none are stored, else the newest day

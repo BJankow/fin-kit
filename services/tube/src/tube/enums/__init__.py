@@ -6,6 +6,7 @@ from .discovery_step import DiscoveryStep
 from .extraction_status import ExtractionStatus
 from .holding_period import HoldingPeriod
 from .job_state import JobState
+from .lookup_source import LookupSource
 from .period import Period
 from .profile_status import ProfileStatus
 from .provider import Provider
@@ -24,6 +25,7 @@ __all__ = [
     "ExtractionStatus",
     "HoldingPeriod",
     "JobState",
+    "LookupSource",
     "Period",
     "ProfileStatus",
     "Provider",
