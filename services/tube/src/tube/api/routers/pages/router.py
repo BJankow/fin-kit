@@ -57,15 +57,6 @@ def build_router(
         claimed = await video_service.list_claimed()
         return templates.TemplateResponse(request, "insights.html", {"videos": videos, "claimed": claimed})
 
-    @router.get("/companies")
-    async def show_companies(period: Period = Period.QUARTER) -> RedirectResponse:
-        """Send an old link to the Companies tab on to Signals, which now lists every company.
-
-        :param period: counts only videos published within it, kept in the link.
-        :returns: the redirect.
-        """
-        return RedirectResponse(f"/signals?period={period}")
-
     @router.get("/signals")
     async def show_signals(request: Request, period: Period = Period.QUARTER) -> HTMLResponse:
         """Show every company with its opinions: those with a signal first, set against their prices.
@@ -142,13 +133,5 @@ def build_router(
         """
         job_list = await job_service.list_jobs()
         return templates.TemplateResponse(request, "jobs.html", {"job_list": job_list})
-
-    @router.get("/settings")
-    async def show_settings() -> RedirectResponse:
-        """Lead the old Settings tab to Channels, where channels are now added and removed.
-
-        :returns: the redirect.
-        """
-        return RedirectResponse("/channels")
 
     return router

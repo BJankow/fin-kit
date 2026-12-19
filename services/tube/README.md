@@ -163,8 +163,6 @@ They are described in [models/](src/tube/db/models/) and created by
   the transcript; a closed box at the bottom says how many were left out and opens to list them,
   each with its name as written and whether it waits for a check or matched no listing. It is a
   list to check, not advice
-- `GET /companies`: the old Companies tab, now part of Signals; it redirects there, keeping
-  `?period=`
 - `GET /companies/{company_key}`: everything said about one company, as a page, headed by its
   listing's name; a listing's ticker gathers the mentions under every spelling it confirmed
 - `GET /channels`: the Channels tab, the first on Glance's Sources page, whose tabs are only
@@ -186,7 +184,8 @@ They are described in [models/](src/tube/db/models/) and created by
   there is nothing for them to take. Process's number is capped at how many wait: typing more sets
   it to that.
   Tube only asks LM Studio which models it holds (`LM_STUDIO_URL`); running them stays Windmill's
-  job
+  job. A channel's picture is shown from YouTube's address, which each discovery looks up again
+  once a day, since it changes with the picture; a new channel's shows after the next discovery
 - `GET /channels/{channel_id}`: one channel's newest videos, listed as on the Newest tab; the
   channel's name in a video's dim line opens it too
 - `GET /jobs`: the Jobs tab: the jobs going now, each with its start, how far it got and what it was
@@ -197,9 +196,6 @@ They are described in [models/](src/tube/db/models/) and created by
   the run that saved it; then the one it holds now, reading or waiting for the graphics card while
   another run's reader holds it; then how many it has yet to claim. It reloads itself every 15
   seconds while a job goes
-- `GET /settings`: the old Settings tab, now part of Channels; it redirects there. A channel's
-  picture is shown from YouTube's address, which each discovery looks up again once a day, since it changes with the picture;
-  a new channel's shows after the next discovery
 - `GET /docs`: the API's documentation, which FastAPI writes; the API link after the tabs opens it
 - `GET /api/processing`: the processing part of the Channels tab, as JSON
 - `POST /api/processing` with `{"limit": N}`, or `{}` for every video waiting, and the header

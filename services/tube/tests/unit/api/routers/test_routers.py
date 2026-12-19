@@ -671,8 +671,6 @@ def test_channels_page_lists_the_channels_and_adds_and_removes_them() -> None:
     assert 'data-unfollow="UC1"' in channels_page
     assert 'data-unfollow="UC0"' not in channels_page
     assert "costs money" not in channels_page
-    response = client.get("/settings", follow_redirects=False)
-    assert response.headers["location"] == "/channels"
 
 
 def test_each_glance_page_shows_only_its_own_tabs() -> None:
@@ -773,14 +771,12 @@ def test_an_opinion_chip_opens_its_videos_at_the_moment_said() -> None:
     assert "Creator &middot; 28 Nov 2026 &middot; at 2:05" in page
 
 
-def test_signals_marks_its_period_and_the_old_companies_tab_leads_there() -> None:
+def test_signals_marks_its_period() -> None:
     fake_video_service = FakeVideoService([])
     client = build_client(fake_video_service)
     page = client.get("/signals").text
     assert fake_video_service.period == Period.QUARTER
     assert 'aria-current="true">3 months</a>' in page
-    response = client.get("/companies", params={"period": "all"}, follow_redirects=False)
-    assert response.headers["location"] == "/signals?period=all"
     assert client.get("/signals", params={"period": "decade"}).status_code == 422
 
 
