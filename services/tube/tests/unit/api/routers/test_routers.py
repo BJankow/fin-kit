@@ -396,7 +396,20 @@ class FakeSignalService:
                 signals=[Signal.CHEAPER_THAN_PRAISED],
                 horizon=HoldingPeriod.LONG,
                 flags=[RiskFlag.ONE_VOICE],
-            )
+            ),
+            CompanySignal(
+                company=company_record.model_copy(update={"key": "QUIET", "name": "Quiet Corp", "profile": None}),
+                prices=prices,
+                call_prices={},
+                marks={},
+                praised_price=None,
+                newest_score=1,
+                older_score=None,
+                change_since_praised=None,
+                signals=[],
+                horizon=None,
+                flags=[],
+            ),
         ]
 
 
@@ -847,6 +860,13 @@ def test_signals_page_shows_the_change_since_praised_its_signal_and_its_risks() 
     assert "Why I buy &lt;b&gt;" in page
     assert 'aria-label="Bullish videos about' in page
     assert "100.00 ÷ 120.00 \u2212 1 = -16.7%" in page
+
+
+def test_signals_page_lists_only_companies_with_a_signal_and_sends_the_rest_to_companies() -> None:
+    page = build_client(FakeVideoService([])).get("/signals?period=year").text
+    assert "Quiet Corp" not in page
+    assert '1 other company with opinions but no signal: on <a href="/companies?period=year">Companies</a>.' in page
+    assert '<span class="tag none">0 bearish</span>' in page
 
 
 def test_channels_page_shows_processing_the_queue_the_loaded_model_and_a_failing_reader() -> None:

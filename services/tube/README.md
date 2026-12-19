@@ -145,8 +145,9 @@ They are described in [models/](src/tube/db/models/) and created by
   The links keep the search words (`?find=`)
 - `GET /companies/{company_key}`: everything said about one company, as a page, headed by its
   listing's name; a listing's ticker gathers the mentions under every spelling it confirmed
-- `GET /signals`: the Signals tab, the first one, the companies of the Companies tab (same `?period=`, 3 months by
-  default) with what the price did since the videos praised them. The price at a call is the
+- `GET /signals`: the Signals tab, the first one, the companies of the Companies tab that have a signal (same
+  `?period=`, 3 months by default) with what the price did since the videos praised them; a line under
+  the list counts the rest and links to Companies. Opinions show as on Companies. The price at a call is the
   adjusted close of the day the video came out, or the last trading day before it. The change
   compares the newest close with the mean of the bullish calls' prices. Code, not the model, sets
   the signals:
@@ -156,8 +157,8 @@ They are described in [models/](src/tube/db/models/) and created by
   - opinion turning: the newest video scores at least half a step below the older ones' mean
     (bullish 1, neutral 0, bearish -1)
 
-  An ⓘ in each row shows the change and each signal check worked out with its numbers. Signals
-  sort first, the biggest drop first; then the best opinion. Horizon is the holding
+  An ⓘ in each row shows the change and each signal check worked out with its numbers. Cheaper than
+  praised comes first, the biggest drop first; then opinion turning, then ran up. Horizon is the holding
   period the bullish and bearish videos state most often. Risks flag one voice (one channel
   only), a creator paid by the company, and big swings (beta above 1.5), next to how many risks
   the videos named. Pointing at a company shows its price line since a week before the first

@@ -12,8 +12,8 @@
     ("", "Confirmed by a stock listing."),
     ("ⓘ", "its price line since a week before the first video counted, a dot per video in the colour of its view, and each video with its price that day."),
   ]),
-  ("Views", [
-    ("", "How many videos take each view, and from how many channels. Point at a view for its videos."),
+  ("Opinions", [
+    ("", "How many videos take each view, and from how many channels: five bullish videos from one creator are one voice. Point at a view for its videos."),
   ]),
   ("Since praised", [
     ("Since praised", "= newest close ÷ praised price − 1"),
@@ -42,7 +42,10 @@
   <div class="period">Videos from
     {% for each_period in periods %}<a href="?period={{ each_period }}" {% if each_period == period %}aria-current="true"{% endif %}>{{ period_labels[each_period] }}</a>{% endfor %}
   </div>
-  {% if company_signals %}
+  {#- only what has a signal: the rest is on Companies, so this stays a short list to look at -#}
+  {% set flagged = company_signals | selectattr("signals") | list %}
+  {% set quiet = company_signals | length - flagged | length %}
+  {% if flagged %}
   <table>
     <thead><tr>
       {% for heading, meaning in columns %}
@@ -50,7 +53,7 @@
       {% endfor %}
     </tr></thead>
     <tbody>
-    {% for company_signal in company_signals %}
+    {% for company_signal in flagged %}
     {% set company = company_signal.company %}
     {% set latest = company_signal.latest_price %}
     {% set currency = company.profile.currency if company.profile and company.profile.currency else "" %}
@@ -69,13 +72,7 @@
           </span>
         </span>
         <div class="dim">{{ company.shown_ticker or "" }}</div></td>
-      <td>
-        {%- for stance in ["bullish", "bearish", "neutral"] if company.stances.get(stance) %}
-        {%- set tag %}<span class="tag {{ stance }}">{{ company.stances[stance].videos }} {{ stance }}</span>{% endset %}
-        {{ macros.opinion_chip(company, stance, tag) }}
-        {%- endfor %}
-        <div class="dim">{{ company.creators }} channel{{ "s" if company.creators != 1 }}</div>
-      </td>
+      <td>{{ macros.opinions(company) }}</td>
       {% set change = company_signal.change_since_praised %}
       {% set bullish = company.stances.get("bullish").videos if company.stances.get("bullish") else 0 %}
       {% set bearish = company.stances.get("bearish").videos if company.stances.get("bearish") else 0 %}
@@ -117,7 +114,9 @@
     {% endfor %}
     </tbody>
   </table>
+  {% elif company_signals %}<p class="dim">No company has a signal{% if period != "all" %} in videos from the last {{ period_labels[period] }}{% endif %}.</p>
   {% elif period == "all" %}<p class="dim">No confirmed company has an opinion yet.</p>
   {% else %}<p class="dim">No confirmed company has an opinion in videos from the last {{ period_labels[period] }}.</p>{% endif %}
+  {% if quiet %}<p class="dim">{{ quiet }} other compan{{ "ies" if quiet != 1 else "y" }} with opinions but no signal: on <a href="/companies?period={{ period }}">Companies</a>.</p>{% endif %}
 </article>
 {% endblock %}
