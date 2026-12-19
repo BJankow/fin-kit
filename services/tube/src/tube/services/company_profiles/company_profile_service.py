@@ -1,6 +1,11 @@
 from datetime import UTC, datetime, timedelta
 
-from tube.repositories.company_profiles import CompanyProfile, CompanyProfileRepository, CompanyToProfile
+from tube.repositories.company_profiles import (
+    CompanyProfile,
+    CompanyProfileRepository,
+    CompanyToProfile,
+    ConfirmedSpelling,
+)
 
 # companies change slowly; a month keeps sector and market value close without asking every hour
 _PROFILE_LIFETIME = timedelta(days=30)
@@ -28,6 +33,13 @@ class CompanyProfileService:
         return await self._company_profile_repository.list_waiting(
             found_before=now - _PROFILE_LIFETIME, not_found_before=now - _NOT_FOUND_LIFETIME, limit=limit
         )
+
+    async def list_confirmed(self) -> list[ConfirmedSpelling]:
+        """List every spelling a stock listing confirmed, for a checker to reuse on another spelling.
+
+        :returns: the spellings with their listing's ticker.
+        """
+        return await self._company_profile_repository.list_confirmed()
 
     async def save(self, company_key: str, company_profile: CompanyProfile) -> None:
         """Store a company's profile, replacing the one before.

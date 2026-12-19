@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Query, status
 
-from tube.repositories.company_profiles import CompanyProfile, CompanyToProfile
+from tube.repositories.company_profiles import CompanyProfile, CompanyToProfile, ConfirmedSpelling
 from tube.services.company_profiles import CompanyProfileService
 
 
@@ -23,6 +23,15 @@ def build_router(company_profile_service: CompanyProfileService) -> APIRouter:
         :returns: the companies, the most mentioned first.
         """
         return await company_profile_service.list_waiting(limit)
+
+    @router.get("/confirmed")
+    async def list_confirmed() -> list[ConfirmedSpelling]:
+        """List every spelling a stock listing confirmed, so a checker can reuse it for the same name spelled apart.
+
+        \f
+        :returns: the spellings with their listing's ticker.
+        """
+        return await company_profile_service.list_confirmed()
 
     # :path, as a key is a name and may hold a slash ("60/40"), which the server decodes before routing
     @router.put("/{company_key:path}", status_code=status.HTTP_204_NO_CONTENT)

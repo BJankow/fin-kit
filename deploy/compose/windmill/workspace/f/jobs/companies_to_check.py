@@ -82,13 +82,19 @@ def main(limit: int = 20) -> dict[str, Any]:
     """
     with urllib.request.urlopen(f"http://tube:8000/api/profiles/waiting?limit={limit}", timeout=30) as response:
         waiting = json.load(response)
-    return {"companies": [check(company) for company in waiting]}
+    with urllib.request.urlopen("http://tube:8000/api/profiles/confirmed", timeout=30) as response:
+        confirmed = json.load(response)
+    symbols_by_letters: dict[str, set[str]] = {}
+    for spelling in confirmed:
+        symbols_by_letters.setdefault(letters(spelling["key"]), set()).add(spelling["symbol"])
+    return {"companies": [check(company, symbols_by_letters) for company in waiting]}
 
 
-def check(company: dict[str, Any]) -> dict[str, Any]:
+def check(company: dict[str, Any], symbols_by_letters: dict[str, set[str]]) -> dict[str, Any]:
     """Find a company's possible listings and pick one when only one company matches its name.
 
     :param company: key, name, ticker, summary and the listing confirmed before, as Tube gives them.
+    :param symbols_by_letters: the tickers of the spellings confirmed so far, by their letters.
     :returns: the company with `candidates`, `symbol` (None when not picked) and `needs_choice`.
     """
     if company["symbol"]:
@@ -99,6 +105,12 @@ def check(company: dict[str, Any]) -> dict[str, Any]:
         # Wikidata knows the name, or another name, of one listed company: no doubt is left for a model to weigh
         listing = home_listing(known, company["ticker"])
         return {**company, "candidates": known, "symbol": listing["symbol"], "needs_choice": False, "found_by": "wikidata"}
+    # "Cyberfolks" is "cyber folks", confirmed before, though no search finds it written as one word. Only the same
+    # letters: legal words count here, so "ING" never takes "ING Group"'s listing. The checker still compares it
+    # with what the video says, as it does a match by name
+    reused = symbols_by_letters.get(letters(company["name"]), set())
+    if len(reused) == 1 and (listings := verified(sorted(reused))):
+        return {**company, "candidates": listings, "symbol": listings[0]["symbol"], "needs_choice": True, "found_by": "spelling"}
     candidates = search(company["name"], company["ticker"])
     matching = [candidate for candidate in candidates if same_company(company["name"], candidate)]
     if not matching:
@@ -417,6 +429,16 @@ def similar(said: str, listed: str) -> bool:
     :returns: True when they differ by about one letter in eight or less.
     """
     return difflib.SequenceMatcher(None, said, listed).ratio() >= SIMILAR_ENOUGH
+
+
+def letters(name: str) -> str:
+    """Write a name as its letters and digits only, so spellings apart only by spaces, signs or accents read the same.
+
+    :param name: a company name.
+    :returns: its plain lower-case letters and digits, such as "cyberfolks" for "Cyber-Folks" and "cyber_Folks".
+    """
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().casefold()
+    return re.sub(r"[^a-z0-9]", "", plain)
 
 
 def joined(name: str) -> str:

@@ -26,7 +26,7 @@ from tube.enums import (
     Stance,
     WaitingScope,
 )
-from tube.repositories.company_profiles import CompanyProfile, CompanyProfileRecord, CompanyToProfile
+from tube.repositories.company_profiles import CompanyProfile, CompanyProfileRecord, CompanyToProfile, ConfirmedSpelling
 from tube.repositories.creators import CreatorRecord, CreatorSummary
 from tube.repositories.extractions import (
     CompanyRecord,
@@ -434,6 +434,9 @@ class FakeCompanyProfileService:
             :limit
         ]
 
+    async def list_confirmed(self) -> list[ConfirmedSpelling]:
+        return [ConfirmedSpelling(key="cyber folks", symbol="CBF.WA")]
+
     async def save(self, company_key: str, company_profile: CompanyProfile) -> None:
         self.saved[company_key] = company_profile
 
@@ -811,6 +814,7 @@ def test_profiles_are_listed_for_a_fetcher_and_saved() -> None:
     # a key is a name, and a name may hold a slash
     assert client.put("/api/profiles/lifestrategy%2060%2F40", json=synektik_profile).status_code == 204
     assert fake_company_profile_service.saved["lifestrategy 60/40"].symbol == "SNT.WA"
+    assert client.get("/api/profiles/confirmed").json() == [{"key": "cyber folks", "symbol": "CBF.WA"}]
 
 
 def test_a_confirmed_company_shows_the_listing_and_its_source() -> None:

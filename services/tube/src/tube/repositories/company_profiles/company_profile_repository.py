@@ -8,7 +8,7 @@ from sqlalchemy.orm import aliased
 from tube.db.models import CompanyProfileRow, ExtractionRow, MentionRow, VideoRow
 from tube.enums import ProfileStatus
 
-from .schemas import CompanyProfile, CompanyProfileRecord, CompanyToProfile
+from .schemas import CompanyProfile, CompanyProfileRecord, CompanyToProfile, ConfirmedSpelling
 
 
 class CompanyProfileRepository:
@@ -70,6 +70,19 @@ class CompanyProfileRepository:
                 row.company_key: CompanyProfileRecord.model_validate(row, from_attributes=True)
                 for row in company_profile_rows
             }
+
+    async def list_confirmed(self) -> list[ConfirmedSpelling]:
+        """List every spelling a stock listing confirmed.
+
+        :returns: the spellings with their listing's ticker, by spelling.
+        """
+        async with self._async_sessionmaker() as session:
+            rows = await session.execute(
+                select(CompanyProfileRow.company_key, CompanyProfileRow.symbol)
+                .where(CompanyProfileRow.status == ProfileStatus.FOUND)
+                .order_by(CompanyProfileRow.company_key)
+            )
+            return [ConfirmedSpelling(key=company_key, symbol=symbol) for company_key, symbol in rows if symbol]
 
     async def list_waiting(
         self, found_before: datetime, not_found_before: datetime, limit: int
