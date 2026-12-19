@@ -39,30 +39,63 @@ Pick the listing of the company the creator meant.
 - Write the reason first, then the symbol.
 """
 
+# the rules sit here, not only in the schema: the local server holds the answer to the schema's shape, but
+# the model never reads its descriptions, and with only those it answered "different" on every point
 FIT_INSTRUCTIONS = """\
 A creator talked about a company in a video, and a stock listing was matched to it by name.
-Say whether the listing is that company, judging by what it does, not by its name:
+Check whether the listing can be that company.
 
-- contradicts: what the video says describes another business, another country, or another kind
-  of security than the listing (a hardware distributor against a bank, a company against a fund
-  named after it);
-- fits: what the video says agrees with the listing;
-- unclear: the video says too little about the company to tell.
+1. video_says: in a few words, what the video says the company is or does, and where; "nothing"
+   when it says nothing about that.
+2. listing_says: in a few words, what the listing's description says it does, and where.
+3. Compare them on three points, each "same", "different" or "unclear":
+   - country: "different" only when the video places the company in another country than the
+     listing. When the video does not say where, "unclear".
+   - business: "different" only when the two cannot be one company, such as a bank against a
+     software maker. A product, a brand, a subsidiary, a distributor of another firm's goods or one
+     part of the listing's business counts as "same".
+   - security: "different" only when one side is a company and the other a fund, ETF or index
+     named after it. Two companies are "same".
 
-Write the reason first, then the verdict.
+Most matches by name are right: answer "different" only on a clear clash, never on a missing detail.
 """
 
+SAME, DIFFERENT, UNCLEAR = "same", "different", "unclear"
+# a short note per side, so the model states the evidence instead of arguing towards a verdict: an 800-character
+# reason once wandered off to another company's name, ran out and ended on "contradicts" for Synektik
+NOTE_LENGTH = 300
+COMPARISON = {"enum": [SAME, DIFFERENT, UNCLEAR]}
 FIT_SCHEMA = {
     "type": "object",
     "properties": {
-        "reason": {
+        "video_says": {
             "type": "string",
-            "maxLength": REASON_LENGTH,
-            "description": "What the video says the company does, against the listing's country, industry and business.",
+            "maxLength": NOTE_LENGTH,
+            "description": "What the video says the company is or does, and where; 'nothing' when it says nothing.",
         },
-        "fit": {"enum": ["fits", CONTRADICTS, "unclear"], "description": "The verdict the reason leads to."},
+        "listing_says": {
+            "type": "string",
+            "maxLength": NOTE_LENGTH,
+            "description": "What the listing's description says it does, and where it is based.",
+        },
+        "country": {
+            **COMPARISON,
+            "description": "different only when the video places the company in another country than the listing.",
+        },
+        "business": {
+            **COMPARISON,
+            "description": (
+                "different only when the businesses cannot be one company, such as a bank against a software maker. "
+                "A product, a brand, a subsidiary, a distributor of another firm's goods or a part of the listing's "
+                "business is the same."
+            ),
+        },
+        "security": {
+            **COMPARISON,
+            "description": "different when one side is a company and the other a fund, ETF or index named after it.",
+        },
     },
-    "required": ["reason", "fit"],
+    "required": ["video_says", "listing_says", "country", "business", "security"],
     "additionalProperties": False,
 }
 
@@ -100,10 +133,23 @@ def main(server: customai, model: str, company: dict[str, Any], reasoning_effort
         pick = choose(server, model, company, reasoning_effort)
     if pick["symbol"] is None:
         return {**pick, "fit": None}
-    fit = ask(server, model, reasoning_effort, FIT_INSTRUCTIONS, describe_fit(company, fetch(pick["symbol"])), FIT_SCHEMA)
+    answer = ask(server, model, reasoning_effort, FIT_INSTRUCTIONS, describe_fit(company, fetch(pick["symbol"])), FIT_SCHEMA)
+    fit = {**answer, "fit": verdict(answer)}
     # unclear passes: the name already matched, and a short mention says too little to reject on
     symbol = None if fit["fit"] == CONTRADICTS else pick["symbol"]
     return {**pick, "symbol": symbol, "fit": fit, "model_returned": fit["model_returned"]}
+
+
+def verdict(answer: dict[str, Any]) -> str:
+    """Decide from the model's three comparisons whether the listing is the company.
+
+    :param answer: the fit check's answer.
+    :returns: contradicts when any point differs; fits when all are the same; else unclear.
+    """
+    points = [answer["country"], answer["business"], answer["security"]]
+    if DIFFERENT in points:
+        return CONTRADICTS
+    return "fits" if all(point == SAME for point in points) else UNCLEAR
 
 
 def choose(server: customai, model: str, company: dict[str, Any], reasoning_effort: str) -> dict[str, Any]:

@@ -1,10 +1,19 @@
-"""Finds the stock listings that may be each company Tube is waiting on, and picks one where the name leaves no doubt."""
+"""Finds the stock listings that may be each company Tube is waiting on, and picks one where the name leaves no doubt.
+
+Wikidata first: it knows other names (PKO BP, Pekao, PZU) and which listing is whose. Then Yahoo Finance by name,
+then OpenFIGI for Warsaw, which lists every share there but by official name only. Yahoo's symbol is what is saved:
+its prices and descriptions are what Tube shows.
+"""
 
 import difflib
 import json
 import re
+import time
 import unicodedata
+import urllib.error
+import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from typing import Any
 
 import yfinance
@@ -21,6 +30,44 @@ SECONDARY_EXCHANGES = {"Berlin", "Dusseldorf Stock Exchange", "Frankfurt", "Hamb
 # "Synectik" heard for Synektik scores 0.88; unrelated short names stay well below
 SIMILAR_ENOUGH = 0.85
 SHORTEST_PREFIX = 4
+# Wikimedia asks every client to name itself
+USER_AGENT = "fin-kit/1.0 (self-hosted; company listing check)"
+# Wikidata's stock exchanges, by item, with the suffix Yahoo gives their symbols; a listing elsewhere is left out
+WIKIDATA_EXCHANGES = {
+    "Q13677": "", "Q82059": "", "Q1930860": "",  # New York, Nasdaq, OTC Markets
+    "Q59551": ".WA", "Q151139": ".DE", "Q171240": ".L", "Q2385849": ".PA", "Q478720": ".AS", "Q1146518": ".BR",
+    "Q936563": ".MI", "Q617426": ".MC", "Q661834": ".SW", "Q909158": ".OL", "Q1019992": ".ST", "Q1019983": ".CO",
+    "Q581755": ".HE", "Q1752646": ".PR", "Q217475": ".T", "Q496672": ".HK", "Q517750": ".SZ", "Q739514": ".SS",
+    "Q495364": ".KS", "Q548621": ".TW", "Q732670": ".AX", "Q818723": ".TO", "Q796297": ".SA", "Q638740": ".NS",
+    "Q1507974": ".TA",
+}  # fmt: skip
+# its statements: P414 stock exchange, with P249 ticker and P582 end time as qualifiers
+STOCK_EXCHANGE, TICKER, ENDED = "P414", "P249", "P582"
+TUBE_LOOKUPS = "http://tube:8000/api/lookups"
+
+
+class Pacer:
+    """Spaces the calls to one public service, so a run stays under its limit."""
+
+    def __init__(self, pause_s: float) -> None:
+        """Create the pacer.
+
+        :param pause_s: seconds at least between two calls.
+        """
+        self._pause_s = pause_s
+        self._called_at = 0.0
+
+    def wait(self) -> None:
+        """Wait until the next call may go out."""
+        time.sleep(max(0.0, self._called_at + self._pause_s - time.monotonic()))
+        self._called_at = time.monotonic()
+
+
+# Wikidata turned bursts away with 429; OpenFIGI without a key answers about 5 searches a minute
+WIKIDATA_PACER = Pacer(1.0)
+OPENFIGI_PACER = Pacer(13.0)
+# answers already had in this run: spellings of one company ask the same questions
+_answers: dict[tuple[str, str], Any] = {}
 
 
 def main(limit: int = 20) -> dict[str, Any]:
@@ -44,8 +91,17 @@ def check(company: dict[str, Any]) -> dict[str, Any]:
     if company["symbol"]:
         # a refresh: the listing was confirmed before, only its numbers are fetched again
         return {**company, "candidates": [], "needs_choice": False}
+    known = wikidata_listings(company["name"])
+    if known:
+        # Wikidata knows the name, or another name, of one listed company: no doubt is left for a model to weigh
+        listing = home_listing(known, company["ticker"])
+        return {**company, "candidates": known, "symbol": listing["symbol"], "needs_choice": False, "found_by": "wikidata"}
     candidates = search(company["name"], company["ticker"])
     matching = [candidate for candidate in candidates if same_company(company["name"], candidate["name"])]
+    if not matching:
+        # Yahoo's search misses some official names: OpenFIGI lists every Warsaw share by its official name
+        candidates = merge(candidates, openfigi_listings(company["name"]))
+        matching = [candidate for candidate in candidates if same_company(company["name"], candidate["name"])]
     # a misheard name finds nothing whole; its beginning often still finds the company
     for prefix in prefixes(company["name"]):
         if matching:
@@ -74,7 +130,171 @@ def check(company: dict[str, Any]) -> dict[str, Any]:
         # A name match the reader's ticker does not back may be a namesake ("Synectis" found Synectics plc,
         # not Synektik): the checker then compares what the video says the company does with the listing's
         "needs_choice": symbol is None or not ticker_agrees(symbol, company["ticker"]),
+        "found_by": "yahoo",
     }
+
+
+def wikidata_listings(name: str) -> list[dict[str, str]]:
+    """Find the listings of the one listed company Wikidata knows by this name or another name.
+
+    :param name: the company's name, as the reader wrote it.
+    :returns: its listings that Yahoo knows, in Yahoo's form; empty when no listed company, or more than one,
+        answers to the name, or Wikidata does not answer.
+    """
+    try:
+        symbols_by_item = cached("wikidata_listings", name, lambda: ask_wikidata(name))
+    except (urllib.error.URLError, KeyError, ValueError) as error:
+        # Wikidata is a shortcut: without it, Yahoo and the model still decide
+        print(f"Wikidata gave no answer for {name!r}: {error}")
+        return []
+    # "Apple" is a fruit and a company; only listed items count, and two listed ones leave the doubt open
+    if len(symbols_by_item) != 1:
+        return []
+    return verified(next(iter(symbols_by_item.values())))
+
+
+def ask_wikidata(name: str) -> dict[str, list[str]]:
+    """Ask Wikidata which items answer to a name, and where each is listed; two requests in all.
+
+    :param name: the company's name, as the reader wrote it.
+    :returns: Yahoo symbols by item, for the items listed on an exchange Yahoo covers.
+    """
+    search = {"action": "wbsearchentities", "search": name, "language": "en", "type": "item", "limit": 7}
+    hits = call_wikidata(search)["search"]
+    # a whole name or other name only: "PZU" is the alias PZU, not any longer name that begins with it
+    items = list(dict.fromkeys(hit["id"] for hit in hits if words(hit["match"]["text"]) == words(name)))
+    if not items:
+        return {}
+    # the API, not the query service: that one slows to a request a minute whenever it is overloaded
+    entities = call_wikidata({"action": "wbgetentities", "ids": "|".join(items), "props": "claims"})["entities"]
+    symbols_by_item = {
+        item: sorted({symbol for statement in entity.get("claims", {}).get(STOCK_EXCHANGE, []) if (symbol := current_listing(statement))})
+        for item, entity in entities.items()
+    }
+    return {item: symbols for item, symbols in symbols_by_item.items() if symbols}
+
+
+def call_wikidata(params: dict[str, Any]) -> Any:
+    """Call Wikidata's API, paced, waiting once as long as it asks when it turns a call away.
+
+    :param params: the API's parameters, without the format.
+    :returns: the answer.
+    """
+    url = f"https://www.wikidata.org/w/api.php?{urllib.parse.urlencode({**params, 'format': 'json'})}"
+    for attempt in range(2):
+        WIKIDATA_PACER.wait()
+        try:
+            return call_json(url)
+        except urllib.error.HTTPError as error:
+            if error.code != 429 or attempt:
+                raise
+            time.sleep(min(int(error.headers.get("Retry-After") or 30), 120))
+    raise AssertionError("unreachable")
+
+
+def current_listing(statement: dict[str, Any]) -> str | None:
+    """Read a Wikidata stock exchange statement as a Yahoo symbol.
+
+    :param statement: one P414 statement, with its qualifiers.
+    :returns: the symbol; None when the listing ended, is marked wrong, has no ticker or is on an exchange not mapped.
+    """
+    qualifiers = statement.get("qualifiers", {})
+    if statement.get("rank") == "deprecated" or ENDED in qualifiers or TICKER not in qualifiers:
+        return None
+    exchange = statement["mainsnak"].get("datavalue", {}).get("value", {}).get("id")
+    suffix = WIKIDATA_EXCHANGES.get(exchange or "")
+    ticker = qualifiers[TICKER][0].get("datavalue", {}).get("value")
+    return yahoo_symbol(ticker, suffix) if suffix is not None and ticker else None
+
+
+def openfigi_listings(name: str) -> list[dict[str, str]]:
+    """Find Warsaw shares by official name in OpenFIGI.
+
+    :param name: the company's name, as the reader wrote it.
+    :returns: the shares Yahoo knows, in Yahoo's form; empty when none is found or OpenFIGI does not answer.
+    """
+    try:
+        tickers = cached("openfigi_search", name, lambda: ask_openfigi(name))
+    except (urllib.error.URLError, ValueError) as error:
+        print(f"OpenFIGI gave no answer for {name!r}: {error}")
+        return []
+    return verified([f"{ticker}.WA" for ticker in tickers])
+
+
+def ask_openfigi(name: str) -> list[str]:
+    """Search OpenFIGI for Warsaw shares by name, paced to its limit without a key.
+
+    :param name: the company's name, as the reader wrote it.
+    :returns: the tickers of the first shares found.
+    """
+    OPENFIGI_PACER.wait()
+    body = {"query": name, "exchCode": "PW", "securityType": "Common Stock"}
+    request = urllib.request.Request(
+        "https://api.openfigi.com/v3/search",
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json", "User-Agent": USER_AGENT},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        found = json.load(response).get("data", [])
+    return list(dict.fromkeys(share["ticker"] for share in found[:5] if share.get("ticker")))
+
+
+def cached(source: str, query: str, ask: Callable[[], Any]) -> Any:
+    """Give a public service's answer from this run, else from Tube's keeping, else ask it and keep the answer.
+
+    :param source: who is asked, as Tube names it, such as wikidata_listings.
+    :param query: what is asked.
+    :param ask: asks the service; an error it raises is not kept.
+    :returns: the answer.
+    """
+    if (source, query) in _answers:
+        return _answers[(source, query)]
+    address = f"{TUBE_LOOKUPS}/{source}?{urllib.parse.urlencode({'query': query})}"
+    try:
+        with urllib.request.urlopen(address, timeout=30) as response:
+            answer = json.load(response)["answer"]
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
+            raise
+        answer = ask()
+        request = urllib.request.Request(
+            address, method="PUT", data=json.dumps({"answer": answer}).encode(), headers={"Content-Type": "application/json"}
+        )
+        urllib.request.urlopen(request, timeout=30).close()
+    _answers[(source, query)] = answer
+    return answer
+
+
+def yahoo_symbol(ticker: str, suffix: str) -> str:
+    """Write a ticker as Yahoo spells it on its exchange.
+
+    :param ticker: the ticker as the exchange spells it, such as BRK.B or 700.
+    :param suffix: Yahoo's suffix for the exchange, such as .WA; empty for the US.
+    :returns: the symbol, such as BRK-B or 0700.HK.
+    """
+    if suffix == ".HK":
+        ticker = ticker.zfill(4)
+    return ticker.replace(".", "-") + suffix
+
+
+def verified(symbols: list[str]) -> list[dict[str, str]]:
+    """Keep the symbols Yahoo knows, in the form its search gives them.
+
+    :param symbols: Yahoo symbols, such as PKO.WA.
+    :returns: the listings, each with Yahoo's name and exchange.
+    """
+    return [listing for symbol in symbols for listing in search_once(symbol) if listing["symbol"] == symbol]
+
+
+def call_json(url: str) -> Any:
+    """Read JSON from a public service that wants to know who calls.
+
+    :param url: the address.
+    :returns: the answer.
+    """
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.load(response)
 
 
 def ticker_agrees(symbol: str, ticker: str | None) -> bool:
@@ -124,7 +344,16 @@ def prefixes(name: str) -> list[str]:
 
 
 def search_once(query: str) -> list[dict[str, str]]:
-    """Search Yahoo Finance once.
+    """Search Yahoo Finance once, or take its answer from this run or Tube's keeping.
+
+    :param query: what to search for.
+    :returns: listed shares and funds, in Yahoo's order.
+    """
+    return cached("yahoo_search", query, lambda: ask_yahoo(query))
+
+
+def ask_yahoo(query: str) -> list[dict[str, str]]:
+    """Search Yahoo Finance.
 
     :param query: what to search for.
     :returns: listed shares and funds, in Yahoo's order.
